@@ -1,0 +1,333 @@
+
+        Bureau Veritas Exploitation SAS                                 A l'attention de
+        PESSAC                                                          CLIENT ALPHA
+        BAT A                                                           1 rue Alpha
+        30 avenue Gustave Eiffel                                        33000 VILLE
+        33600 PESSAC France
+        Mail : agent@exemple.com
+                                                                        Rapport mis à disposition sur le site BVLink
+                                                                        https://bvlink.bureauveritas.com/
+        Rapport de vérifications de l'état d'entretien et de
+        bon fonctionnement des installations
+        GAZ COMBUSTIBLES
+        Intervention du 20/05/2026
+        Coordonnées du site :                                           Lieu d'intervention : SITEALPHA
+        Nom du site : Site Alpha                   1 rue Alpha
+        Latitude : 0.0000                                              33000 VILLE
+        Longitude : 0.0000
+        Numéro d'affaire : 8163313
+        Référence du rapport : 8163313/32.12.1.R
+        Rédigé le : 22/05/2026
+        Par : Agent BV
+        Ce document a été validé par son auteur
+        Ordre de Travail
+        Ce rapport contient 2 fiches
+              Bureau Veritas Exploitation SAS - Société par Action Simplifiée au capital social de 36 315 050,00 euros 4 Place des Saisons - - 92400 COURBEVOIE - RCS Nanterre 790 184 675
+
+
+                                                            Préambule
+           Bureau Veritas a le plaisir de vous remettre le rapport de vérification périodique de vos installations.
+           Ce rapport comprend au minimum deux fiches :
+                 -   Une fiche « aspect documentaire » qui mentionne les documents mis à disposition lors de la vérification, la déclaration des
+                 modifications apportées à l’installation et les éventuelles observations liées à cette fiche.
+                 -   Une fiche « équipement » qui précise le type d’installation et mentionne l’identification de l'établissement, son classement, le
+                 texte de référence, les caractéristiques techniques essentielles, l’avis général, les éventuelles actions à entreprendre ainsi que le
+                 contenu de la prestation effectuée par Bureau Veritas, à l’aide des moyens mis à sa disposition.
+           Rappel des principes d'intervention
+           La vérification a été réalisée en référence à la règlementation mentionnée dans la fiche équipement.
+           Les examens effectués ainsi que les éventuelles mesures et participations aux essais ont été réalisés :
+                 -   dans la configuration présentée le jour de la vérification ;
+                 -   sur les parties visibles et accessibles ;
+                 -   sans démontage ;
+                 -   sans intervention nécessitant la modification ou le déréglage des circuits ou dispositifs de sécurité ;
+                 -   en utilisant les accès permanents ou spécialement aménagés, appropriés et conformes à la réglementation.
+           A défaut d’une mention contraire dans les fiches du présent rapport, la vérification ne porte pas sur :
+                 -   les opérations d'entretien, de vérification interne et de nettoyage des conduits d'évacuation des produits de la combustion et
+                 de ventilation ;
+                 -   la vérification du fonctionnement des appareils d’utilisation et de leurs accessoires de sécurité ou d’alarme ;
+                 -   la vérification des réservoirs de stockage d'hydrocarbures liquéfiés au regard de la réglementation des appareils à pression,
+                 des installations classées au regard de la protection de l’environnement et des réservoirs enterrés ;
+                 -   la recherche précise et exhaustive des points de fuite éventuelle, si le réseau est jugé non étanche (dans le cas de l’utilisation
+                 d’un manomètre ou d’un compteur) ;
+                 -   la vérification de la chaufferie et de ses installations vis-à-vis des prescriptions applicables aux installations classées (rubrique
+                 n° 2910) ;
+                 -   la vérification périodique de l’efficacité énergétique des chaudières.
+           Par ailleurs, Bureau Veritas ne peut être tenu pour responsable des dommages provoqués lors de la vérification soit par :
+                 - les essais de fonctionnement, ceux-ci ayant pour objectif de vérifier l’absence d’anomalie dans le fonctionnement de l’appareil ;
+                 - les tests d’étanchéité, ceux-ci ayant pour objectif de vérifier l'absence de fuites sur les canalisations de distribution de gaz.
+           Le présent document n’est pas un rapport de vérification de la conformité de l’installation.
+           Actions à mener
+           Sur la base de l’ensemble des informations en sa possession et notamment des « avis généraux » du présent rapport, le client doit
+           prendre en compte ces avis et, le cas échéant, remédier aux anomalies ou défectuosités constatées lors de la vérification .
+           Enfin, le client doit tenir à jour un registre de sécurité par établissement, y consigner sa propre conclusion à partir des résultats des
+           vérifications, y annexer le présent rapport et le tenir à disposition des utilisateurs, des autorités et de l’organisme de contrôle.
+           Personne(s) rencontrée(s)
+           Notre interlocuteur a été accueilli par : M. DUPONT Jean.
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 2/10                                    en date du 22/05/2026
+
+
+           Elément(s) objet(s) du présent rapport
+           ASPECT DOCUMENTAIRE
+                   Fiche n° 1 :  Identification : SITE ALPHA
+                                 Avis général : Non satisfaisant : Les vérifications ont fait apparaître les défectuosités
+                                 ou anomalies mentionnées dans la « Liste récapitulative des observations issues de la
+                                 vérification » auxquelles il y a lieu de remédier.
+           GAZ COMBUSTIBLES
+                   Fiche n° 2 :  Localisation : CHAUFFERIE / CUISINE
+                                 Identification : SITE ALPHA
+                                 Avis général : Non satisfaisant : Les vérifications ont fait apparaître les défectuosités
+                                 ou anomalies mentionnées dans la « Liste récapitulative des observations issues de la
+                                 vérification » auxquelles il y a lieu de remédier.
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 3/10                                    en date du 22/05/2026
+
+
+           Liste récapitulative
+           des observations issues de la
+           vérification
+           Périmètre vérifié dans le rapport | Site Alpha
+           ÉQUIPEMENT(S) VÉRIFIÉ(S)
+           Fiche N° 1 : ASPECT DOCUMENTAIRE
+           N° interne : SITE ALPHA
+                           Les vérifications ont fait apparaître les défectuosités ou anomalies mentionnées dans la « Liste
+           Avis Général
+                           récapitulative des observations issues de la vérification » auxquelles il y a lieu de remédier.
+           Point vérifié            Actions à entreprendre
+            Entretien chaudière
+           6- Carnet de             Le carnet de maintenance ne nous a pas été
+           maintenance/d'entretie   présenté.
+           n
+           Code Obs. :              Date de 1 er signalement:
+           JS/220526/165851/0       20/05/2026
+            Dégraissage hotte
+           6- Carnet de             Le carnet de maintenance ne nous a pas été
+           maintenance/d'entretie   présenté.
+           n
+           Code Obs. :              Date de 1 er signalement:
+           MT/160622/120744/0       16/06/2022
+           Fiche N° 2 : GAZ COMBUSTIBLES
+           N° interne : SITE ALPHA
+           Localisation : CHAUFFERIE > CUISINE
+                           Les vérifications ont fait apparaître les défectuosités ou anomalies mentionnées dans la « Liste
+           Avis Général
+                           récapitulative des observations issues de la vérification » auxquelles il y a lieu de remédier.
+           Point vérifié            Actions à entreprendre
+           5.1- Organes             Vanne de coupure gaz extérieur cuisine:
+           extérieurs de coupure    Remettre en place la consigne à ne rouvrir que
+           de bâtiment              par une personne habilité.
+           Code Obs. :              Date de 1 er signalement:
+           JS/230525/113158/0       23/05/2025
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 4/10                                    en date du 22/05/2026
+
+
+               Fiche n° 1                                     ASPECT DOCUMENTAIRE
+                              Localisation :
+           Lors de la vérification de l’équipement, nous avons été accompagnés par : M. DUPONT Jean
+           Fiche n°1 / ASPECT DOCUMENTAIRE / SITE ALPHA
+                  Avis général :  Non satisfaisant  : Les vérifications ont fait apparaître les défectuosités ou anomalies
+                                  mentionnées dans la « Liste récapitulative des observations issues de la vérification »
+                                  auxquelles il y a lieu de remédier.
+            Points non satisfaisants (NS) – Actions à entreprendre
+           6 - Carnet de maintenance/d'entretien:
+              Type : Entretien chaudière
+              Code OBS : JS/220526/165851/0
+              Le carnet de maintenance ne nous a pas été présenté.
+              Type : Dégraissage hotte
+              Code OBS : MT/160622/120744/0
+              Le carnet de maintenance ne nous a pas été présenté.
+           Registre de sécurité
+           Type :                  Registre de sécurité            établi par :            SITE            ALPHA
+                                                                                           VILLE
+           Présenté :              Oui
+           Carnet de maintenance/d'entretien
+           (2)
+           Type :                  Entretien chaudière             établi par :            PRESTATAIRE A
+           Date du document :      31/10/2024                      Référence :             Livret de chaufferie
+           Présenté :              Oui
+           (4)
+           Type :                  Dégraissage hotte               établi par :            PRESTATAIRE B
+           Date du document :      09/06/2023                      Référence :             Maintenance hottes et tourelles
+           Présenté :              Non
+           (5)
+           Type :                  Ramonage chaudière              établi par :            PRESTATAIRE A
+           Date du document :      16/09/2024                      Référence :             Livret de chaufferie
+           Présenté :              Oui
+           Suivi des modifications réalisées
+                             Modifications Aucune modification signalée.
+                              effectuées :
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 5/10                                    en date du 22/05/2026
+
+
+               Fiche n° 1                                     ASPECT DOCUMENTAIRE
+           Liste des points applicables
+           L’ensemble des points que nous avons examinés lors de notre intervention sont listés ci-après. Ces points sont jugés satisfaisants,
+           sauf avis contraire mentionné plus haut aux paragraphes des points non satisfaisants ou non vérifiés.
+           Le présent rapport prend en compte les seuls points applicables à vos installations. A ce titre, la numérotation des opérations de
+           contrôle peut donc apparaître discontinue.
+           4 Registre de sécurité                                 6 Carnet de maintenance/d'entretien
+                                                                  9 Suivi des modifications réalisées
+                                                  «Référentiel» v1 - ASPECT DOCUMENTAIRE
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 6/10                                    en date du 22/05/2026
+
+
+               Fiche n° 2                                       GAZ COMBUSTIBLES
+                              Localisation : CHAUFFERIE > CUISINE
+           Lors de la vérification de l’équipement, nous avons été accompagnés par : M. DUPONT Jean
+           Fiche n°2 / GAZ COMBUSTIBLES / SITE ALPHA / CHAUFFERIE / CUISINE
+                  Avis général :  Non satisfaisant  : Les vérifications ont fait apparaître les défectuosités ou anomalies
+                                  mentionnées dans la « Liste récapitulative des observations issues de la vérification »
+                                  auxquelles il y a lieu de remédier.
+            Points non satisfaisants (NS) – Actions à entreprendre
+           5.1 - Organes extérieurs de coupure de bâtiment:
+            Code OBS  : JS/230525/113158/0
+            Vanne de coupure gaz extérieur cuisine:
+            Remettre en place la consigne à ne rouvrir que par une personne habilité.
+           Description sommaire de l'établissement
+              Généralites
+           Texte de référence :    Code  de  la Construction et de Année de 1ère mise mise en 1998
+                                   l'Habitation                    service :
+           Nature de l'établissement : Etablissement Recevant du Public Origine du classement : Procès verbal de la commission de
+                                                                                           sécurité du 04/12/2012
+           Type :                  L, N, W                         Catégorie :             2
+              Alimentation / stockage
+                   Alimentation
+                         Type de                     Emplacement du poste de
+                                                                                        Pression générale de distribution
+                           gaz                         détente / Comptage
+                       Gaz naturel                      Local spécifique                         300 mbar
+                   Bâtiments / Points de pénétration
+                             Bâtiment(s) desservi(s)                                 Point(s) de pénétration
+                                     TGI                                                   Cuisine
+                                     TGI                                             Circulation chaufferie
+              Réseaux
+                  Réseaux extérieurs
+                           Canalisations : Enterrées, Non apparentes
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 7/10                                    en date du 22/05/2026
+
+
+               Fiche n° 2                                       GAZ COMBUSTIBLES
+                   Organes de coupures - autres accessoires
+                       Implantation                  Type d'organe de coupure                 Autres accessoires
+                                                                                  Vanne sécurité gaz (tirer-lacher) + Compteurs
+                     Local comptage                     Vanne 1/4 de tour
+                                                                                                + détendeurs
+                      Façade cuisine                    Vanne 1/4 de tour
+                        Chaufferie                      Vanne 1/4 de tour                       Electrovanne
+                         Cuisine                        Vanne 1/4 de tour
+            Local technique restaurant (sous sol)       Vanne 1/4 de tour               Détendeur secondaire, 21 mbar
+                  Réseaux intérieurs
+                           Canalisations : Apparentes
+              Local d'utilisation
+           (1) Chaufferie
+           Nom du local :          Chaufferie                      Appareil(s) desservi(s) - Nb : 2
+           Type de l'organe de coupure Vanne 1/4 de tour
+           du local :
+           Type(s) d'appareils :   Chaudière
+           Ventilation du local :  naturelle                       Type d'amenée           Par conduit
+           amenée d'air :                                          d'air :
+           Ventilation du local :  naturelle                       Type évacuation :       Par conduit vertical
+           évacuation :
+           Evacuation des produits de Par conduit de fumée
+           combustion - Type :
+           (2) Cuisine
+           Nom du local :          Cuisine                         Appareil(s) desservi(s) - Nb : 3
+           Type de l'organe de coupure Vanne 1/4 de tour           Accessoires :           Electrovanne
+           du local :
+           Asservissement :        Ventilation du local et électrovanne
+           Type(s) d'appareils :   Feux vifs, Marmite
+           Ventilation du local :  naturelle                       Type d'amenée           Dans l'ambiance
+           amenée d'air :                                          d'air :
+           Ventilation du local :  mécanique                       Type évacuation :       Hotte
+           évacuation :
+           Evacuation des produits de Par ventilation du local
+           combustion - Type :
+           Mesures et essais
+                           Matériel utilisé : Manomètre sur réseau, Détecteur électronique portatif de fuite, Produit moussant
+              Etanchéité des réseaux de distribution
+           La vérification de l'étanchéité des canalisations de distribution de gaz est effectuée par une ou plusieurs méthodes décrites ci-dessous:
+           •    Méthode 1 : Essai d'étanchéité réalisé à l'aide d'un ou plusieurs dispositifs manométriques installés sur le réseau et adaptés
+                à la pression de distribution
+           •    Méthode 2 : Vérification d'étanchéité réalisée par vérification de la non rotation d'un compteur de gaz (graduation en litre)
+                desservant tout ou partie de l'installation
+           •    Méthode 3 : Vérification de l'absence de fuite réalisée à l’aide d'un produit moussant ou d’un détecteur de gaz sur les
+                raccords mécaniques visibles et accessibles.
+           Dans le cadre des essais d'étanchéité, la méthode 1 reste à privilégier sauf dans le cas d'une installation apparente et de petite dimension.
+           L'essai suivant la méthode 1 n'a pas été réalisé sur la totalité du ou des réseaux pour la(es) raison(s) suivante(s) :
+           - Absence de manomètre adapté à la pression de service
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 8/10                                    en date du 22/05/2026
+
+
+               Fiche n° 2                                       GAZ COMBUSTIBLES
+           -Toutefois le tableau ci-dessous nous décrit la méthode utilisée pour la vérification et les remarques éventuelles
+              Localisation de   Pression d'essai                     Durée de l'essai   Pression en fin     Remarques
+                                                  Méthode utilisée
+                 l'essai            (mbar)                               (min)          d'essai (mbar)      éventuelles
+            Raccords enterré,
+             encastré, hors de
+                                                                                                            Non vérifié
+                 portée,
+              inaccessibles
+            Réseau accessible
+              cuisine, vanne
+                générale,                           Méthode 3                                              Satisfaisant
+              électrovanne
+            raccord sous piano
+            Comptage extérieur                      Méthode 3                                              Satisfaisant
+             Vanne extérieure
+                                                    Méthode 3                                              Satisfaisant
+                 cuisine
+             Vanne chaufferie                       Méthode 3                                              Satisfaisant
+             Réseau intérieur
+                                                    Méthode 3                                            Non satisfaisant
+                chaufferie
+                Raccords
+             accessible local                       Méthode 3                                              Satisfaisant
+             CTA Restaurant
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 9/10                                    en date du 22/05/2026
+
+
+               Fiche n° 2                                       GAZ COMBUSTIBLES
+           Liste des points applicables
+           L’ensemble des points que nous avons examinés lors de notre intervention sont listés ci-après. Ces points sont jugés satisfaisants,
+           sauf avis contraire mentionné plus haut aux paragraphes des points non satisfaisants ou non vérifiés.
+           Le présent rapport prend en compte les seuls points applicables à vos installations. A ce titre, la numérotation des opérations de
+           contrôle peut donc apparaître discontinue.
+           2 Alimentation et stockage                             7 Réseaux interieurs aux locaux d'utilisation
+                  2.1 Etat général                                       7.1 Organe de coupure du local
+                  2.2 Organe de coupure de branchement                   7.2 Canalisations intérieures au local
+                  2.3 Affichage                                          7.3 Raccordement des appareils
+                  2.4 Compteur                                           7.4 Appareils desservis
+                                                                         7.5 Evacuation des produits de combustion des appareils
+           5 Réseaux exterieurs aux batiments
+                                                                         raccordés
+                  5.1 Organes extérieurs de coupure de bâtiment
+                                                                         7.6 Ventilation du local
+                  5.2 Canalisations
+                                                                         7.7 Autres accessoires
+                  5.3 Autres accessoires
+                                                                  13 Mesures et essais
+           6 Réseaux interieurs hors locaux d'utilisation
+                                                                         13.1 Etanchéité des réseaux de distribution
+                  6.1 Organes de coupure extérieurs
+                  6.2 Canalisations
+                                                           «Référentiel» v7 - GZ
+           Information complémentaire à l'attention du client
+                   13 - Mesures et essais > 13.1 - Etanchéité des réseaux de distribution
+             Etanchéité des réseaux de gaz combustibles :
+             Essais d'étanchéité à l'aide d'un dispositif manométrique non réalisés au niveau des tronçons
+             suivants : poste de comptage - vanne de barrage chaufferie, poste de comptage - vanne de barrage
+             cuisine et vanne de barrage cuisine - appareils de cuisson.
+             Recommandation (non imposé réglementairement). Afin de permettre l'essai d'étanchéité à l'aide d'un
+             dispositif manométrique du réseau de
+             gaz, nous vous recommandons d'installer, pour chaque tronçon, un manomètre à la graduation
+             adaptée à la pression d'utilisation, isolable par
+             une vanne de purge.
+           Rapport – V 2                                                                               rapport n° : 8163313/32.12.1.R
+           Copyright BUREAU VERITAS                            page 10/10                                   en date du 22/05/2026

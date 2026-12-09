@@ -1,0 +1,236 @@
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+         RAPPORT DE VERIFICATION PERIODIQUE
+         LEVAGE
+         ELEVATEUR DE PERSONNEL SUSPENDU
+         SCI GAMMA - TOUR GAMMA - BAT A
+          4 Rue Gamma
+         92000 VILLE
+         MANNESMANN - W2333 - M2975
+         Date d’émission             21/4/2026
+         Diffusion
+         Vérificateur                AGENT QC
+         Le processus d’élaboration du rapport garantit la validation de son contenu
+         GoProd _V2-1                                                                                            Page : 1/7
+                                                 PARIS GRANDS COMPTES Facilities
+                                      1 Bis Rue du Petit Clamart 78140-VELIZY VILLACOUBLAY--
+                      Siège social: 1bis Rue du Petit Clamart – Velizy Plus – Bâtiment E – 78140 VELIZY VILLACOUBLAY – Tél: 01 40 83 75 75 – Fax: 01 46 30 39 62
+                     SAS au capital de 200 000 € -R.C.S Versailles 442 848 925 – SIRET 442 848 925 00404 – APE 7120 B - N° Intracommunautaire: FR 61 442 848 925
+
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+                                                           SOMMAIRE
+         1.   INFORMATIONS GENERALES SUR LE RAPPORT ET SON CONTENU ............................................................................3
+            1.1.   TEXTES DE REFERENCE.............................................................................................................................................3
+            1.2.   DISPOSITIONS A PRENDRE PAR LE CHEF D’ETABLISSEMENT POUR LA VERIFICATION ..................................3
+            1.3.   CONDITIONS DE VERIFICATION .................................................................................................................................3
+            1.4.   CONTENU DE LA VERIFICATION GENERALE PERIODIQUE ....................................................................................3
+            1.5.   LIMITES DE LA VERIFICATION GENERALE PERIODIQUE ........................................................................................3
+            1.6.   AVIS FORMULES PAR L’INSPECTEUR .......................................................................................................................3
+         2.   RENSEIGNEMENTS GENERAUX..........................................................................................................................................5
+         3.   DESCRIPTION DE L'APPAREIL.............................................................................................................................................5
+            3.1.   CARACTERISTIQUES DE L'APPAREIL ........................................................................................................................5
+            3.2.   MODE DE LEVAGE........................................................................................................................................................5
+            3.3.   MECANISMES................................................................................................................................................................6
+            3.4.   SOURCE D'ENERGIE ....................................................................................................................................................6
+            3.5.   MODE D'INSTALLATION ...............................................................................................................................................6
+            3.6.   SUSPENTES DE SECURITE(LEVAGE) ........................................................................................................................6
+         4.   EXAMEN DE L'ETAT DE CONSERVATION...........................................................................................................................6
+         5.   ESSAIS DE FONCTIONNEMENT...........................................................................................................................................7
+         6.   OBSERVATION(S) RELEVEE(S) LORS DE LA VERIFICATION ...........................................................................................7
+         7.   CONCLUSION DE LA VERIFICATION ...................................................................................................................................7
+         GoProd _V2-1                                                                                            Page : 2/7
+
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+         1.  INFORMATIONS GENERALES SUR LE RAPPORT ET SON CONTENU
+             1.1. TEXTES DE REFERENCE
+             •   Code du Travail – Article R.4323-23 ;
+                                     er
+             •   Arrêté ministériel du 1 mars 2004 ;
+             •   Circulaire DRT 2005/04 du 24 mars 2005 ;
+                                                         er
+             •   Pour les appareils non visés par l’arrêté du 1 mars 2004, notre vérification s’effectue par analogie à ce dernier.
+             1.2. DISPOSITIONS A PRENDRE PAR LE CHEF D’ETABLISSEMENT POUR LA VERIFICATION
+                 Dispositions générales
+         Le chef d'établissement doit assurer de :
+             ▪   L’identification des équipements,
+             ▪   La disponibilité de l'équipement, qui doit être effective pendant toute la durée de sa vérification,
+             ▪   La présence du personnel désigné et dûment autorisé par le chef d'établissement, pour accompagner le vérificateur
+                 pendant toute la durée de l'intervention pour la conduite des appareils, la direction des manœuvres, les démontages
+                 ou les réglages éventuellement nécessaires à la vérification,
+             ▪   La communication des prescriptions particulières d'hygiène et de sécurité applicables aux travaux effectués dans un
+                 établissement par une entreprise extérieure.
+             ▪   La mise à disposition de moyens d'accès appropriés ainsi que d'une zone sécurisée, adaptée à l'équipement et aux
+                 essais à effectuer,
+             ▪   La fourniture des charges d'essais dont il doit être capable de justifier les valeurs ainsi que les moyens appropriés et
+                 en bon état nécessaires à leur manutention.
+         Les manœuvres pouvant être réalisées par le vérificateur sont limitées à des essais d'organes particuliers : elles ne nécessitent
+         pas la délivrance d'une autorisation de conduite.
+         En l'absence de conducteur ou de moyens d'accès, la vérification des appareils de levage est limitée à l'examen de l'état de
+         conservation des organes et mécanismes accessibles de plain-pied, équipement à l'arrêt. Les limites de la vérification induites
+         par ces conditions sont précisées dans le rapport.
+                 Informations ou documents à mettre à disposition par le chef d'établissement
+             ▪   Information sur la nature des modifications apportées,
+             ▪   Notice d'instructions du constructeur,
+             ▪   Consignes particulières d'utilisation établies par le chef d'établissement,
+             ▪   Rapports de vérifications précédentes (avant mise/remise en service et périodique).
+         En l'absence de certains renseignements, les estimations faites pour permettre la réalisation de la mission sont mentionnées
+         dans le rapport et il appartient au chef d'établissement d'en vérifier la validité.
+             1.3. CONDITIONS DE VERIFICATION
+         Les vérifications sont effectuées dans la (ou les) configuration(s) présentée(s) le jour de la vérification.
+         Les examens et essais effectués sont ceux réalisables le jour de la vérification :
+             ▪   Sans démontage autres que ceux mentionnés par les arrêtés précités,
+             ▪   Sans intervention nécessitant de la part du vérificateur, la modification des circuits de commande ou de puissance, le
+                 déréglage des protections ou des dispositifs de protection,
+             ▪   En utilisant les accès permanents ou spécialement aménagés appropriés et en bon état.
+                 Selon leur nature, les vérifications comportent tout ou partie des examens ou essais ci-dessous.
+             1.4. CONTENU DE LA VERIFICATION GENERALE PERIODIQUE
+         La vérification comporte :
+                                                                                                      er
+             ▪   Un examen de l'état de conservation : examens visuels tel que défini à l’article 9 de l’arrêté du 1 mars 2004
+         Des essais de fonctionnement des mécanismes et dispositifs de sécurité tels que définis aux b) et c) de l’article 6 de l’arrêté du
+           er
+         1  mars 2004
+             1.5. LIMITES DE LA VERIFICATION GENERALE PERIODIQUE
+         Sont exclus de la vérification générale périodique :
+                                                                   er
+             ▪   L’examen d'adéquation défini à l’article 5 de l’arrêté du 1 mars 2004 La vérification de la conformité de l'équipement
+                 notamment aux règles techniques relatives à la conception, aux prescriptions techniques ou aux mesures
+                 d'organisation relatives à l'utilisation,
+             ▪   La vérification de la mise en œuvre des dispositions relatives aux risques couverts par d'autres réglementations,
+                 notamment celles relatives aux installations électriques, aux appareils à pression, à la protection contre les risques
+                 d'incendie et d'explosion, à la circulation des véhicules sur les voies publiques ou privées,
+             ▪   L’examen du contenu du carnet de maintenance,
+             ▪   La vérification des caractéristiques mécaniques du sol, des supports, massifs, ancrages, fixations,
+             ▪   La vérification des éléments constitutifs des assemblages et, le cas échéant, de leur couple de serrage.
+         Ces prestations peuvent être réalisées dans le cadre de missions d'inspection ou d'assistance technique particulières.
+             1.6. AVIS FORMULES PAR L’INSPECTEUR
+         GoProd _V2-1                                                                                            Page : 3/7
+
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+         L’analyse du rapport mentionne l’appréciation du vérificateur quant à la satisfaction des exigences réglementaires pour
+         l’établissement concerné, sous la forme suivante :
+             •   Sans Objet (SO)
+             •   Non satisfaisant (NS)
+             •   Satisfaisant (S)
+             •   Non équipé (NE)
+             •   Non Vérifié par défaut d’accompagnement (NVA)
+             •   Non vérifié pour des raisons pour raison d'exploitation ou techniquement non vérifiable (NVE)
+         Non vérifié pour des raisons d’inaccessibilité (NVI)
+         GoProd _V2-1                                                                                            Page : 4/7
+
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+         2.  RENSEIGNEMENTS GENERAUX
+         Dénomination                                              Lave-façades
+         Marque                                                    MANNESMANN
+         Type                                                      W2333
+         Année de mise en service                                  1975
+         Numéro de série                                           M2975
+         Type de voies de roulement                                Rail métallique
+         Voies de roulement                                        Deux rails
+         Marquage                                                  CE
+         CONDITIONS D'INTERVENTION
+         Localisation appareil                                     TERRASSE BAT A
+         Moyens d'accès à l'appareil                               Oui
+         Compteur horaire                                          Sans objet
+             Nom de l'accompagnant                                 M. Durand
+                - Fonction                                         Technicien MACN
+         Rapport de vérification précédente                        Présenté
+         Date de fin de vérification                               21/04/2026
+         Notice d'instructions                                     Non présentée
+         Carnet de maintenance                                     Présenté
+         Rapport de vérification avant mise ou remise en service   Non présenté
+         3.  DESCRIPTION DE L'APPAREIL
+             3.1. CARACTERISTIQUES DE L'APPAREIL
+         CMU ou Tableau des charges                                Tableau des charges affiché
+         Charge maximale utile (kg)                                265
+              Nombre de personnes                                  2
+         Hauteur de levée maxi (m)                                 48
+         Longueur du chemin de roulement (m)                       Longueur (m)
+         Longueur du chemin de roulement (m)                       260
+         Dimension du plateau (largeur X profondeur en mètres)     2X1
+             3.2. MODE DE LEVAGE
+         Caractéristique des câbles
+             - Nombre de câble(s)                                  2
+             - Diamètre nominal (mm)                               7
+         GoProd _V2-1                                                                                            Page : 5/7
+
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+             - Mouflage (Nbre de brins)                            2
+             - Composition                                         Croisé gauche
+             3.3. MECANISMES
+         Type de levage direct                                     Tambour
+         Orientation                                               Par vis et couronne
+             3.4. SOURCE D'ENERGIE
+         Source d'énergie                                          Electrique
+             3.5. MODE D'INSTALLATION
+         Guidage vertical (Obligatoire si élévation de personnel   Ponctuel
+         et course > 40m)
+         Préciser le type de guidage                               Chariot mobile
+             3.6. SUSPENTES DE SECURITE(LEVAGE)
+         Câble(s) de sécurité levage                               Avec
+         Nombre de câble(s)                                        2
+         Composition                                               Croisé gauche
+         Diamètre nominal (mm)                                     7
+         Mouflage (Nombre de brins)                                2
+         4.  EXAMEN DE L'ETAT DE CONSERVATION
+         Objet de la vérification                                                                               Avis
+         INSTALLATION                                                                                           SO
+         Distance à obstacles fixes ou entre appareils                                                          SO
+         Obstacles fixes                                                                                        SO
+         Lignes électriques ou éléments sous tension                                                            SO
+         Délimitation de la zone d'emprise au sol                                                               SO
+         ACCES INSTALLES A DEMEURE (Si existant)                                                                S
+         Autres accès pour entretien, vérification                                                              SO
+         CHASSIS - PORTEUR                                                                                      S
+         Fixations                                                                                              SO
+         APPAREIL A DEMEURE - CHEMINS DE ROULEMENT - SUPPORTS                                                   S
+         CHARPENTE DE L’APPAREIL                                                                                S
+         SOURCE D'ENERGIE                                                                                       S
+         ECLAIRAGE INCORPORE A L'APPAREIL                                                                       SO
+         GoProd _V2-1                                                                                            Page : 6/7
+
+
+          N° d’affaire                      Référence                                                  Année
+          3400129396                        497585-Ind:0                                               2026
+         Objet de la vérification                                                                               Avis
+         Eclairage de la zone de travail                                                                        SO
+         POSTE(S) DE CONDUITE                                                                                   S
+         Asservissement présence portillon, trappe                                                              SO
+         Eclairage                                                                                              SO
+         ORGANES DE SERVICE ET DE MANŒUVRE                                                                      S
+         Indicateurs                                                                                            SO
+         SUSPENTES TAMBOURS POULIES DISPOSITIFS DE PREHENSION                                                   S
+         MECANISMES                                                                                             S
+         Frein du mouvement d'orientation                                                                       SO
+         DISPOSITIFS DE SECURITE                                                                                S
+         Indicateur/détecteur de dévers                                                                         SO
+         Correcteur automatique de niveau                                                                       SO
+         Limiteur d'inclinaison                                                                                 SO
+         Dispositif de protection contre le risque d'écrasement des pieds                                       SO
+         PRESCRIPTIONS DIVERSES                                                                                 S
+         5.  ESSAIS DE FONCTIONNEMENT
+         Essais de fonctionnement en charge                        Réalisés à la capacité nominale
+         Résultat des essais                                       Satisfaisant
+         6.  OBSERVATION(S) RELEVEE(S) LORS DE LA VERIFICATION
+           Obs.
+                                                       Observations   - Nombre total : 0
+            n°
+                                                            Absence d'observation
+           Obs.     Observation(s) ne permettant pas de mettre, de remettre ou de maintenir en service l’équipement       -
+            n°                                                 Nombre total : 0
+                                                            Absence d'observation
+         7.  CONCLUSION DE LA VERIFICATION
+         Les vérifications réalisées dans les limites de la présente mission n'ont pas fait apparaître d'anomalie ni de
+         défectuosité
+         GoProd _V2-1                                                                                            Page : 7/7
