@@ -7,6 +7,7 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
     db[name] = { id: 'list-' + li, rows: rows.map((f, i) => ({ id: String(i + 1), fields: { ...f } })), next: rows.length + 1 };
   });
   const calls = [];
+  const files = [];
   let toThrottle = throttle;
 
   function res(status, body, headers = {}) {
@@ -19,15 +20,20 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
   const byId = (lid) => Object.entries(db).find(([, l]) => l.id === lid);
 
   async function fetchImpl(url, { method = 'GET', body, headers = {} } = {}) {
-    calls.push({ method, url, body: body ? JSON.parse(body) : undefined });
+    calls.push({ method, url, body: typeof body === 'string' ? JSON.parse(body) : body ? '[binaire]' : undefined });
     if (!/^Bearer \S+/.test(String(headers.Authorization || ''))) return res(401, { error: { message: 'Unauthorized' } });
     if (toThrottle > 0) { toThrottle--; return res(429, { error: { code: 'TooManyRequests', message: 'throttled' } }, { 'Retry-After': '1' }); }
     const u = new URL(url);
     const p = decodeURIComponent(u.pathname.replace(/^\/v1\.0/, ''));
     const q = Object.fromEntries(u.searchParams);
 
-    if (p === `/sites/${siteHost}:${sitePath}`) return res(200, { id: SID });
     let m;
+    if (p === `/sites/${siteHost}:${sitePath}`) return res(200, { id: SID });
+    if ((m = p.match(/^\/sites\/[^/]+\/drive\/root:\/(.+):\/content$/)) && method === 'PUT') {
+      files.push({ path: m[1], size: body ? (body.size ?? body.length ?? 0) : 0 });
+      const name = m[1].split('/').pop();
+      return res(201, { id: 'file-' + files.length, name, webUrl: 'https://se3m.sharepoint.com/sites/GestionDeSite/Shared%20Documents/' + encodeURI(m[1]) });
+    }
     if ((m = p.match(/^\/sites\/([^/]+)\/lists$/))) {
       let all = Object.entries(db).map(([name, l]) => ({ id: l.id, displayName: name, lastModifiedDateTime: '2026-12-01T08:00:00Z' }));
       const f = q.$filter && q.$filter.match(/displayName eq '(.+)'/);
@@ -68,5 +74,5 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
     return res(400, { error: { message: 'Route non simulée : ' + p } });
   }
 
-  return { fetchImpl, calls, db };
+  return { fetchImpl, calls, db, files };
 }

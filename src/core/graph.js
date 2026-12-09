@@ -27,18 +27,20 @@ export function createGraph(opts) {
   let siteIdP = null;
   const listIds = new Map();
 
-  async function req(method, url, body, tries = 0) {
+  async function req(method, url, body, tries = 0, raw = null) {
     const tk = await getToken();
     const full = url.startsWith('http') ? url : base + url;
     const r = await fetchImpl(full, {
       method,
-      headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: raw
+        ? { Authorization: 'Bearer ' + tk, 'Content-Type': raw.type || 'application/octet-stream' }
+        : { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: raw ? raw.data : body ? JSON.stringify(body) : undefined,
     });
     if ([429, 503, 504].includes(r.status) && tries < maxRetries) {
       const ra = Number(r.headers && r.headers.get && r.headers.get('Retry-After'));
       await sleep((ra > 0 ? ra : Math.min(2 ** tries, 16)) * 1000);
-      return req(method, url, body, tries + 1);
+      return req(method, url, body, tries + 1, raw);
     }
     if (r.status === 204) return {};
     let j = {};
@@ -134,5 +136,14 @@ export function createGraph(opts) {
     return req('DELETE', `/sites/${sid}/lists/${lid}/items/${itemId}`);
   }
 
-  return { req, siteId, listId, listsOverview, items, getItem, columns, createItem, updateItem, deleteItem };
+  /* Dépôt d'un fichier (≤ 250 Mo) dans la bibliothèque « Documents » du site ; jamais d'écrasement */
+  async function uploadFile(path, data, type) {
+    guardWrite('dépôt de fichier');
+    const sid = await siteId();
+    const enc = path.split('/').map(encodeURIComponent).join('/');
+    const r = await req('PUT', `/sites/${sid}/drive/root:/${enc}:/content?@microsoft.graph.conflictBehavior=rename`, null, 0, { data, type });
+    return { id: r.id, name: r.name, webUrl: r.webUrl };
+  }
+
+  return { req, siteId, uploadFile, listId, listsOverview, items, getItem, columns, createItem, updateItem, deleteItem };
 }

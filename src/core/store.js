@@ -72,9 +72,32 @@ export function createStore(graph, email, writes = WRITES) {
     if (!c.ok) throw new WriteError(c.why);
   }
 
-  /* Nouvel événement : une création, rien d'autre */
-  async function createEntry(e) {
+  /* Preuve de passage : rangée dans Documents › Preuves passage SST › <site> › <année> */
+  const PROOF_TYPES = /\.(msg|eml|pdf|png|jpe?g|heic)$/i;
+  const PROOF_MAX = 25 * 1024 * 1024;
+  function checkProof(file) {
+    if (!file) return null;
+    if (!PROOF_TYPES.test(file.name || '')) return 'Formats acceptés : mail (.msg, .eml), PDF ou photo.';
+    if (file.size > PROOF_MAX) return 'Fichier trop lourd (25 Mo maximum).';
+    return null;
+  }
+  async function uploadProof(e, file) {
+    const bad = checkProof(file);
+    if (bad) throw new WriteError(bad);
+    const clean = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
+    const name = `${e.dateDebut}_${clean(e.societe) || 'SST'}_${clean(file.name)}`;
+    const path = `Preuves passage SST/${clean(e.client)}/${e.dateDebut.slice(0, 4)}/${name}`;
+    return graph.uploadFile(path, file, file.type || 'application/octet-stream');
+  }
+
+  /* Nouvel événement : une création, rien d'autre (+ dépôt de la preuve s'il y en a une) */
+  async function createEntry(e, proofFile = null) {
     guard(e.client);
+    if (proofFile) {
+      if (st.entryCols.LienAvis !== 'text') throw new WriteError("La colonne LienAvis (texte) manque dans GS_Entries : impossible d'y ranger le lien de la preuve.");
+      const up = await uploadProof(e, proofFile);
+      e = { ...e, lienAvis: up.webUrl, avisRecu: 'Oui' };
+    }
     const entry = { ...e, id: e.id || 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), user: st.email };
     const fields = { ...entryToSP(entry), ...optionalEntryFields(entry, st.entryCols) };
     const r = await graph.createItem(LISTS.entries.name, fields);
@@ -105,7 +128,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, savePlanning,
+    st, load, boot, canWrite, createEntry, savePlanning, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

@@ -145,3 +145,41 @@ describe('SST en retard', () => {
     expect(r.map((x) => x.name + ' ' + x.key)).toEqual(['GE - SE3M 2026_S48', 'Portes - Le Maitre 2026_S49']);
   });
 });
+
+describe('Preuve de passage déposée', () => {
+  const mkP = async (cols) => {
+    const fake = createFakeGraphFetch({ lists: base(), columns: { GS_Entries: cols } });
+    const g = createGraph({ getToken: async () => 'tk', fetchImpl: fake.fetchImpl, writesEnabled: true, ...SP });
+    const s = createStore(g, 'joe@se3m.fr', { enabled: true, sites: ['Votre site'] });
+    await s.boot();
+    return { s, fake };
+  };
+  const file = (name, size = 1000) => ({ name, size, type: 'application/vnd.ms-outlook' });
+  const e = { client: 'Votre site', type: 'Sous-traitant', dateDebut: '2026-12-09', societe: 'Le Maître', operations: 'Visite' };
+
+  it('dépose le fichier dans Documents, remplit le lien et coche Avis reçu', async () => {
+    const { s, fake } = await mkP([{ name: 'AvisRecu', choice: {} }, { name: 'LienAvis', text: {} }]);
+    await s.createEntry({ ...e }, file('Avis passage.msg'));
+    expect(fake.files[0].path).toBe('Preuves passage SST/Votre_site/2026/2026-12-09_Le_Maitre_Avis_passage.msg');
+    const f = fake.calls.find((c) => c.method === 'POST').body.fields;
+    expect(f.AvisRecu).toBe('Oui');
+    expect(f.LienAvis).toMatch(/^https:\/\/se3m\.sharepoint\.com\/.*Avis_passage\.msg$/);
+    expect(fake.calls.filter((c) => c.method !== 'GET').map((c) => c.method)).toEqual(['PUT', 'POST']);
+  });
+  it('refuse un format inconnu ou trop lourd, sans rien écrire', async () => {
+    const { s, fake } = await mkP([{ name: 'AvisRecu', choice: {} }, { name: 'LienAvis', text: {} }]);
+    await expect(s.createEntry({ ...e }, file('virus.exe'))).rejects.toThrow(/Formats/);
+    await expect(s.createEntry({ ...e }, file('gros.pdf', 30 * 1024 * 1024))).rejects.toThrow(/trop lourd/);
+    expect(fake.calls.filter((c) => c.method !== 'GET').length).toBe(0);
+  });
+  it('sans colonne LienAvis texte : refus clair avant tout dépôt', async () => {
+    const { s, fake } = await mkP([{ name: 'AvisRecu', choice: {} }]);
+    await expect(s.createEntry({ ...e }, file('a.pdf'))).rejects.toThrow(/LienAvis/);
+    expect(fake.files.length).toBe(0);
+  });
+  it('dépôt refusé hors site autorisé', async () => {
+    const { s, fake } = await mkP([{ name: 'LienAvis', text: {} }]);
+    await expect(s.createEntry({ ...e, client: 'ESSEC' }, file('a.pdf'))).rejects.toThrow(/Votre site/);
+    expect(fake.files.length).toBe(0);
+  });
+});

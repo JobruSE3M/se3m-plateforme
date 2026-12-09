@@ -347,3 +347,10 @@ tr.new td.nm{background:var(--sel)}
 @media (max-width:760px){.picker .pg2 button{min-height:44px}}
 .pg td.c.drag span{outline:2px solid var(--acc);outline-offset:-1px;background:var(--sel)}
 .stat em.dn{color:var(--danger)}
+.drop{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line2);border-radius:var(--rl);background:var(--surf2);padding:14px 16px;cursor:pointer;min-height:64px;transition:border-color var(--t),background var(--t)}
+.drop:hover,.drop.over{border-color:var(--pri);background:var(--sel)}
+.drop span{flex:1;min-width:0;display:flex;flex-direction:column}
+.drop span b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop.has{border-style:solid;background:var(--surf)}
+.drop.has>svg{color:var(--ok)}
+.drop.err{border-color:var(--danger)}
