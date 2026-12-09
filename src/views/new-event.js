@@ -1,7 +1,7 @@
 /* Nouvel événement : 4 types, tous les champs du type, correctif Impact, une création dans GS_Entries. */
 import { esc } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry } from '../core/lists.js';
+import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, SST_CODES, sstWeekKey } from '../core/lists.js';
 
 const TYPE_IC = { 'Fait marquant': 'alert', Information: 'info', Astreinte: 'phone', 'Sous-traitant': 'key' };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -24,6 +24,26 @@ export function newEvent(ctx) {
     return `<div class="f"><label for="f_${k}">${req ? '<span class="req">*</span>' : ''}${esc(label)}</label>${inp}${err[k] ? `<small class="ferr">${esc(err[k])}</small>` : ''}</div>`;
   }
 
+  /* PC : planning SST du site à gauche du formulaire Sous-traitant (4 semaines avant, 1 après) */
+  const wide = () => typeof matchMedia === 'function' && matchMedia('(min-width:1100px)').matches;
+  const dOf = (iso) => { const [y, m, d] = (iso || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : new Date(); };
+  const splitSst = (n) => { const i = n.lastIndexOf(' - '); return i === -1 ? { lot: '', societe: n.trim() } : { lot: n.slice(0, i).trim(), societe: n.slice(i + 3).trim() }; };
+  function sstPanel() {
+    if (!st.planningSst || !store.st.status.planningSst || store.st.status.planningSst.state !== 'ok') {
+      store.load('planningSst').then(() => { if (draft.type === 'Sous-traitant') draw(); }).catch(() => {});
+      return '<aside class="card sstp"><div class="sk"></div><div class="sk"></div></aside>';
+    }
+    const plan = st.planningSst[st.site] || { ssts: [], cells: {} };
+    const ref = dOf(draft.dateDebut);
+    const weeks = [-4, -3, -2, -1, 0, 1].map((k) => { const d = new Date(ref); d.setDate(d.getDate() + 7 * k); const key = sstWeekKey(d); return { key, n: key.split('_S')[1], cur: k === 0 }; });
+    const cell = (i, key) => (plan.cells || {})[i + '_' + key] || '';
+    return `<aside class="card sstp" style="padding:0"><h3 style="padding:14px 14px 4px">Planning SST<span class="sp"></span><a data-go="site:sst">Ouvrir</a></h3>
+      <p class="muted" style="margin:0 14px 8px;font-size:12px">Clique un sous-traitant pour remplir la société et le lot.</p>
+      ${plan.ssts.length ? `<div style="overflow:auto"><table><thead><tr><th>Sous-traitant</th>${weeks.map((w) => `<th class="num${w.cur ? ' cur' : ''}">S${w.n}</th>`).join('')}</tr></thead><tbody>
+      ${plan.ssts.map((n, i) => `<tr class="ck${draft.sstName === n ? ' on' : ''}" data-sst="${esc(n)}"><td>${esc(n)}</td>${weeks.map((w) => { const c = cell(i, w.key); const x = SST_CODES[c]; return `<td class="${w.cur ? 'cur' : ''}">${x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${c}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty"><b>Aucun sous-traitant au planning</b>Ajoute-les dans Planning SST.</div>'}</aside>`;
+  }
+
   function draw(err = {}) {
     const F = EVENT_FIELDS[draft.type].slice();
     if (draft.type === 'Sous-traitant' && st.entryCols && st.entryCols.AvisRecu) F.push(['avisRecu', 'Avis de passage reçu', 0, 'oui-non']);
@@ -32,7 +52,9 @@ export function newEvent(ctx) {
     const calc = draft.type === 'Astreinte'
       ? [['Délai (arrivée − appel)', hhmmDiff(draft.heureAppel, draft.heureArrivee)], ['Durée (départ − arrivée)', hhmmDiff(draft.heureArrivee, draft.heureDepart)]]
       : draft.type === 'Sous-traitant' ? [['Durée (départ − arrivée)', hhmmDiff(draft.heureArrivee, draft.heureDepart)]] : [];
-    el.innerHTML = `<div class="form">
+    const side = draft.type === 'Sous-traitant' && wide() ? sstPanel() : '';
+    const wk = draft.sstName ? sstWeekKey(dOf(draft.dateDebut)).split('_S')[1] : '';
+    el.innerHTML = `<div class="${side ? 'evgrid' : ''}">${side}<div class="form">
      ${w.ok ? '' : `<div class="note">${ic('lock')}${esc(w.why)} Tu peux remplir le formulaire, l'enregistrement sera refusé.</div>`}
      <div class="card">
       <div class="row2"><div class="f"><label><span class="req">*</span>Site</label><input value="${esc(st.site || '')}" disabled title="Change le site dans la barre du haut"></div>
@@ -50,12 +72,21 @@ export function newEvent(ctx) {
       ${proof ? '' : field(['lienAvis', 'ou colle un lien (Dropbox, SharePoint, Outlook)', 0, 'url'], err).replace('<input', '<input placeholder="https://…" inputmode="url"')}` : ''}
       <div class="row3">${small.map((f) => field(f, err)).join('')}${calc.map(([l, v]) => `<div class="f"><label>${l}</label><input value="${esc(v || '—')}" disabled class="num"></div>`).join('')}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="btn" id="resetE">Annuler</button><button class="btn pri" id="saveE">${ic('check')}Enregistrer</button></div>
-     </div></div>`;
+     ${draft.type === 'Sous-traitant' && draft.sstName ? `<label class="wk" style="display:flex;gap:8px;align-items:center;margin:4px 0 0;font-size:12.5px;color:var(--muted)"><input type="checkbox" id="markF"${draft.markF !== false ? ' checked' : ''} style="accent-color:var(--pri);width:16px;height:16px"> Passer « ${esc(draft.sstName)} » en F au planning SST (semaine ${wk})</label>` : ''}
+     </div></div></div>`;
 
     el.querySelectorAll('.types button').forEach((b) => (b.onclick = () => { read(); draft.type = b.dataset.t; draw(); }));
     el.querySelectorAll('input[id^=f_],textarea[id^=f_],select[id^=f_]').forEach((i) => i.addEventListener('change', () => { read(); if (/heure/.test(i.id)) draw(); }));
     el.querySelector('#resetE').onclick = () => { draft = fresh(draft.type); proof = null; draw(); };
     el.querySelector('#saveE').onclick = save;
+    el.querySelectorAll('tr[data-sst]').forEach((tr) => (tr.onclick = () => {
+      read();
+      const n = tr.dataset.sst, x = splitSst(n);
+      draft.sstName = n; draft.societe = x.societe; draft.lot = x.lot; draft.markF = true;
+      draw();
+    }));
+    const mf = el.querySelector('#markF');
+    if (mf) mf.onchange = () => { draft.markF = mf.checked; };
     const dz = el.querySelector('#drop');
     if (dz) {
       const take = (f) => { if (!f) return; read(); const bad = store.checkProof(f); if (bad) { draw({ proof: bad }); return; } proof = f; draft.lienAvis = ''; draw(); };
@@ -89,10 +120,15 @@ export function newEvent(ctx) {
     b.textContent = proof && e.type === 'Sous-traitant' ? 'Envoi de la preuve…' : 'Enregistrement…';
     try {
       await store.createEntry(e, e.type === 'Sous-traitant' ? proof : null);
+      if (e.type === 'Sous-traitant' && e.sstName && e.markF !== false) {
+        try {
+          await store.savePlanning('planningSst', st.site, { add: [], cells: [{ name: e.sstName, key: sstWeekKey(dOf(e.dateDebut)), code: 'F' }] });
+        } catch (x) { toast('Événement enregistré, mais planning SST non mis à jour : ' + x.message); }
+      }
       proof = null;
       draft = fresh(draft.type);
       draw();
-      toast(`${e.type} enregistré`);
+      toast(e.type === 'Sous-traitant' && e.sstName && e.markF !== false ? 'Passage enregistré et passé en F au planning' : `${e.type} enregistré`);
     } catch (x) {
       b.disabled = false;
       b.innerHTML = `${ic('check')}Enregistrer`;

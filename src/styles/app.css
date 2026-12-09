@@ -354,3 +354,9 @@ tr.new td.nm{background:var(--sel)}
 .drop.has{border-style:solid;background:var(--surf)}
 .drop.has>svg{color:var(--ok)}
 .drop.err{border-color:var(--danger)}
+.evgrid{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,780px);gap:14px;align-items:start}
+.evgrid .sstp{position:sticky;top:0}
+.sstp table th,.sstp table td{padding:7px 6px;font-size:12.5px}
+.sstp table td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sstp th.cur,.sstp td.cur{background:var(--sel)}
+.sstp tr.on td{background:var(--sel);font-weight:600}
