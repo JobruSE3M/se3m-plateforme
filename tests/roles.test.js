@@ -13,7 +13,8 @@ describe('droits par rôle', () => {
     ['site:new', 'site:ronde', 'site:admin', 'data:gmao', 'data:import'].forEach((r) => expect(can('rs', r)).toBe(false));
     ['site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist'].forEach((r) => expect(can('rs', r)).toBe(true));
     expect(menuFor('rs').find((a) => a.id === 'rep').views.map((v) => v.label)).toEqual(['Rapports', 'Consulter le rapport']);
-    expect(readOnly('rs', 'site:plan')).toBe(true);
+    expect(readOnly('rs', 'site:plan')).toBe(false); // le RS modifie les plannings (Joe 09/12)
+    expect(readOnly('rs', 'data:hist')).toBe(true);
   });
   it('user : Gestion de site, pas de Reporting ni d\'admin', () => {
     expect(can('user', 'site:new')).toBe(true);

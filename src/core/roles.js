@@ -45,7 +45,7 @@ export function can(role, route) {
 /* Écrans en lecture seule pour un rôle (pas de saisie, pas d'enregistrement) */
 export function readOnly(role, route) {
   if (role === 'admin') return false;
-  if (role === 'rs') return true;
+  if (role === 'rs') return !['site:plan', 'site:sst'].includes(route);
   return route.startsWith('data:');
 }
 

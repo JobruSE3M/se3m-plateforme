@@ -19,7 +19,6 @@ export const planningSst = (ctx) => view(ctx, 'planningSst');
 async function view(ctx, kind) {
   const { store, st, el, setSp, isCurrent, toast, route } = ctx;
   const CODES = kind === 'planning' ? PLAN_CODES : SST_CODES;
-  const ORDER = ['', ...Object.keys(CODES)];
   const namesKey = kind === 'planning' ? 'employees' : 'ssts';
   const ro = readOnly(store.role, route);
 
@@ -33,7 +32,7 @@ async function view(ctx, kind) {
   const site = st.site;
   const pk = kind + '|' + site;
   const P = pending[pk] || (pending[pk] = { add: [], cells: new Map() });
-  const w = store.canWrite(site);
+  const w = store.canWrite(site, 'planning');
 
   function data() {
     const d = st[kind][site] || { [namesKey]: [], cells: {} };
@@ -68,30 +67,26 @@ async function view(ctx, kind) {
     el.innerHTML = `
     <div class="filters"><div class="seg"><button id="prv" aria-label="Précédent">${ic('left')}</button><button class="on" id="now" title="Revenir à aujourd'hui">${title}</button><button id="nxt" aria-label="Suivant">${ic('right')}</button></div>
      <span class="sp"></span><div class="legend">${Object.entries(CODES).map(([c, [l, bg]]) => `<span><i style="background:${bg}"></i>${esc(kind === 'planning' ? c + ' · ' + l : c + ' · ' + l)}</span>`).join('')}</div></div>
-    ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<p class="muted" style="margin:0 0 10px;font-size:12px">Clic sur une case = code suivant. Les changements s'enregistrent avec le bouton en bas.</p>`}
+    ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<div class="filters" style="margin:0 0 10px"><input class="search" style="width:240px;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB">${ic('plus')}${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}</button><span class="muted" style="font-size:12px">Clic sur une case pour choisir le code. Les changements s'enregistrent avec le bouton en bas.</span></div>`}
     <div class="card pg" style="padding:0"><table><thead><tr><th class="nm">${kind === 'planning' ? 'Équipe' : 'Sous-traitant'}</th>${C.map((c) => `<th class="${c.we ? 'we' : ''} ${c.today ? 'today' : ''}">${c.top}<br>${c.bot}</th>`).join('')}</tr></thead>
-    <tbody>${names.map((nm) => `<tr><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
-      || `<tr><td class="nm muted" colspan="${C.length + 1}">Personne dans ce planning. ${ro ? '' : 'Ajoute une ligne ci-dessous.'}</td></tr>`}</tbody></table></div>
-    ${ro ? '' : `<div style="display:flex;gap:8px;margin-top:12px;max-width:420px"><input class="search" style="flex:1;width:auto;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB">${ic('plus')}Ajouter</button></div>`}
+    <tbody>${names.map((nm) => `<tr${P.add.includes(nm) ? ' class="new"' : ''}><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
+      || `<tr><td class="nm muted" colspan="${C.length + 1}">Personne dans ce planning. ${ro ? '' : 'Ajoute une ligne avec le bouton au-dessus.'}</td></tr>`}</tbody></table></div>
     ${n ? `<div class="savebar"><span><b>${n}</b> modification${n > 1 ? 's' : ''} non enregistrée${n > 1 ? 's' : ''}${w.ok ? '' : ` · <span class="muted">${esc(w.why)}</span>`}</span><span class="sp"></span><button class="btn" id="undo">Annuler</button><button class="btn pri" id="save"${w.ok ? '' : ' disabled'}>${ic('check')}Enregistrer</button></div>` : ''}`;
 
     el.querySelector('#prv').onclick = () => { if (kind === 'planning') { cursor.m--; if (cursor.m < 0) { cursor.m = 11; cursor.y--; } } else cursor.sy--; draw(); };
     el.querySelector('#nxt').onclick = () => { if (kind === 'planning') { cursor.m++; if (cursor.m > 11) { cursor.m = 0; cursor.y++; } } else cursor.sy++; draw(); };
     el.querySelector('#now').onclick = () => { const d = new Date(); cursor.y = d.getFullYear(); cursor.m = d.getMonth(); cursor.sy = d.getFullYear(); draw(); };
     if (!ro) {
-      el.querySelectorAll('td.c').forEach((td) => (td.onclick = () => {
-        const name = td.dataset.n, key = td.dataset.k;
-        const cur = codeOf(name, key);
-        const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
-        P.cells.set(name + '|' + key, { name, key, code: next });
-        draw();
-      }));
+      el.querySelectorAll('td.c').forEach((td) => (td.onclick = (ev) => { ev.stopPropagation(); openPicker(td); }));
       const add = () => {
         const v = el.querySelector('#addN').value.trim();
         if (!v) return;
         if (data().names.includes(v)) { toast('Cette ligne existe déjà'); return; }
         P.add.push(v);
         draw();
+        const row = el.querySelector('tr.new:last-of-type');
+        if (row) row.scrollIntoView({ block: 'nearest' });
+        toast(`${v} ajouté : clique ses cases puis Enregistrer`);
       };
       el.querySelector('#addB').onclick = add;
       el.querySelector('#addN').onkeydown = (e) => { if (e.key === 'Enter') add(); };
@@ -111,5 +106,56 @@ async function view(ctx, kind) {
     const t = el.querySelector('th.today');
     if (t) t.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
+  /* Fenêtre de choix du code (comme GSite) */
+  function openPicker(td) {
+    closePicker();
+    const name = td.dataset.n, key = td.dataset.k;
+    const cur = data().codeOf(name, key);
+    const label = kind === 'planning' ? key.split('-').reverse().map((x) => x.padStart(2, '0')).join('/') : key.replace('_S', ' · semaine ');
+    const pop = document.createElement('div');
+    pop.className = 'picker';
+    pop.setAttribute('role', 'dialog');
+    pop.innerHTML = `<div class="ph"><b title="${esc(name)}">${esc(name)}</b><small class="muted">${esc(label)}</small></div>
+      <div class="pg2">${Object.entries(CODES).map(([c, [l, bg, fg]]) => `<button data-c="${c}" class="${c === cur ? 'on' : ''}"><span class="code" style="background:${bg};color:${fg}">${esc(short(c, kind))}</span>${esc(l)}</button>`).join('')}</div>
+      ${kind === 'planning' ? '<label class="wk"><input type="checkbox" id="pkW"> Appliquer du lundi au vendredi</label>' : ''}
+      <div class="pf"><button class="btn ghost" data-c="">${ic('trash')}Vider</button><span class="sp"></span><button class="btn ghost" data-x>Fermer</button></div>`;
+    document.body.appendChild(pop);
+    const r = td.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - pw / 2, innerWidth - pw - 8));
+    const top = r.bottom + ph + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - ph - 6);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    pop.onclick = (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-x]')) return closePicker();
+      const b = e.target.closest('[data-c]');
+      if (!b) return;
+      const code = b.dataset.c;
+      const keys = kind === 'planning' && pop.querySelector('#pkW').checked ? weekKeys(key) : [key];
+      keys.forEach((k) => P.cells.set(name + '|' + k, { name, key: k, code }));
+      closePicker();
+      draw();
+    };
+    setTimeout(() => document.addEventListener('click', closePicker, { once: true }));
+    const first = pop.querySelector('button.on') || pop.querySelector('[data-c]');
+    if (first) first.focus();
+  }
+
   draw();
 }
+
+function closePicker() {
+  document.querySelectorAll('.picker').forEach((x) => x.remove());
+}
+if (typeof window !== 'undefined') {
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closePicker(); });
+  addEventListener('hashchange', closePicker);
+}
+
+/* « YYYY-M-D » -> clés du lundi au vendredi de la même semaine */
+function weekKeys(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  const mon = new Date(y, m - 1, d);
+  mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  return Array.from({ length: 5 }, (_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return planDayKey(x.getFullYear(), x.getMonth(), x.getDate()); });
+}
+export const _weekKeys = weekKeys;

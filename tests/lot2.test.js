@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { _weekKeys } from '../src/views/planning.js';
 import { createGraph } from '../src/core/graph.js';
 import { createFakeGraphFetch } from '../src/core/fake-graph.js';
 import { createStore } from '../src/core/store.js';
@@ -90,5 +91,20 @@ describe('Plannings', () => {
     await s.savePlanning('planningSst', 'Votre site', { add: ['GE - SE3M'], cells: [{ name: 'GE - SE3M', key: '2026_S50', code: 'P' }] });
     expect(fake.db.GS_PlanningSst.rows.map((r) => r.fields.Title)).toEqual(['Votre site']);
     expect(JSON.parse(fake.db.GS_PlanningSst.rows[0].fields.DataJSON)).toEqual({ ssts: ['GE - SE3M'], cells: { '0_2026_S50': 'P' } });
+  });
+});
+
+describe('Planning : RS et semaine', () => {
+  it('le RS peut enregistrer un planning de son site, pas un événement', async () => {
+    const { s, fake } = await mk('rs@se3m.fr');
+    await s.load('planning');
+    await s.savePlanning('planning', 'Votre site', { add: [], cells: [{ name: 'B', key: '2026-12-11', code: '2' }] });
+    expect(writesOf(fake).length).toBe(1);
+    await expect(s.createEntry({ client: 'Votre site', type: 'Information', dateDebut: '2026-12-09', operations: 'o' })).rejects.toThrow(/lecture seule/);
+  });
+});
+describe('remplir la semaine', () => {
+  it('du lundi au vendredi, à cheval sur deux mois', () => {
+    expect(_weekKeys('2026-12-2')).toEqual(['2026-11-30', '2026-12-1', '2026-12-2', '2026-12-3', '2026-12-4']);
   });
 });

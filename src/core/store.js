@@ -52,14 +52,15 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   /* ---------- écritures (ligne par ligne) ---------- */
-  function canWrite(site) {
+  /* kind = 'entry' | 'planning' : le RS peut modifier les plannings (demande Joe 09/12), pas le reste */
+  function canWrite(site, kind = 'entry') {
     if (!writes.enabled) return { ok: false, why: "L'enregistrement dans SharePoint n'est pas encore ouvert." };
     if (writes.sites && writes.sites.length && !writes.sites.includes(site)) return { ok: false, why: `L'enregistrement n'est ouvert que pour : ${writes.sites.join(', ')}.` };
-    if (st.realRole === 'rs' || (st.realRole === 'admin' && st.previewRs)) return { ok: false, why: 'Vue Responsable de site : lecture seule.' };
+    if (kind !== 'planning' && (st.realRole === 'rs' || (st.realRole === 'admin' && st.previewRs))) return { ok: false, why: 'Vue Responsable de site : lecture seule.' };
     return { ok: true };
   }
-  function guard(site) {
-    const c = canWrite(site);
+  function guard(site, kind) {
+    const c = canWrite(site, kind);
     if (!c.ok) throw new WriteError(c.why);
   }
 
@@ -76,7 +77,7 @@ export function createStore(graph, email, writes = WRITES) {
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
-    guard(site);
+    guard(site, 'planning');
     const listName = LISTS[kind].name;
     const namesKey = kind === 'planning' ? 'employees' : 'ssts';
     const local = st[kind][site];
