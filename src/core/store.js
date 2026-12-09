@@ -1,9 +1,11 @@
 /* État de l'app et chargement des listes (lecture seule au lot 1). */
-import { LISTS } from '../config.js';
-import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, planningFromSP } from './lists.js';
+import { LISTS, WRITES } from '../config.js';
+import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, planningFromSP, applyPlanningChanges } from './lists.js';
 import { roleOf, sitesFor } from './roles.js';
 
-export function createStore(graph, email) {
+export class WriteError extends Error {}
+
+export function createStore(graph, email, writes = WRITES) {
   const st = {
     email: String(email || '').toLowerCase(),
     realRole: 'user',
@@ -49,8 +51,51 @@ export function createStore(graph, email) {
     return st;
   }
 
+  /* ---------- écritures (ligne par ligne) ---------- */
+  function canWrite(site) {
+    if (!writes.enabled) return { ok: false, why: "L'enregistrement dans SharePoint n'est pas encore ouvert." };
+    if (writes.sites && writes.sites.length && !writes.sites.includes(site)) return { ok: false, why: `L'enregistrement n'est ouvert que pour : ${writes.sites.join(', ')}.` };
+    if (st.realRole === 'rs' || (st.realRole === 'admin' && st.previewRs)) return { ok: false, why: 'Vue Responsable de site : lecture seule.' };
+    return { ok: true };
+  }
+  function guard(site) {
+    const c = canWrite(site);
+    if (!c.ok) throw new WriteError(c.why);
+  }
+
+  /* Nouvel événement : une création, rien d'autre */
+  async function createEntry(e) {
+    guard(e.client);
+    const entry = { ...e, id: e.id || 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), user: st.email };
+    const r = await graph.createItem(LISTS.entries.name, entryToSP(entry));
+    const saved = entryFromSP(r.id, r.fields && r.fields.Title ? r.fields : entryToSP(entry));
+    if (cache.has('entries')) st.entries = [saved, ...st.entries].sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || ''));
+    return saved;
+  }
+
+  /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
+     les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
+  async function savePlanning(kind, site, changes) {
+    guard(site);
+    const listName = LISTS[kind].name;
+    const namesKey = kind === 'planning' ? 'employees' : 'ssts';
+    const local = st[kind][site];
+    let base = { [namesKey]: [], cells: {} };
+    let spId = local && local.spId;
+    if (spId) {
+      const fresh = await graph.getItem(listName, spId);
+      try { base = JSON.parse(fresh.fields.DataJSON || '{}'); } catch (e) { base = { [namesKey]: [], cells: {} }; }
+    }
+    const next = applyPlanningChanges(base, namesKey, changes);
+    const DataJSON = JSON.stringify(next);
+    if (spId) await graph.updateItem(listName, spId, { DataJSON });
+    else spId = (await graph.createItem(listName, { Title: site, DataJSON })).id;
+    st[kind] = { ...st[kind], [site]: { ...next, spId } };
+    return st[kind][site];
+  }
+
   return {
-    st, load, boot,
+    st, load, boot, canWrite, createEntry, savePlanning,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

@@ -30,5 +30,6 @@ export const LISTS = {
   studioComments: { name: 'GS_StudioComments', lot: 5, label: 'Commentaires RS' },
 };
 
-/* Lot 1 = lecture seule. Les écritures s'ouvriront lot par lot, après le go de Joe. */
-export const WRITES_ENABLED = false;
+/* Écritures SharePoint : ouvertes lot par lot, après le go de Joe.
+   enabled = false -> aucune écriture ; sites = liste blanche des sites autorisés (vide = tous). */
+export const WRITES = { enabled: false, sites: ['Votre site'] };

@@ -38,7 +38,7 @@ npm run build
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Socle : coque, connexion, lecture des listes, thèmes, rôles | Livré (lecture seule) |
-| 2 | Gestion de site mobile : Nouvel événement, plannings | À faire |
+| 2 | Gestion de site : Nouvel événement (4 types, tous les champs), Planning, Planning SST | Livré (écritures ouvertes site par site, config WRITES) |
 | 3 | Données : historique, devis, Envoi GMAO, import | À faire |
 | 4 | Compteurs unifiés | À faire |
 | 5 | Reporting : studio intégré, Modèles de page | À faire |

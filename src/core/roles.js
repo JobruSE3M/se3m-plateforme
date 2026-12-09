@@ -6,9 +6,9 @@ export const APPS = [
   { id: 'home', label: 'Accueil', icon: 'home', views: [{ id: 'dash', label: 'Tableau de bord', icon: 'home' }] },
   {
     id: 'site', label: 'Gestion de site', icon: 'building', views: [
-      { id: 'new', label: 'Nouvel événement', icon: 'plus', lot: 2 },
-      { id: 'plan', label: 'Planning', icon: 'cal', lot: 2 },
-      { id: 'sst', label: 'Planning SST', icon: 'calw', lot: 2 },
+      { id: 'new', label: 'Nouvel événement', icon: 'plus' },
+      { id: 'plan', label: 'Planning', icon: 'cal' },
+      { id: 'sst', label: 'Planning SST', icon: 'calw' },
       { id: 'ronde', label: 'Ronde compteurs', icon: 'zap', lot: 4 },
       { id: 'conso', label: 'Consommations', icon: 'trend', lot: 4 },
       { id: 'admin', label: 'Administration', icon: 'sliders' },

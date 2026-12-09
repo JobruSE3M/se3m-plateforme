@@ -1,5 +1,5 @@
 import './styles/app.css';
-import { SP, WRITES_ENABLED } from './config.js';
+import { SP, WRITES } from './config.js';
 import { createGraph } from './core/graph.js';
 import { createStore } from './core/store.js';
 import { createShell } from './ui/shell.js';
@@ -9,6 +9,8 @@ import { ic } from './ui/icons.js';
 import { home } from './views/home.js';
 import { admin } from './views/admin.js';
 import { placeholder } from './views/placeholder.js';
+import { newEvent } from './views/new-event.js';
+import { planning, planningSst } from './views/planning.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -24,7 +26,7 @@ async function start() {
     const { createFakeGraphFetch } = await import('./core/fake-graph.js');
     const { DEMO_LISTS, DEMO_COLUMNS, DEMO_EMAIL } = await import('./core/demo-data.js');
     const fake = createFakeGraphFetch({ lists: DEMO_LISTS, columns: DEMO_COLUMNS, pageSize: 50 });
-    graph = createGraph({ getToken: async () => 'demo', fetchImpl: fake.fetchImpl, ...SP, base: SP.graphBase });
+    graph = createGraph({ getToken: async () => 'demo', fetchImpl: fake.fetchImpl, ...SP, base: SP.graphBase, writesEnabled: true });
     email = DEMO_EMAIL;
   } else {
     const auth = await import('./core/auth.js');
@@ -40,12 +42,12 @@ async function start() {
       document.getElementById('go').onclick = () => auth.login();
       return;
     }
-    graph = createGraph({ getToken: auth.getToken, ...SP, base: SP.graphBase, writesEnabled: WRITES_ENABLED });
+    graph = createGraph({ getToken: auth.getToken, ...SP, base: SP.graphBase, writesEnabled: WRITES.enabled });
     email = account.username;
     logout = () => auth.logout();
   }
 
-  const store = createStore(graph, email);
+  const store = createStore(graph, email, demo ? { enabled: true, sites: [] } : WRITES);
   screen(`<p>Chargement de tes droits…</p><div class="sk"></div><div class="sk"></div>`);
   try {
     await store.boot();
@@ -57,7 +59,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:admin': withGraph(admin), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:admin': withGraph(admin), placeholder },
   });
 }
 

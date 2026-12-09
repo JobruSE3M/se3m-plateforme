@@ -138,3 +138,60 @@ export function sstOnWeek(plan, date) {
   return plan.ssts.map((name, i) => ({ name, code: (plan.cells || {})[i + '_' + k] || '' }))
     .filter((x) => x.code);
 }
+
+/* Applique des changements de planning à des données fraîches.
+   changes = { add: ['Nom'], cells: [{ name, key, code }] } ; key = « YYYY-M-D » ou « YYYY_Sn » ; code '' = vider. */
+export function applyPlanningChanges(base, namesKey, changes) {
+  const names = Array.isArray(base[namesKey]) ? base[namesKey].slice() : [];
+  const cells = { ...(base.cells || {}) };
+  const idx = (n) => { let i = names.indexOf(n); if (i === -1) { names.push(n); i = names.length - 1; } return i; };
+  (changes.add || []).forEach(idx);
+  (changes.cells || []).forEach(({ name, key, code }) => {
+    const k = idx(name) + '_' + key;
+    if (code) cells[k] = code; else delete cells[k];
+  });
+  return { ...base, [namesKey]: names, cells };
+}
+
+export const planDayKey = (y, m0, d) => `${y}-${m0 + 1}-${d}`;
+
+/* Semaines d'une année comme GSite : à partir du premier lundi, n° ISO du lundi */
+export function weeksOfYear(year) {
+  const out = [];
+  const d = new Date(year, 0, 1);
+  while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
+  while (d.getFullYear() === year) {
+    out.push({ num: isoWeek(d).week, start: new Date(d) });
+    d.setDate(d.getDate() + 7);
+  }
+  return out;
+}
+
+/* Champs du formulaire par type d'événement : [clé, libellé, obligatoire, type] (ta = grand texte) */
+export const EVENT_FIELDS = {
+  'Fait marquant': [['operations', 'Opérations réalisées', 1, 'ta'], ['actions', 'Actions à prévoir', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['cri', 'N° CRI', 0, 'text'], ['impact', 'Impact énergétique', 0, 'oui-non']],
+  Information: [['operations', 'Opérations réalisées', 1, 'ta'], ['actions', 'Actions à prévoir', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta']],
+  Astreinte: [['operations', 'Symptôme', 1, 'ta'], ['actions', 'Compte-rendu', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['heureAppel', "Heure d'appel", 0, 'time'], ['heureArrivee', "Heure d'arrivée", 0, 'time'], ['heureDepart', 'Heure de départ', 0, 'time'], ['intervenant', 'Intervenant', 0, 'text'], ['lotTechnique', 'Lot technique', 0, 'text']],
+  'Sous-traitant': [['operations', 'Nature des travaux', 1, 'ta'], ['actions', 'Descriptif des actions', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['societe', 'Société', 0, 'text'], ['lot', 'Lot', 0, 'text'], ['heureArrivee', "Heure d'arrivée", 0, 'time'], ['heureDepart', 'Heure de départ', 0, 'time']],
+};
+
+/* « HH:MM » -> minutes ; écart b - a en « 1 h 05 » (passage de minuit géré) */
+export function hhmmDiff(a, b) {
+  const m = (s) => { const x = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return x ? +x[1] * 60 + +x[2] : null; };
+  const ma = m(a), mb = m(b);
+  if (ma === null || mb === null) return '';
+  let d = mb - ma;
+  if (d < 0) d += 1440;
+  return `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, '0')}`;
+}
+
+/* Contrôle d'un événement avant enregistrement : { champ: message } */
+export function validateEntry(e) {
+  const err = {};
+  if (!e.client) err.client = 'Choisis un site dans la barre du haut.';
+  if (!EVENT_TYPES.includes(e.type)) err.type = "Choisis un type d'événement.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.dateDebut || '')) err.dateDebut = 'Indique la date de début.';
+  if (e.dateFin && e.dateFin < e.dateDebut) err.dateFin = 'La date de fin est avant la date de début.';
+  (EVENT_FIELDS[e.type] || []).forEach(([k, l, req]) => { if (req && !String(e[k] || '').trim()) err[k] = `${l} : champ obligatoire.`; });
+  return err;
+}

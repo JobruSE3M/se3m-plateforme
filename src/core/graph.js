@@ -98,6 +98,12 @@ export function createGraph(opts) {
     return out;
   }
 
+  async function getItem(name, itemId) {
+    const [sid, lid] = await Promise.all([siteId(), listId(name)]);
+    const r = await req('GET', `/sites/${sid}/lists/${lid}/items/${itemId}?$expand=fields`);
+    return { id: r.id, fields: r.fields || {} };
+  }
+
   async function columns(name) {
     const [sid, lid] = await Promise.all([siteId(), listId(name)]);
     return (await req('GET', `/sites/${sid}/lists/${lid}/columns?$top=500`)).value || [];
@@ -128,5 +134,5 @@ export function createGraph(opts) {
     return req('DELETE', `/sites/${sid}/lists/${lid}/items/${itemId}`);
   }
 
-  return { req, siteId, listId, listsOverview, items, columns, createItem, updateItem, deleteItem };
+  return { req, siteId, listId, listsOverview, items, getItem, columns, createItem, updateItem, deleteItem };
 }
