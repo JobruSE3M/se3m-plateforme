@@ -6,6 +6,7 @@ import { ic } from '../ui/icons.js';
 import { PLAN_CODES, SST_CODES, planDayKey, weeksOfYear, sstWeekKey } from '../core/lists.js';
 import { readOnly } from '../core/roles.js';
 
+let lastDrag = 0;
 const pending = {}; // `${kind}|${site}` -> { add: [], cells: Map(name|key -> {name,key,code}) }
 const cursor = { y: new Date().getFullYear(), m: new Date().getMonth(), sy: new Date().getFullYear() };
 const DOW = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -67,7 +68,7 @@ async function view(ctx, kind) {
     el.innerHTML = `
     <div class="filters"><div class="seg"><button id="prv" aria-label="Précédent">${ic('left')}</button><button class="on" id="now" title="Revenir à aujourd'hui">${title}</button><button id="nxt" aria-label="Suivant">${ic('right')}</button></div>
      <span class="sp"></span><div class="legend">${Object.entries(CODES).map(([c, [l, bg]]) => `<span><i style="background:${bg}"></i>${esc(kind === 'planning' ? c + ' · ' + l : c + ' · ' + l)}</span>`).join('')}</div></div>
-    ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<div class="filters" style="margin:0 0 10px"><input class="search" style="width:240px;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB">${ic('plus')}${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}</button><span class="muted" style="font-size:12px">Clic sur une case pour choisir le code. Les changements s'enregistrent avec le bouton en bas.</span></div>`}
+    ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<div class="filters" style="margin:0 0 10px"><input class="search" style="width:240px;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB">${ic('plus')}${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}</button><span class="muted" style="font-size:12px">Clic sur une case pour choisir le code, ou glisse depuis une case remplie pour la recopier. Les changements s'enregistrent avec le bouton en bas.</span></div>`}
     <div class="card pg" style="padding:0"><table><thead><tr><th class="nm">${kind === 'planning' ? 'Équipe' : 'Sous-traitant'}</th>${C.map((c) => `<th class="${c.we ? 'we' : ''} ${c.today ? 'today' : ''}">${c.top}<br>${c.bot}</th>`).join('')}</tr></thead>
     <tbody>${names.map((nm) => `<tr${P.add.includes(nm) ? ' class="new"' : ''}><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
       || `<tr><td class="nm muted" colspan="${C.length + 1}">Personne dans ce planning. ${ro ? '' : 'Ajoute une ligne avec le bouton au-dessus.'}</td></tr>`}</tbody></table></div>
@@ -77,7 +78,39 @@ async function view(ctx, kind) {
     el.querySelector('#nxt').onclick = () => { if (kind === 'planning') { cursor.m++; if (cursor.m > 11) { cursor.m = 0; cursor.y++; } } else cursor.sy++; draw(); };
     el.querySelector('#now').onclick = () => { const d = new Date(); cursor.y = d.getFullYear(); cursor.m = d.getMonth(); cursor.sy = d.getFullYear(); draw(); };
     if (!ro) {
-      el.querySelectorAll('td.c').forEach((td) => (td.onclick = (ev) => { ev.stopPropagation(); openPicker(td); }));
+      /* Souris : glisser depuis une case remplie recopie son code (comme GSite) ; simple clic = fenêtre.
+         Tactile : simple appui = fenêtre (le glisser reste pour faire défiler). */
+      const tds = [...el.querySelectorAll('td.c')];
+      let drag = null;
+      const rowCells = (td) => [...td.parentElement.querySelectorAll('td.c')];
+      const span = (a, b) => { const r = rowCells(a), i = r.indexOf(a), j = r.indexOf(b); return r.slice(Math.min(i, j), Math.max(i, j) + 1); };
+      tds.forEach((td) => {
+        td.onpointerdown = (ev) => {
+          if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+          const code = codeOf(td.dataset.n, td.dataset.k);
+          if (!code) return;
+          ev.preventDefault();
+          drag = { from: td, code, cells: [td] };
+          document.addEventListener('pointerup', end, { once: true });
+        };
+        td.onpointerenter = () => {
+          if (!drag || td.parentElement !== drag.from.parentElement) return;
+          drag.cells.forEach((c) => c.classList.remove('drag'));
+          drag.cells = span(drag.from, td);
+          drag.cells.forEach((c) => c.classList.add('drag'));
+        };
+        td.onclick = (ev) => { ev.stopPropagation(); if (Date.now() - lastDrag < 400) return; openPicker(td); };
+      });
+      const end = () => {
+        if (!drag) return;
+        const d = drag; drag = null;
+        if (d.cells.length < 2) return;
+        d.cells.forEach((c) => P.cells.set(c.dataset.n + '|' + c.dataset.k, { name: c.dataset.n, key: c.dataset.k, code: d.code }));
+        lastDrag = Date.now();
+        draw();
+        toast(`Code ${short(d.code, kind)} recopié sur ${d.cells.length} cases`);
+      };
+      el.querySelector('.pg').addEventListener('pointerleave', () => { if (drag) { drag.cells.forEach((c) => c.classList.remove('drag')); } });
       const add = () => {
         const v = el.querySelector('#addN').value.trim();
         if (!v) return;
