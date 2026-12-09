@@ -1,0 +1,32 @@
+/* Jeu de données de DÉMONSTRATION (fictif) pour ?demo=1 : aucune donnée réelle. */
+const d = new Date();
+const iso = (x) => x.toISOString().slice(0, 10);
+const ago = (n) => iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n));
+const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+const wk = (() => {
+  const t = new Date(Date.UTC(mon.getFullYear(), mon.getMonth(), mon.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7);
+})();
+const sstKey = `${mon.getFullYear()}_S${wk}`;
+
+export const DEMO_EMAIL = 'demo@se3m.fr';
+export const DEMO_LISTS = {
+  GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }],
+  GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }],
+  GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
+  GS_Entries: [
+    { Title: 'demo1', DateDebut: ago(1), Client: 'Site Démo A', EntryType: 'Fait marquant', Localisation: 'Local CTA', Operations: 'Remplacement courroie CTA 2', Actions: 'Commander un jeu de courroies de rechange', Impact: 'Non' },
+    { Title: 'demo2', DateDebut: ago(3), Client: 'Site Démo A', EntryType: 'Information', Localisation: 'Hall', Operations: 'Contrôle des BAES', Impact: 'Non' },
+    { Title: 'demo3', DateDebut: ago(6), Client: 'Site Démo A', EntryType: 'Astreinte', Localisation: 'Chaufferie', Operations: 'Défaut brûleur', HeureAppel: '22:10', HeureArrivee: '22:55', HeureDepart: '23:40', Intervenant: 'Technicien démo', LotTechnique: 'CVC' },
+    { Title: 'demo4', DateDebut: ago(9), Client: 'Site Démo A', EntryType: 'Fait marquant', Localisation: 'TGBT', Operations: 'Déclenchement disjoncteur général', Actions: 'Faire passer le bureau de contrôle', Impact: 'Oui' },
+    { Title: 'demo5', DateDebut: ago(2), Client: 'Site Démo B', EntryType: 'Sous-traitant', Societe: 'Société démo', Lot: 'Ascenseurs', Operations: 'Visite d\'entretien', Impact: 'Non' },
+  ],
+  GS_Planning: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ employees: ['Agent démo 1', 'Agent démo 2', 'Agent démo 3'], cells: { ['0_' + dayKey]: '2', ['1_' + dayKey]: '5', ['2_' + dayKey]: '20' } }) }],
+  GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F' } }) }],
+  GS_Meters: [], GS_Readings: [], GS_Devis: [], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
+};
+export const DEMO_COLUMNS = {
+  GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],
+};

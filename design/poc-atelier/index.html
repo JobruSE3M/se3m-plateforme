@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SE3M · Plateforme</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<style>
+/* Atelier sobre · clair / sombre — règles taste + impeccable (mode Operate) */
+:root{
+ --red:#E31B26;--lime:#BACF18;--green:#779824;--green-dk:#4F6512;
+ --bg:#F3F5F7;--surf:#FFFFFF;--surf2:#EBEEF1;--hover:#F1F3F5;--ink:#1C2430;--muted:#59626E;--faint:#8A939E;--line:#E1E5EA;--line2:#CDD3DA;
+ --pri:#4F6512;--pri-h:#435611;--on-pri:#FFFFFF;--acc:#BACF18;--sel:rgba(186,207,24,.22);--sel-ink:#3E5010;
+ --ok:#2F7D32;--warn:#A86400;--info:#2E62C9;--danger:#C8141E;
+ --ok-bg:#E8F2E4;--warn-bg:#FBF0DD;--info-bg:#E7EEFA;--danger-bg:#FCE7E8;--neutral-bg:#EEF0F3;
+ --sh:0 1px 2px rgba(16,24,40,.05);--sh2:0 2px 4px rgba(16,24,40,.06),0 12px 32px rgba(16,24,40,.10);
+ --r:8px;--rl:12px;--t:160ms cubic-bezier(.2,.7,.2,1);
+ color-scheme:light;
+}
+:root[data-theme=dark]{
+ --bg:#11161B;--surf:#192027;--surf2:#141A20;--hover:#202830;--ink:#E7EBEF;--muted:#A3ADB8;--faint:#76818D;--line:#28313A;--line2:#36404B;
+ --pri:#BACF18;--pri-h:#C9DC3A;--on-pri:#1C2430;--acc:#BACF18;--sel:rgba(186,207,24,.16);--sel-ink:#D5E36B;
+ --ok:#6CC070;--warn:#E7A64A;--info:#7EA6F5;--danger:#FF5A63;
+ --ok-bg:rgba(108,192,112,.14);--warn-bg:rgba(231,166,74,.14);--info-bg:rgba(126,166,245,.14);--danger-bg:rgba(255,90,99,.14);--neutral-bg:#222A33;
+ --sh:0 1px 2px rgba(0,0,0,.3);--sh2:0 2px 6px rgba(0,0,0,.35),0 16px 40px rgba(0,0,0,.45);
+ color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:13.5px/1.5 Inter,'Segoe UI',system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden;-webkit-font-smoothing:antialiased;transition:background var(--t),color var(--t)}
+button{font:inherit;cursor:pointer;color:inherit}
+::selection{background:var(--sel);color:inherit}
+*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+td,th,.kpi,.stat b,.meter,.pg,.num{font-variant-numeric:tabular-nums}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.blob{display:none}
+.shell{display:grid;grid-template-columns:auto 1fr;height:100vh}
+/* rail : second neutre, pas de barre latérale colorée */
+.rail{background:var(--surf2);border-right:1px solid var(--line);display:flex;flex-direction:column;width:236px;transition:width var(--t);overflow:hidden}
+.rail.min{width:64px}
+.rail .top{display:flex;align-items:center;gap:10px;padding:16px 14px 10px}
+.rail .top img{width:34px;height:34px;background:#fff;border-radius:8px;padding:3px;border:1px solid var(--line)}
+.rail .top b{font-size:15px;white-space:nowrap;letter-spacing:-.01em}
+.rail .top small{display:block;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.apps{margin:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.apps button{display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--muted);padding:8px 10px;border-radius:var(--r);text-align:left;white-space:nowrap;min-height:38px;transition:background var(--t),color var(--t)}
+.apps button:hover{background:var(--hover);color:var(--ink)}
+.apps button.on{background:var(--surf);color:var(--ink);font-weight:600;box-shadow:var(--sh);border:1px solid var(--line)}
+.apps .ic{width:22px;display:grid;place-items:center;flex:none}
+.apps button.on .ic{color:var(--pri)}
+:root[data-theme=dark] .apps button.on .ic{color:var(--acc)}
+.rail h6{margin:12px 20px 4px;font-size:12px;font-weight:600;color:var(--faint);white-space:nowrap}
+.nav{display:flex;flex-direction:column;gap:1px;padding:0 10px;flex:1;overflow:auto}
+.nav button{display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--muted);padding:8px 10px;border-radius:var(--r);text-align:left;white-space:nowrap;min-height:36px;transition:background var(--t),color var(--t)}
+.nav button:hover{background:var(--hover);color:var(--ink)}
+.nav button.on{background:var(--sel);color:var(--ink);font-weight:600}
+.nav button.on .e{color:var(--sel-ink)}
+.nav .e{width:22px;display:grid;place-items:center;flex:none}
+.rail .foot{border-top:1px solid var(--line);padding:12px;display:flex;align-items:center;gap:10px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--pri);color:var(--on-pri);display:grid;place-items:center;font-weight:600;font-size:12px;flex:none}
+.rail .foot div{white-space:nowrap;font-size:12.5px}
+.rail .foot b{color:var(--ink)!important}
+.rail .foot small{color:var(--muted)}
+.rail.min h6,.rail.min .lbl,.rail.min .top div,.rail.min .foot div{display:none}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;height:100vh}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--line);min-height:60px}
+.bar .crumb{display:flex;flex-direction:column;line-height:1.25}
+.bar .crumb small{color:var(--muted);font-size:12px}
+.bar .crumb strong{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:var(--r);padding:0 12px;min-height:36px;display:inline-flex;align-items:center;gap:7px;font-weight:500;transition:border-color var(--t),background var(--t),transform 80ms}
+.btn:hover{border-color:var(--line2);background:var(--hover)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;pointer-events:none}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--on-pri);font-weight:600}
+.btn.pri:hover{background:var(--pri-h);border-color:var(--pri-h)}
+.btn.ghost{border-color:transparent;background:none}
+.btn.ghost:hover{background:var(--hover)}
+.btn.icon{padding:0;width:36px;justify-content:center}
+.btn.dk{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surf);border-radius:999px;padding:0 12px;min-height:34px;font-weight:500;font-size:12.5px;color:var(--ink)}
+.pill .d{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+select.pill{appearance:none;padding-right:28px;background:var(--surf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238A939E' fill='none' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;font:inherit;font-size:12.5px;font-weight:500}
+.search{border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:var(--r);padding:0 12px;min-height:36px;width:240px;font:inherit}
+.search::placeholder{color:var(--faint)}
+.view{flex:1;overflow:auto;padding:22px 24px 48px}
+.view.flush{padding:0;overflow:hidden}
+iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
+/* blocs */
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--rl);box-shadow:var(--sh);padding:16px}
+.card h3{margin:0 0 12px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.card h3 a{font-weight:500;color:var(--sel-ink);font-size:12.5px;cursor:pointer;text-underline-offset:3px}
+.card h3 a:hover{text-decoration:underline}
+:root:not([data-theme=dark]) .card h3 a{color:var(--pri)}
+.tile{cursor:pointer;transition:transform var(--t),border-color var(--t),box-shadow var(--t);display:flex;flex-direction:column;gap:4px}
+.tile:hover{transform:translateY(-2px);border-color:var(--line2);box-shadow:var(--sh2)}
+.tile .ic{width:36px;height:36px;border-radius:9px;background:var(--neutral-bg);display:grid;place-items:center;margin-bottom:8px;color:var(--ink)}
+.tile b{font-size:14px;font-weight:600}.tile small{color:var(--muted)}
+.kpi b{font-size:24px;font-weight:600;display:block;letter-spacing:-.01em}.kpi small{color:var(--muted)}
+.kpi .v{font-size:12px;font-weight:500}.up{color:var(--ok)}.dn{color:var(--danger)}
+.hello{display:flex;align-items:flex-end;gap:12px;margin-bottom:18px}
+.hello h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}.hello p{margin:2px 0 0;color:var(--muted)}
+.sec{margin:26px 0 10px;font-size:13px;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:8px}
+.sec i{display:none}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--surf);z-index:1}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tr.ck td{transition:background var(--t)}
+tr.ck:hover td{background:var(--hover);cursor:pointer}
+/* étiquettes : point coloré + fond neutre ; le rouge reste pour l'urgent */
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px 2px 8px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--neutral-bg);color:var(--ink)}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.t-fm::before{background:var(--warn)}.t-in::before{background:var(--info)}.t-as::before{background:var(--ink)}.t-st::before{background:var(--ok)}
+.tag.urg{background:var(--danger-bg);color:var(--danger)}.tag.urg::before{background:var(--danger)}
+.tag.okk{background:var(--ok-bg);color:var(--ok)}.tag.okk::before{background:var(--ok)}
+.tag.wip{background:var(--warn-bg);color:var(--warn)}.tag.wip::before{background:var(--warn)}
+.list .it{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.list .it:last-child{border:0}
+.list .it span:first-child{flex:1}
+.code{display:inline-grid;place-items:center;min-width:30px;height:22px;border-radius:5px;font-size:11px;font-weight:600;padding:0 6px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.seg{display:inline-flex;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r);padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:0 12px;min-height:30px;border-radius:6px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;transition:background var(--t),color var(--t)}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--surf);color:var(--ink);font-weight:600;box-shadow:var(--sh)}
+/* planning */
+.pg{overflow:auto;max-height:calc(100vh - 220px)}
+.pg table{border-collapse:separate;border-spacing:0}
+.pg th,.pg td{padding:0;border-bottom:1px solid var(--line);text-align:center}
+.pg th{padding:6px 0;font-size:11px;min-width:34px}
+.pg th.we,.pg td.we{background:var(--surf2)}
+.pg td.nm,.pg th.nm{position:sticky;left:0;background:var(--surf);text-align:left;padding:6px 12px;min-width:230px;z-index:2;font-weight:500;white-space:nowrap}
+.pg td.c{height:34px;cursor:pointer}
+.pg td.c span{display:grid;place-items:center;margin:3px;height:26px;border-radius:5px;font-size:11px;font-weight:600}
+.pg td.c:hover span{outline:2px solid var(--acc);outline-offset:-1px}
+.pg td.today,.pg th.today{background:var(--sel)}
+.pg th.today{color:var(--ink);font-weight:700}
+.legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+/* formulaire */
+.form{max-width:780px}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.types button{border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:500;min-height:72px;color:var(--muted);transition:border-color var(--t),background var(--t),color var(--t)}
+.types button:hover{border-color:var(--line2);color:var(--ink)}
+.types button.on{border-color:var(--pri);background:var(--sel);color:var(--ink);font-weight:600}
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.f label{font-size:12.5px;font-weight:500;color:var(--muted)}
+.f label .req{color:var(--danger);margin-right:2px}
+.f input,.f select,.f textarea{border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;font:inherit;font-size:14px;background:var(--surf);color:var(--ink);min-height:40px;transition:border-color var(--t),box-shadow var(--t)}
+.f input:hover,.f select:hover,.f textarea:hover{border-color:var(--line2)}
+.f input:focus,.f select:focus,.f textarea:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px var(--sel)}
+.f .err{border-color:var(--danger)!important;box-shadow:0 0 0 3px var(--danger-bg)!important}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+/* couches flottantes : seules à garder un léger verre */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:440px;background:var(--surf);border-left:1px solid var(--line);box-shadow:var(--sh2);z-index:30;transform:translateX(105%);transition:transform 220ms cubic-bezier(.2,.7,.2,1);padding:22px;overflow:auto}
+.drawer.open{transform:none}
+.drawer dl{display:grid;grid-template-columns:120px 1fr;gap:10px 12px;margin:0}
+.drawer dt{color:var(--muted);font-size:12.5px}.drawer dd{margin:0}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);opacity:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;z-index:50;transition:opacity var(--t),transform var(--t);pointer-events:none;font-weight:500}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.rep{cursor:pointer}
+.rep .th{height:112px;border-radius:8px;background:var(--surf2);border:1px solid var(--line);margin-bottom:12px;position:relative;overflow:hidden}
+.rep .th i{position:absolute;border-radius:3px}
+.muted{color:var(--muted)}
+.meter{display:grid;grid-template-columns:1fr 120px 150px 150px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.meter:last-of-type{border-bottom:0}
+.meter input{border:1px solid var(--line);border-radius:var(--r);padding:0 10px;min-height:38px;font:inherit;width:100%;background:var(--surf);color:var(--ink)}
+.meter input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px var(--sel)}
+.meter .ok{color:var(--ok);font-weight:600}
+.note{font-size:12.5px;color:var(--muted);background:var(--surf2);border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;margin-bottom:14px;display:flex;gap:8px;align-items:center}
+.cam{width:44px;height:44px;border-radius:10px;border:1px dashed var(--line2);display:inline-grid;place-items:center;cursor:pointer;overflow:hidden;background:var(--surf);color:var(--muted);vertical-align:middle;transition:border-color var(--t),color var(--t)}
+.cam:hover{border-color:var(--pri);color:var(--ink)}
+.cam img{width:100%;height:100%;object-fit:cover}
+.ph{display:flex;align-items:center;gap:4px}
+.mo{display:none}
+.tabbar{display:none}
+.sheet{position:fixed;inset:0;background:rgba(10,14,18,.45);z-index:45;display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet>div{background:var(--surf);width:100%;border-radius:18px 18px 0 0;padding:14px 14px 26px;max-height:80%;overflow:auto}
+.sheet h6{margin:12px 6px 6px;font-size:12px;font-weight:600;color:var(--faint)}
+.sheet button{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;padding:12px 8px;border-radius:10px;text-align:left;font-size:15px;min-height:48px}
+.sheet button:active{background:var(--hover)}
+.phone{position:fixed;inset:0;background:rgba(10,14,18,.6);z-index:60;display:none;place-items:center}
+.phone.on{display:grid}
+.phone .fr{width:390px;height:min(800px,92vh);border-radius:44px;background:#0B0E11;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative}
+.phone iframe{border-radius:34px}
+.phone .x{position:absolute;top:-6px;right:-52px;background:var(--surf);color:var(--ink);border:0;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
+.fsx{position:fixed;top:10px;right:14px;z-index:70;display:none}
+body.full .rail,body.full .bar{display:none}body.full .fsx{display:inline-flex}
+/* accueil : boîte « À traiter » + bandeau de chiffres compact */
+.stats{display:flex;background:var(--surf);border:1px solid var(--line);border-radius:var(--rl);box-shadow:var(--sh);margin-bottom:18px}
+.stat{flex:1;padding:12px 16px;border-left:1px solid var(--line);cursor:pointer;transition:background var(--t)}
+.stat:first-child{border-left:0;border-radius:var(--rl) 0 0 var(--rl)}.stat:last-child{border-radius:0 var(--rl) var(--rl) 0}
+.stat:hover{background:var(--hover)}
+.stat small{display:block;color:var(--muted);font-size:12px}
+.stat b{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.stat em{font-style:normal;font-size:12px;color:var(--muted);margin-left:6px}
+.home{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
+.todo{padding:6px 0}
+.todo h3{padding:10px 16px 4px;margin:0}
+.todo .row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line);transition:background var(--t)}
+.todo .row:first-of-type{border-top:0}
+.todo .row:hover{background:var(--hover)}
+.todo .row .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--neutral-bg);color:var(--ink)}
+.todo .row .ic.u{background:var(--danger-bg);color:var(--danger)}
+.todo .row .ic.w{background:var(--warn-bg);color:var(--warn)}
+.todo .row .tx{flex:1;min-width:0}
+.todo .row .tx b{display:block;font-weight:600;font-size:13.5px}
+.todo .row .tx small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:1100px){.hello{flex-wrap:wrap}}
+.empty{padding:22px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);margin-bottom:2px}
+/* ronde pas à pas */
+.step{max-width:460px;margin:0 auto}
+.step .prog{display:flex;gap:4px;margin-bottom:14px}
+.step .prog i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.step .prog i.d{background:var(--pri)}.step .prog i.c{background:var(--acc)}
+.step h2{margin:2px 0 2px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.step .big{width:100%;font-size:26px;font-weight:600;text-align:center;min-height:60px!important;border-radius:12px!important}
+.step .shot{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:150px;border:1.5px dashed var(--line2);border-radius:12px;background:var(--surf2);color:var(--muted);cursor:pointer;margin:14px 0;overflow:hidden;font-weight:500}
+.step .shot img{width:100%;max-height:220px;object-fit:cover}
+.step .nav2{display:flex;gap:8px;margin-top:14px}.step .nav2 .btn{flex:1;justify-content:center;min-height:48px}
+.step .delta{text-align:center;margin-top:8px;min-height:20px;font-weight:500}
+@media (max-width:900px){.rail{width:64px}.rail h6,.rail .lbl,.rail .top div,.rail .foot div{display:none}.g4,.g3{grid-template-columns:1fr 1fr}.search{display:none}.home{grid-template-columns:1fr}}
+@media (max-width:760px){
+ body{font-size:14.5px}
+ .shell{grid-template-columns:1fr}.rail{display:none}
+ .bar{padding:10px 14px;gap:6px}.bar #tgl,.bar .search,.bar .pill:not(select),#mob,#role .lbl{display:none}
+ .bar .crumb strong{font-size:17px}
+ select.pill{max-width:150px}
+ .view{padding:14px 14px 96px}
+ .g4{grid-template-columns:1fr 1fr}.g3,.g2{grid-template-columns:1fr}
+ .grid{gap:10px}
+ .stats{flex-wrap:wrap}.stat{flex:1 1 50%;border-left:0;border-top:1px solid var(--line)}.stat:nth-child(-n+2){border-top:0}.stat:nth-child(even){border-left:1px solid var(--line)}
+ .row2,.row3{grid-template-columns:1fr}
+ .types{grid-template-columns:1fr 1fr}
+ .filters .search{display:block;width:100%;order:5}
+ .drawer{width:100%}
+ .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--surf) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+ .tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);padding:4px 0;min-height:48px}
+ .tabbar button>span{display:grid;place-items:center;width:52px;height:28px;border-radius:14px;transition:background var(--t)}
+ .tabbar button.on{color:var(--ink);font-weight:600}
+ .tabbar button.on>span{background:var(--sel)}
+ .tabbar .fab>span{background:var(--pri)!important;color:var(--on-pri);border-radius:50%;width:48px;height:48px;margin-top:-20px;box-shadow:var(--sh2)}
+ .meter.mh{display:none}
+ .meter{grid-template-columns:1fr auto;grid-template-areas:"n n" "p p" "i i" "c c";gap:6px 10px;padding:14px 0}
+ .meter .mn{grid-area:n}.meter .mp{grid-area:p;color:var(--muted);font-size:13px}.meter input{grid-area:i;font-size:18px;min-height:48px}.meter .mc{grid-area:c;font-size:13px}.meter .ph{grid-area:ph}
+ .mo{display:inline}
+ .cam{width:64px;height:64px;border-radius:14px}
+ .pg{max-height:calc(100vh - 270px)}
+ .pg td.nm,.pg th.nm{min-width:140px;max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+ .card{padding:14px}
+}
+
+/* mobile réel : rien ne dépasse la largeur de l'écran */
+@media (max-width:900px){.home{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+ html,body{max-width:100vw;overflow-x:hidden}
+ .view{overflow-x:hidden}
+ .home>*,.card,.stats{min-width:0;max-width:100%}
+ .todo .row{flex-wrap:wrap;gap:8px 12px}
+ .todo .row .tx{flex:1 1 calc(100% - 46px)}
+ .todo .row .tx small{white-space:normal}
+ .todo .row .tag{margin-left:46px}
+ .todo .row .btn{margin-left:auto}
+ .quick{display:none}
+ select.pill{max-width:128px;padding-left:10px;padding-right:24px;background-position:right 8px center;text-overflow:ellipsis}
+ .filters .btn.pri[data-go="site:new"]{display:none}
+ #hb,#hb tr,#hb td{display:block}
+ .card thead:has(+#hb){display:none}
+ #hb tr{padding:12px 14px;border-bottom:1px solid var(--line)}
+ #hb td{border:0;padding:0}
+ #hb td:nth-child(1){display:inline-block;font-weight:600;margin-right:8px}
+ #hb td:nth-child(2){display:inline-block}
+ #hb td:nth-child(3){color:var(--muted);font-size:13px;margin:4px 0 2px}
+ #hb td:nth-child(5),#hb td:nth-child(6){font-size:13px;margin-top:2px}
+ #hb td:empty{display:none}
+ .bar .crumb{min-width:0;flex:1}.bar .crumb strong,.bar .crumb small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .sp{display:none}
+ .filters .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg button{white-space:nowrap;flex:none}
+ .card[style*="padding:0"]{overflow-x:auto}
+ .list .it span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .drawer dl{grid-template-columns:1fr}.drawer dt{margin-top:6px}
+}
+
+.savebar{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px 10px 16px;background:var(--surf);border:1px solid var(--line);border-radius:var(--rl);box-shadow:var(--sh2)}
+tr.mod td{background:var(--sel)}
+.cellsel{border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink);font:inherit;font-size:12.5px;min-height:30px;padding:0 6px}
+.cellsel.empty{border-color:var(--danger);color:var(--danger)}
+.sug{min-height:28px;font-size:12px;color:var(--muted);padding:0 8px}
+.dtab td{vertical-align:middle}
+.seg .cnt{font-style:normal;font-size:11px;color:var(--faint);background:var(--neutral-bg);border-radius:999px;padding:0 6px;line-height:18px}
+@media (max-width:760px){
+ .dtab{max-height:none!important;overflow:visible!important}
+ .dtab table,.dtab tbody,.dtab tr,.dtab td{display:block}
+ .dtab thead{display:none}
+ .dtab tr{padding:12px 14px;border-bottom:1px solid var(--line);position:relative}
+ .dtab td{border:0;padding:1px 0;font-size:13.5px}
+ .dtab td:nth-child(-n+2){display:inline-block;margin-right:8px;font-weight:600}
+ .dtab td:empty{display:none}
+ .dtab .ed{position:absolute;top:8px;right:6px}
+ .savebar{flex-wrap:wrap;bottom:84px}
+}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.chips button{border:1px solid var(--line);background:var(--surf);color:var(--muted);border-radius:999px;min-height:34px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;font-weight:500;transition:background var(--t),border-color var(--t),color var(--t)}
+.chips button:hover{border-color:var(--line2);color:var(--ink)}
+.chips button.on{background:var(--sel);border-color:transparent;color:var(--ink);font-weight:600}
+.chips .cnt{font-style:normal;font-size:11px;color:var(--faint);background:var(--neutral-bg);border-radius:999px;padding:0 6px;line-height:18px}
+.chips .chsep{width:1px;height:22px;background:var(--line);margin:0 4px}
+@media (max-width:760px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px 12px;padding:0 14px}.chips button{flex:none}}
+.cic{width:32px;height:32px;border-radius:8px;background:var(--neutral-bg);display:grid;place-items:center;flex:none;color:var(--ink)}
+svg.mini{width:72px;height:22px;display:block}svg.mini rect{fill:var(--line2)}svg.mini rect.cur{fill:var(--pri)}
+.fchart rect{fill:var(--line2)}.fchart rect.cur{fill:var(--pri)}.fchart rect.neg{fill:var(--danger)}.fchart text{font-size:9px;fill:var(--faint)}.fchart .n1{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:4 3}
+.drawer.wide{width:560px}tr.bad td{background:var(--danger-bg)}.lnk{color:var(--sel-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}:root:not([data-theme=dark]) .lnk{color:var(--pri)}
+@media (max-width:760px){.drawer.wide{width:100%}svg.mini{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+ <aside class="rail" id="rail">
+  <div class="top"><img src="symbole.png" alt="SE3M"><div><b>SE3M</b><small>Plateforme d'exploitation</small></div></div>
+  <div class="apps" id="apps">
+   <button data-app="home"><span class="ic">⌂</span><span class="lbl">Accueil</span></button>
+   <button data-app="site"><span class="ic">🏢</span><span class="lbl">Gestion de site</span></button>
+   <button data-app="rep"><span class="ic">📊</span><span class="lbl">Reporting</span></button>
+   <button data-app="data"><span class="ic">🗄️</span><span class="lbl">Données</span></button>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="foot"><span class="av" id="uav">JB</span><div><b style="color:#fff" id="unm">Joe Brunet</b><br><small id="url">Admin · Méthodes</small></div></div>
+ </aside>
+ <main class="main">
+  <div class="bar">
+   <button class="btn ghost" id="tgl" title="Réduire le menu">☰</button>
+   <div class="crumb"><small id="crA">Accueil</small><strong id="crB">Tableau de bord</strong></div>
+   <span class="sp"></span>
+   <input class="search" id="q" placeholder="Rechercher un fait, un rapport…">
+   <select class="pill" id="site"><option>ESSEC · 9516</option><option>Caudalie · CAU</option><option>63B Sèvres</option><option>Théâtre de la Concorde</option></select>
+   <button class="btn" id="role" title="Voir l'appli comme un responsable de site">👁 Vue RS</button>
+   <button class="btn" id="fs" title="Plein écran (éditeur)" style="display:none">⛶ Plein écran</button>
+   <button class="btn" id="mob" title="Voir la version mobile">📱 Mobile</button>
+   <button class="btn icon" id="theme" title="Thème"></button>
+   <span class="pill" title="Connexion Microsoft unique pour toutes les apps"><span class="d"></span>SharePoint</span>
+  </div>
+  <div class="view" id="view"></div>
+ </main>
+</div>
+<div class="drawer" id="drawer"></div>
+<nav class="tabbar" id="tabbar">
+ <button data-go="home:dash"><span>⌂</span>Accueil</button>
+ <button data-go="site:plan"><span>📅</span>Planning</button>
+ <button class="fab" data-go="site:new"><span>＋</span>Nouveau</button>
+ <button data-go="site:ronde"><span>⚡</span>Ronde</button>
+ <button id="more"><span>☰</span>Plus</button>
+</nav>
+<div class="sheet" id="sheet"><div id="sheetIn"></div></div>
+<div class="phone" id="phone"><div class="fr"><button class="x" id="phx">✕</button><iframe id="phf" title="Version mobile"></iframe></div></div>
+<button class="btn dk fsx" id="fsx">✕ Quitter le plein écran</button>
+<div class="toast" id="toast"></div>
+<script>
+const DATA={"PLAN":{"leg":[["0","Présent","#3498db","#fff"],["2","8H-16H","#2e86c1","#fff"],["5","15H-22H","#1a5276","#fff"],["10","Formation","#f1c40f","#333"],["20","Congés","#e67e22","#333"],["40","Repos","#bdc3c7","#333"]],"rows":["MIKE Matena - Building Manager|,,,,0,,,,,,,,,,,,,,,,,,,,,0,,,,","Violette Gilles - Responsable de site|,0,0,0,0,0,,,0,0,,0,0,,,0,0,0,0,0,,,0,0,0,0,0,,,0","Kevin Rangoo Adjoint RS|,2,2,2,2,40,,,20,20,,2,2,,,2,2,2,2,2,,,2,2,2,2,2,,,2","Samy bencaci - ALEGESSEC|,2,2,2,2,2,,,2,2,,2,2,,,2,2,2,2,2,,,2,2,2,2,2,,,2","Stéphane Schmitt - ESSEC|,2,2,2,2,2,,,2,2,,20,20,,,2,2,2,2,2,2,,2,2,2,2,40,,,2","Gheorghe Cucoara - ESSEC|,5,5,5,5,5,,,5,5,,5,5,,,5,5,5,5,5,,,5,5,5,5,5,,,5","Antony Cormier - ESSEC|,2,2,2,2,2,2,,2,2,,2,40,,,2,2,2,2,2,,,2,2,2,2,2,,,2","Cedric RICHARD - ESSEC|,2,2,2,2,2,,,2,2,,2,2,2,,2,2,2,40,40,,,2,2,2,2,2,2,,2","Martin Da Rocha - Aprenti ESSEC|,20,20,20,2,2,,,10,10,,10,10,,,2,2,2,2,2,,,10,10,10,10,10,,,2","Brice Tamo - ALEGESSEC|,2,2,2,2,40,,,2,2,,2,2,,,2,2,2,2,2,,,2,2,2,2,2,,,2","RAPHAEL SIRIEX Aprenti|,10,10,10,10,10,,,2,2,,2,2,,,2,2,2,2,2,,,10,10,10,10,10,,,2"]},"SST":{"leg":[["P","Prévu","#4CAF50","#fff"],["F","Fait","#2196F3","#fff"],["R","Replanifié","#FFC107","#000"]],"months":[["Jan",4],["Fév",4],["Mar",5],["Avr",4],["Mai",4],["Jun",5],["Jul",4],["Aoû",5],["Sep",4],["Oct",4],["Nov",5],["Déc",4]],"rows":["Groupe electrogene - SE3M|2:F,4:F,8:F,15:F,19:F,24:F,28:F,33:F,37:F,42:F,46:F,50:P","Porte automatique - Le Maitre|4:F,21:F,34:F","Fosse Hydraucarbure - CGA|30:F","Fosse Bac à graisse - CGA|10:F,25:F,48:P","Traitement d'eau - Aquatechnologie|18:F","Analyse d'eau - Capsis|32:F","Onduleur - ASKO|16:F","ADD - Hotte cuisine|0:F,34:F,50:P","MACN - nacelle élévatrice|17:F,43:F"]},"ENT":[{"cols":["Opérations","Date"],"rows":[["CONTROLE DES ELEMENTS DE LEVAGES PAR VERITAS ET NOTRE PRESTA","03/11/2026"],["REPARTION CLIMATISEUR SALLA SERVEUR DU GALION","03/11/2026"],["H 135 ICENDIE DANS LA CHAMBRE","09/11/2026"],["COUPURE ELECTRIQUE DU QUATIER ET DU CAMPUS PENDANT 3 HEURES","25/11/2026"]]},{"cols":["Date","Localisation","Type","Opérations","Actions","Impact énergétique"],"rows":[["25/11/2026","CAMPUS","Fait marquant","COUPURE ELECTRIQUE DU QUATIER ET DU CAMPUS PENDANT 3 HEURES","","Oui"],["03/11/2026","CAMPUS","Fait marquant","CONTROLE DES ELEMENTS DE LEVAGES PAR VERITAS ET NOTRE PRESTA","","Oui"],["03/11/2026","CAMPUS","Fait marquant","REPARTION CLIMATISEUR SALLA SERVEUR DU GALION","","Oui"],["26/10/2026","CAMPUS","Fait marquant","PASSAGE CONTROLE DU GE","","Oui"],["23/10/2026","CAMPUS","Fait marquant","COUPURE ELECTRIQUE DU RESEAU","CONTROLE DU DEMARAGE DU GE ET CONTROLE DES SALLES SERVEURS","Oui"],["14/10/2026","CAMPUS","Fait marquant","REMIS EN SERVICES DU CHAUFFAGE SUR LE CAMPUYS","PURGE DES RADIATEURS","Oui"],["12/10/2026","ALEGESSEC RESIDENCE","Fait marquant","REMIS EN SERVICES DU CHAUFFAGE DANS TOUTE LES R2SIDENCES","","Oui"],["08/10/2026","essec","Fait marquant","mise a l arrêt de l ensemble des groupes froid sur l école","maintenance sur les pompes du groupe froid","Oui"],["26/08/2026","","Fait marquant","PASSAGE STE LEMAITRE POUR ENTRETIEN DES PORTES AUTOMATIQUES ","","Oui"],["21/08/2026","CUISINE/ BAT M","Fait marquant","Nettoyage des conduits des hottes de la cuisine","","Oui"],["19/08/2026","CAMPUS / RESIDENCES","Fait marquant","ANALYSE D EAU ET LEGIONELLE SUR EAU CHAUDE","","Oui"],["18/08/2026","CAMPUS","Information","Contrôle des disconnecteurs","","Non"],["21/06/2026","essec","Fait marquant","coupure enedis de 30min","","Oui"]]},{"cols":["Date","HeureAppel","HeureArrivee","Localisation","Operations","Actions","Type"],"rows":[["09/11/2026","","","ALEGESSEC ROTONDE","H 135 ICENDIE DANS LA CHAMBRE","MIS EN CONSIGNATION DU TABLEAU ELECTRIQUE","Astreinte"],["20/09/2026","22:00","23:00","essec","disjonction clim salle serveur","réarmement du klicxon sur armoire clim","Astreinte"],["05/09/2026","19:00","20:00","essec","disjonction rotonde","réarmement du disjoncteur général","Astreinte"],["17/05/2026","","","CERGY LE HAUT","ENGORGEMENT EU DANS PARKING","","Astreinte"]]},{"cols":["Date","Societe","Operations","Actions","Lot","Localisation"],"rows":[["30/06/2026","CGA","MAINTENANCE","pompage du bac a graisse et nettoyage","","essec"],["28/05/2026","VIC","Maintenance préventif","","","Local GE"],["15/05/2026","Bosquet","Vérification des colonnes sèche","Vérification annuel","","Bâtiment"],["15/05/2026","Bosquet","Vérification des colonnes sèches","","SSI","Bâtiment"],["11/05/2026","VIC","Maintenance préventif","","","Local GE"],["06/05/2026","Alma Incendie","Vérification exctincteur et désenfumage naturel","","","Batiment"],["05/05/2026","Bosquet","Vérification des colonnes sèche","","","Escalier de secours"],["04/05/2026","macn","maintenance des nacelles et élévateur","vérification annuelle des nacelle","","essec"],["22/04/2026","Diadem","Vérification des PNG","","","RDC Entreé"]]}]};
+const TODAY=24; // 24/11/2026 (mois simulé : novembre 2026)
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),2200)};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('se3m-big-'+k))??d}catch(e){return d}},set(k,v){localStorage.setItem('se3m-big-'+k,JSON.stringify(v))}};
+
+/* ---------- données ---------- */
+const fromTbl=(t,type)=>t.rows.map(r=>{const o={};t.cols.forEach((c,i)=>o[c]=r[i]);return{
+ date:o.Date,loc:o.Localisation||'',type:type||o.Type||'Fait marquant',ops:o['Opérations']||o.Operations||'',act:o.Actions||'',
+ imp:o['Impact énergétique']||'',soc:o.Societe||'',lot:o.Lot||'',ha:o.HeureAppel||'',har:o.HeureArrivee||''}});
+let ENTRIES=store.get('entries',null);
+if(!ENTRIES){ENTRIES=[...fromTbl(DATA.ENT[1]),...fromTbl(DATA.ENT[2]),...fromTbl(DATA.ENT[3],'Sous-traitant')];}
+const dkey=d=>{const[a,b,c]=(d||'').split('/');return(c||'')+(b||'')+(a||'')};
+ENTRIES.sort((a,b)=>dkey(b.date).localeCompare(dkey(a.date)));
+const PLAN=store.get('plan',null)||DATA.PLAN.rows.map(r=>{const[n,c]=r.split('|');return{n,c:c.split(',')}});
+const SST=store.get('sst',null)||DATA.SST.rows.map(r=>{const[n,c]=r.split('|');const w={};c.split(',').forEach(x=>{const[k,v]=x.split(':');w[k]=v});return{n,w}});
+const LEG=Object.fromEntries(DATA.PLAN.leg.map(l=>[l[0],l]));
+const SLEG=Object.fromEntries(DATA.SST.leg.map(l=>[l[0],l]));
+const TYPES={'Fait marquant':['t-fm','⚠️'],'Information':['t-in','ℹ️'],'Astreinte':['t-as','🌙'],'Sous-traitant':['t-st','🔧']};
+const tag=t=>`<span class="tag ${(TYPES[t]||['t-in'])[0]}">${esc(t)}</span>`;
+const REPORTS=[
+ {n:'ESSEC – Rapport mensuel',s:'ESSEC · 9516',p:'Novembre 2026',pg:18,st:'Brouillon',d:'08/12/2026'},
+ {n:'ESSEC – Rapport mensuel',s:'ESSEC · 9516',p:'Octobre 2026',pg:18,st:'Envoyé',d:'05/11/2026'},
+ {n:'ESSEC – Rapport mensuel',s:'ESSEC · 9516',p:'Septembre 2026',pg:17,st:'Envoyé',d:'06/10/2026'}];
+const PH=store.get('photos',{});
+const METERS=store.get('meters',null)||[
+ {n:'TGBT – Général',u:'kWh',prev:1284530,cur:''},{n:'TGBT – Climatisation',u:'kWh',prev:412870,cur:''},
+ {n:'Eau – Arrivée générale',u:'m³',prev:58412,cur:''},{n:'Gaz – Chaufferie',u:'m³',prev:902114,cur:''},
+ {n:'Sous-compteur Galion',u:'kWh',prev:98411,cur:''},{n:'Résidence ALEGESSEC',u:'kWh',prev:221087,cur:''}];
+
+/* ---------- navigation ---------- */
+const APPS={
+ home:{t:'Accueil',items:[['dash','⌂','Tableau de bord']]},
+ site:{t:'Gestion de site',color:'#E31B26',items:[['new','📝','Nouvel événement'],['hist','📋','Historique'],['plan','📅','Planning'],['sst','🗓️','Planning SST'],['ronde','⚡','Ronde compteurs'],['conso','📈','Consommations'],['admin','⚙️','Administration']]},
+ rep:{t:'Reporting',color:'#BACF18',items:[['list','🗂️','Rapports'],['edit','✏️','Éditeur'],['envoi','📤','Envoi GMAO'],['import','📥','Import historique']]}};
+let cur=store.get('route',{app:'home',v:'dash'});
+function go(app,v){cur={app,v:v||APPS[app].items[0][0]};store.set('route',cur);render()}
+function renderNav(){
+ document.querySelectorAll('#apps button').forEach(b=>b.classList.toggle('on',b.dataset.app===cur.app));
+ const A=APPS[cur.app];
+ $('#nav').innerHTML=(cur.app==='home'?'<h6>Raccourcis</h6>'+[['site','new','📝','Nouvel événement'],['site','plan','📅','Planning'],['rep','edit','✏️','Rapport en cours']].map(x=>`<button data-go="${x[0]}:${x[1]}"><span class="e">${x[2]}</span><span class="lbl">${x[3]}</span></button>`).join('')
+ :`<h6>${A.t}</h6>`+A.items.map(i=>`<button data-go="${cur.app}:${i[0]}" class="${i[0]===cur.v?'on':''}"><span class="e">${i[1]}</span><span class="lbl">${i[2]}</span></button>`).join(''));
+ const it=A.items.find(i=>i[0]===cur.v)||A.items[0];
+ $('#crA').textContent=A.t;$('#crB').textContent=it[2];
+}
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){const[a,v]=g.dataset.go.split(':');go(a,v);return}
+ const a=e.target.closest('#apps button');if(a){go(a.dataset.app);return}
+ if(!e.target.closest('#drawer')&&!e.target.closest('tr.ck'))$('#drawer').classList.remove('open');
+});
+$('#tgl').onclick=()=>$('#rail').classList.toggle('min');
+$('#site').onchange=e=>toast('Site actif : '+e.target.value+' (filtre commun à toutes les apps)');
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){histQ=e.target.value;go('site','hist')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#drawer').classList.remove('open')});
+
+const V={};
+let render=function(){renderNav();const view=$('#view');view.className='view'+(cur.app==='rep'&&cur.v==='edit'?' flush':'');(V[cur.app+':'+cur.v]||V['home:dash'])(view)}
+
+/* ---------- accueil ---------- */
+function planToday(){return PLAN.map(p=>({n:p.n,c:p.c[TODAY-1]})).filter(x=>x.c!==''&&x.c!=null)}
+function sstWeek(){const wk=46;return SST.filter(s=>s.w[wk]||s.w[wk+1]).map(s=>({n:s.n,c:s.w[wk]||s.w[wk+1]}))}
+V['home:dash']=v=>{
+ const fm=ENTRIES.filter(e=>e.type==='Fait marquant').length;
+ v.innerHTML=`<div class="hello"><div><h1>Bonjour Joe</h1><p>Mardi 24 novembre 2026 · ESSEC · 9516</p></div></div>
+ <div class="grid g4">
+  <div class="card kpi"><small>Faits marquants (année)</small><b>${fm}</b><span class="v up">GS_Entries</span></div>
+  <div class="card kpi"><small>Présents aujourd'hui</small><b>${planToday().filter(x=>['0','2','5'].includes(x.c)).length}/${PLAN.length}</b><span class="v muted">Planning</span></div>
+  <div class="card kpi"><small>Interventions SST (nov.)</small><b>${SST.reduce((a,s)=>a+[44,45,46,47,48].filter(w=>s.w[w]).length,0)}</b><span class="v muted">Planning SST</span></div>
+  <div class="card kpi"><small>Rapport novembre</small><b style="font-size:20px;margin:4px 0">Brouillon</b><span class="v dn">À envoyer avant le 05/12</span></div>
+ </div>
+ <div class="sec"><i style="background:var(--red)"></i>Gestion de site</div>
+ <div class="grid g4">
+  ${APPS.site.items.slice(0,4).map(i=>`<div class="card tile" data-go="site:${i[0]}"><span class="ic">${i[1]}</span><b>${i[2]}</b><small>${{new:'Fait, info, astreinte, SST',hist:'Toutes les entrées du site',plan:'Présences de l\'équipe',sst:'Passages sous-traitants'}[i[0]]}</small></div>`).join('')}
+ </div>
+ <div class="sec"><i style="background:var(--lime)"></i>Reporting</div>
+ <div class="grid g4">
+  <div class="card tile" data-go="rep:edit"><span class="ic">✏️</span><b>Reprendre le rapport</b><small>ESSEC – novembre 2026</small></div>
+  <div class="card tile" data-go="rep:list"><span class="ic">🗂️</span><b>Tous les rapports</b><small>${REPORTS.length} rapports</small></div>
+  <div class="card tile" data-go="rep:envoi"><span class="ic">📤</span><b>Envoi GMAO</b><small>Exports NouvelAtrium → SharePoint</small></div>
+  <div class="card tile" data-go="rep:import"><span class="ic">📥</span><b>Import historique</b><small>Anciens faits → GS_Entries</small></div>
+ </div>
+ <div class="grid g3" style="margin-top:14px">
+  <div class="card"><h3>📅 Planning du jour<span class="sp"></span><a data-go="site:plan">Ouvrir</a></h3><div class="list">${planToday().map(x=>`<div class="it"><span>${esc(x.n)}</span>${code(x.c)}</div>`).join('')}</div></div>
+  <div class="card"><h3>🔧 Sous-traitants cette semaine<span class="sp"></span><a data-go="site:sst">Ouvrir</a></h3><div class="list">${sstWeek().map(x=>`<div class="it"><span>${esc(x.n)}</span>${scode(x.c)}</div>`).join('')||'<p class="muted">Aucun passage</p>'}</div></div>
+  <div class="card"><h3>⚠️ Derniers événements<span class="sp"></span><a data-go="site:hist">Historique</a></h3><div class="list">${ENTRIES.slice(0,6).map(e=>`<div class="it"><span>${esc(e.ops).slice(0,48)}${e.ops.length>48?'…':''}<br><small class="muted">${e.date} · ${esc(e.loc)}</small></span>${tag(e.type)}</div>`).join('')}</div></div>
+ </div>`;
+};
+const code=c=>{const l=LEG[c];return l?`<span class="code" style="background:${l[2]};color:${l[3]}">${esc(l[1])}</span>`:''};
+const scode=c=>{const l=SLEG[c];return l?`<span class="code" style="background:${l[2]};color:${l[3]}">${esc(l[1])}</span>`:''};
+
+/* ---------- gestion de site ---------- */
+let newType='Fait marquant';
+const FIELDS={
+ 'Fait marquant':[['ops','Opérations réalisées',1,'ta'],['act','Actions à prévoir',0,'ta'],['com','Commentaire',0,'ta'],['cri','N° CRI',0],['imp','Impact énergétique',0,'sel:Non,Oui']],
+ 'Information':[['ops','Opérations réalisées',1,'ta'],['act','Actions à prévoir',0,'ta'],['com','Commentaire',0,'ta']],
+ 'Astreinte':[['ops','Symptôme',1,'ta'],['act','Compte-rendu',0,'ta'],['com','Commentaire',0,'ta'],['int','Intervenant',0],['lot','Lot technique',0],['ha','Heure d\'appel',0,'time'],['har','Heure d\'arrivée',0,'time'],['hd','Heure de départ',0,'time']],
+ 'Sous-traitant':[['ops','Nature des travaux',1,'ta'],['act','Descriptif des actions menées',0,'ta'],['com','Commentaire',0,'ta'],['soc','Société',0],['lot','Lot',0],['har','Heure d\'arrivée',0,'time'],['hd','Heure de départ',0,'time']]};
+V['site:new']=v=>{
+ const fld=f=>{const[id,l,req,t]=f;let inp;
+  if(t==='ta')inp=`<textarea id="f_${id}" rows="2"></textarea>`;
+  else if(t&&t.startsWith('sel:'))inp=`<select id="f_${id}">${t.slice(4).split(',').map(o=>`<option>${o}</option>`).join('')}</select>`;
+  else inp=`<input id="f_${id}" type="${t||'text'}">`;
+  return`<div class="f"><label>${req?'<span class="req">*</span>':''}${l}</label>${inp}</div>`};
+ const F=FIELDS[newType];const big=F.filter(f=>f[3]==='ta'),small=F.filter(f=>f[3]!=='ta');
+ v.innerHTML=`<div class="form"><div class="card">
+  <div class="row2"><div class="f"><label><span class="req">*</span>Client / Site</label><select><option>${esc($('#site').value)}</option></select></div><div class="f"><label>Localisation</label><input id="f_loc" placeholder="ex. Bâtiment M, Local GE"></div></div>
+  <div class="f"><label><span class="req">*</span>Type d'événement</label></div>
+  <div class="types">${Object.keys(TYPES).map(t=>`<button data-t="${t}" class="${t===newType?'on':''}"><span>${TYPES[t][1]}</span>${t}</button>`).join('')}</div>
+  <div class="row2"><div class="f"><label><span class="req">*</span>Date début</label><input type="date" id="f_d1" value="2026-11-24"></div><div class="f"><label><span class="req">*</span>Date fin</label><input type="date" value="2026-11-24"></div></div>
+  ${big.map(fld).join('')}<div class="row3">${small.map(fld).join('')}</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="btn" data-go="site:hist">Annuler</button><button class="btn pri" id="saveE">Enregistrer</button></div>
+ </div><p class="muted" style="font-size:12px">Maquette : l'enregistrement reste dans ce navigateur. Dans l'appli, il écrirait dans GS_Entries.</p></div>`;
+ v.querySelectorAll('.types button').forEach(b=>b.onclick=()=>{newType=b.dataset.t;V['site:new'](v)});
+ $('#saveE').onclick=()=>{const ops=$('#f_ops').value.trim();if(!ops){toast('Champ obligatoire manquant');$('#f_ops').focus();return}
+  const d=$('#f_d1').value.split('-').reverse().join('/');
+  const g=k=>($('#f_'+k)||{}).value||'';ENTRIES.unshift({date:d,loc:$('#f_loc').value,type:newType,ops,act:g('act'),com:g('com'),cri:g('cri'),imp:g('imp'),int:g('int'),soc:g('soc'),lot:g('lot'),ha:g('ha'),har:g('har'),hd:g('hd')});
+  store.set('entries',ENTRIES);toast('Événement enregistré');go('site','hist')};
+};
+let histT='Tous',histQ='';
+V['site:hist']=v=>{
+ v.innerHTML=`<div class="filters"><div class="seg" id="ht">${['Tous',...Object.keys(TYPES)].map(t=>`<button class="${t===histT?'on':''}">${t}</button>`).join('')}</div>
+  <input class="search" id="hq" placeholder="Filtrer…" value="${esc(histQ)}"><span class="sp"></span><span class="muted" id="hc"></span>
+  <button class="btn" id="hx">⬇ Export Excel</button><button class="btn pri" data-go="site:new">＋ Nouveau</button></div>
+  <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 200px)"><table><thead><tr><th>Date</th><th>Type</th><th>Localisation</th><th>Opérations</th><th>Actions</th><th>Société / Lot</th></tr></thead><tbody id="hb"></tbody></table></div>`;
+ const draw=()=>{const q=histQ.toLowerCase();const r=ENTRIES.filter(e=>(histT==='Tous'||e.type===histT)&&(!q||JSON.stringify(e).toLowerCase().includes(q)));
+  $('#hc').textContent=r.length+' entrée(s)';
+  $('#hb').innerHTML=r.map(e=>`<tr class="ck" data-i="${ENTRIES.indexOf(e)}"><td>${e.date}</td><td>${tag(e.type)}</td><td>${esc(e.loc)}</td><td>${esc(e.ops)}</td><td class="muted">${esc(e.act)}</td><td class="muted">${esc([e.soc,e.lot].filter(Boolean).join(' · '))}</td></tr>`).join('');
+  v.querySelectorAll('tr.ck').forEach(tr=>tr.onclick=()=>openEntry(ENTRIES[tr.dataset.i]))};
+ v.querySelectorAll('#ht button').forEach(b=>b.onclick=()=>{histT=b.textContent;v.querySelectorAll('#ht button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+ $('#hq').oninput=e=>{histQ=e.target.value;draw()};$('#hx').onclick=()=>toast('Export Excel (simulé)');draw();
+};
+function openEntry(e){const d=$('#drawer');d.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">${tag(e.type)}<b>${e.date}</b><span class="sp" style="flex:1"></span><button class="btn ghost" onclick="drawer.classList.remove('open')">✕</button></div>
+ <h3 style="margin:0 0 14px">${esc(e.ops)}</h3><dl><dt>Localisation</dt><dd>${esc(e.loc)||'—'}</dd><dt>Actions</dt><dd>${esc(e.act)||'—'}</dd>${e.imp?`<dt>Impact énergie</dt><dd>${esc(e.imp)}</dd>`:''}${e.soc?`<dt>Société</dt><dd>${esc(e.soc)}</dd>`:''}${e.lot?`<dt>Lot</dt><dd>${esc(e.lot)}</dd>`:''}${e.ha?`<dt>Appel / arrivée</dt><dd>${e.ha} → ${e.har}</dd>`:''}</dl>
+ <div style="display:flex;gap:8px;margin-top:20px"><button class="btn">✏️ Modifier</button><button class="btn" data-go="rep:edit">📊 Voir dans le rapport</button></div>`;d.classList.add('open')}
+const DOW=['D','L','M','M','J','V','S'];
+V['site:plan']=v=>{
+ const days=[...Array(30)].map((_,i)=>{const dt=new Date(2026,10,i+1);return{d:i+1,w:DOW[dt.getDay()],we:[0,6].includes(dt.getDay())}});
+ v.innerHTML=`<div class="filters"><div class="seg"><button>◀</button><button class="on">Novembre 2026</button><button>▶</button></div><span class="sp"></span>
+  <div class="legend">${DATA.PLAN.leg.map(l=>`<span><i style="background:${l[2]}"></i>${l[1]}</span>`).join('')}</div></div>
+  <p class="muted" style="margin:0 0 10px;font-size:12px">Clic sur une case = code suivant (Présent → 8H-16H → … → vide). Enregistré dans ce navigateur.</p>
+  <div class="card pg" style="padding:0"><table><thead><tr><th class="nm">Équipe</th>${days.map(d=>`<th class="${d.we?'we':''} ${d.d===TODAY?'today':''}">${d.w}<br>${d.d}</th>`).join('')}</tr></thead>
+  <tbody>${PLAN.map((p,r)=>`<tr><td class="nm">${esc(p.n)}</td>${days.map((d,i)=>{const c=p.c[i]??'';const l=LEG[c];return`<td class="c ${d.we?'we':''} ${d.d===TODAY?'today':''}" data-r="${r}" data-i="${i}">${l?`<span style="background:${l[2]};color:${l[3]}" title="${l[1]}">${c==='0'?'P':l[1].replace(/H-.*$/,'h').slice(0,4)}</span>`:'<span></span>'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+ const order=['',...Object.keys(LEG)];
+ v.querySelectorAll('td.c').forEach(td=>td.onclick=()=>{const p=PLAN[td.dataset.r],i=+td.dataset.i;p.c[i]=order[(order.indexOf(p.c[i]??'')+1)%order.length];store.set('plan',PLAN);const sc=v.querySelector('.pg').scrollLeft;V['site:plan'](v);v.querySelector('.pg').scrollLeft=sc});
+};
+V['site:sst']=v=>{
+ const weeks=[];let w=0;DATA.SST.months.forEach(([m,n])=>{for(let k=0;k<n;k++)weeks.push({w:w++,m,first:k===0})});
+ v.innerHTML=`<div class="filters"><div class="seg"><button>◀</button><button class="on">2026</button><button>▶</button></div><span class="sp"></span>
+  <div class="legend">${DATA.SST.leg.map(l=>`<span><i style="background:${l[2]}"></i>${l[1]}</span>`).join('')}</div></div>
+  <p class="muted" style="margin:0 0 10px;font-size:12px">Clic sur une semaine = Prévu → Fait → Replanifié → vide.</p>
+  <div class="card pg" style="padding:0"><table><thead><tr><th class="nm">Sous-traitant</th>${weeks.map(x=>`<th class="${x.w===46?'today':''}" style="${x.first?'border-left:1px solid var(--line)':''}">${x.first?x.m:''}<br>S${x.w+1}</th>`).join('')}</tr></thead>
+  <tbody>${SST.map((s,r)=>`<tr><td class="nm">${esc(s.n)}</td>${weeks.map(x=>{const l=SLEG[s.w[x.w]];return`<td class="c ${x.w===46?'today':''}" data-r="${r}" data-w="${x.w}">${l?`<span style="background:${l[2]};color:${l[3]}">${l[0]}</span>`:'<span></span>'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+ const order=['','P','F','R'];
+ v.querySelectorAll('td.c').forEach(td=>td.onclick=()=>{const s=SST[td.dataset.r],k=td.dataset.w;const n=order[(order.indexOf(s.w[k]||'')+1)%4];if(n)s.w[k]=n;else delete s.w[k];store.set('sst',SST);const sc=v.querySelector('.pg').scrollLeft;V['site:sst'](v);v.querySelector('.pg').scrollLeft=sc});
+};
+V['site:ronde']=v=>{
+ v.innerHTML=`<div class="note">Compteurs et index d'exemple. Dans l'appli : GS_Meters / GS_Readings.</div>
+ <div class="card"><h3>⚡ Ronde du 24/11/2026<span class="sp"></span><span class="muted" id="rc"></span></h3>
+ <div class="meter mh muted" style="font-size:12px;font-weight:600"><span>Compteur</span><span>Index précédent</span><span>Nouvel index</span><span>Consommation</span></div>
+ ${METERS.map((m,i)=>`<div class="meter"><span class="mn"><b>${esc(m.n)}</b> <small class="muted">${m.u}</small><span id="s${i}"></span></span><span class="mp"><small class="mo">Précédent </small>${m.prev.toLocaleString('fr-FR')}</span><input data-i="${i}" inputmode="decimal" placeholder="Nouvel index" value="${m.cur}"><span class="mc" id="m${i}"></span></div>`).join('')}
+ <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn pri" id="rs">Valider la ronde</button></div></div>`;
+ const upd=i=>{const m=METERS[i],c=parseFloat(String(m.cur).replace(/\s/g,'').replace(',','.'));const d=c-m.prev;
+  $('#m'+i).innerHTML=isNaN(c)?'':(d<0?`<span class="dn">Index inférieur !</span>`:`+${d.toLocaleString('fr-FR')} ${m.u}`);$('#s'+i).innerHTML=isNaN(c)||d<0?'':' <span class="ok">✓</span>';
+  $('#rc').textContent=METERS.filter(m=>m.cur!=='').length+' / '+METERS.length+' relevés'};
+ v.querySelectorAll('.meter input[data-i]').forEach(inp=>inp.oninput=()=>{METERS[inp.dataset.i].cur=inp.value;store.set('meters',METERS);upd(inp.dataset.i)});
+ METERS.forEach((_,i)=>upd(i));$('#rs').onclick=()=>{toast('Ronde validée (simulé)')};
+};
+V['site:conso']=v=>{
+ v.innerHTML=`<div class="note">Valeurs d'exemple pour montrer l'écran.</div><div class="filters"><div class="seg" id="cs"><button class="on">Électricité</button><button>Eau</button><button>Gaz</button></div><span class="sp"></span><button class="btn">⬇ Export Excel</button></div>
+ <div class="grid g3" style="margin-bottom:14px"><div class="card kpi"><small>Cumul 2026</small><b id="k1"></b></div><div class="card kpi"><small>vs 2025</small><b id="k2"></b></div><div class="card kpi"><small>Novembre</small><b id="k3"></b></div></div>
+ <div class="card"><div id="ch" style="height:340px"></div></div>`;
+ const ch=echarts.init($('#ch'),THEME==='dark'?'dark':null,{renderer:'svg'});
+ const S={'Électricité':['kWh',[98,91,84,72,66,71,79,63,70,77,88],[102,95,90,75,70,74,83,66,73,80,93]],'Eau':['m³',[1.9,1.8,2.1,2.2,2.4,2.6,2.2,1.1,2.3,2.2,2.0],[2.0,1.9,2.0,2.3,2.5,2.8,2.4,1.2,2.4,2.3,2.1]],'Gaz':['MWh',[310,280,220,140,60,20,15,12,30,120,240],[330,300,240,150,70,25,18,14,35,130,260]]};
+ const draw=k=>{const[u,a,b]=S[k];const sa=a.reduce((x,y)=>x+y),sb=b.reduce((x,y)=>x+y);
+  $('#k1').textContent=sa.toLocaleString('fr-FR',{maximumFractionDigits:1})+(u==='kWh'?' MWh':' '+u);
+  const p=(sa-sb)/sb*100;$('#k2').innerHTML=`<span class="${p<0?'up':'dn'}">${p.toFixed(1)} %</span>`;$('#k3').textContent=a[10]+(u==='kWh'?' MWh':' '+u);
+  ch.setOption({backgroundColor:'transparent',color:[cssv('--info'),'#BACF18'],textStyle:{fontFamily:'Inter'},tooltip:{trigger:'axis'},legend:{top:0},grid:{left:50,right:20,top:40,bottom:30},
+   xAxis:{type:'category',data:['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.']},yAxis:{type:'value',name:u==='kWh'?'MWh':u},
+   series:[{name:'2026',type:'bar',data:a,barMaxWidth:26,itemStyle:{borderRadius:[4,4,0,0]},label:{show:true,position:'top',fontSize:10}},{name:'2025',type:'line',data:b,symbol:'circle',lineStyle:{type:'dashed'}}]},true)};
+ v.querySelectorAll('#cs button').forEach(b=>b.onclick=()=>{v.querySelectorAll('#cs button').forEach(x=>x.classList.toggle('on',x===b));draw(b.textContent)});
+ draw('Électricité');addEventListener('resize',()=>ch.resize());
+};
+V['site:admin']=v=>{
+ v.innerHTML=`<div class="grid g2"><div class="card"><h3>👥 Utilisateurs<span class="sp"></span><button class="btn">＋ Ajouter</button></h3><table><thead><tr><th>Compte</th><th>Rôle</th><th>Accès</th></tr></thead><tbody>
+ ${[['Joe Brunet','admin','Toutes les apps'],['Sandhosh Mahendiran','admin','Toutes les apps'],['Violette Gilles','user','Gestion de site · ESSEC'],['Kevin Rangoo','user','Gestion de site · ESSEC'],['Responsable de site','RS','Reporting : commentaires']].map(r=>`<tr><td>${r[0]}</td><td><span class="tag ${r[1]==='admin'?'t-st':r[1]==='RS'?'t-as':'t-in'}">${r[1]}</span></td><td class="muted">${r[2]}</td></tr>`).join('')}</tbody></table></div>
+ <div class="card"><h3>🔐 Droits par app</h3><table><thead><tr><th></th><th>Gestion de site</th><th>Reporting</th></tr></thead><tbody>
+ <tr><td>admin</td><td>Tout</td><td>Créer, modifier, envoyer</td></tr><tr><td>user</td><td>Saisir, consulter</td><td>—</td></tr><tr><td>RS</td><td>Consulter</td><td>Lire, commenter</td></tr></tbody></table>
+ <p class="muted" style="font-size:12px;margin-top:10px">Une seule liste GS_Users et une seule connexion Microsoft pour toutes les apps.</p></div></div>`;
+};
+
+/* ---------- reporting ---------- */
+V['rep:list']=v=>{
+ v.innerHTML=`<div class="filters"><div class="seg"><button class="on">Tous</button><button>Brouillons</button><button>Envoyés</button></div><span class="sp"></span><button class="btn pri" id="nr">＋ Nouveau rapport</button></div>
+ <div class="grid g3">${REPORTS.map((r,i)=>`<div class="card rep tile" data-go="rep:edit"><div class="th">${[[8,10,50,8,'var(--ink)'],[8,26,40,40,'#2E6FE8'],[52,26,40,40,'#BACF18'],[8,72,84,18,'var(--line)']].map(x=>`<i style="left:${x[0]}%;top:${x[1]}%;width:${x[2]}%;height:${x[3]}%;background:${x[4]};opacity:.75"></i>`).join('')}</div>
+  <b>${r.n}</b><small>${r.s} · ${r.p} · ${r.pg} pages</small><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="tag ${r.st==='Envoyé'?'okk':'wip'}">${r.st}</span><small class="muted">modifié le ${r.d}</small></div></div>`).join('')}</div>`;
+ $('#nr').onclick=()=>toast('Assistant « rapport de départ par site » (simulé)');
+};
+V['rep:edit']=v=>{v.innerHTML=`<iframe src="reporting.html${ROLE==='rs'?'?rs=1':''}" title="Éditeur de rapport"></iframe>`};
+V['rep:envoi']=v=>{
+ v.innerHTML=`<div class="form"><div class="card"><h3>📤 Envoyer un export NouvelAtrium vers SharePoint</h3>
+ <div id="dz" style="border:2px dashed var(--line);border-radius:12px;padding:34px;text-align:center;color:var(--muted);margin-bottom:14px;cursor:pointer">Glisser un export .xlsx ici ou <b style="color:var(--green-dk)">parcourir</b></div>
+ <div class="row2"><div class="f"><label>Type d'export</label><select><option>Préventif (O.E.P.) → GS_Gmao_Prev</option><option>Correctif (DI) → GS_Gmao_Corr</option><option>Devis Sellsy → GS_Devis</option></select></div><div class="f"><label>Mode</label><select><option>Essai (bilan sans écrire)</option><option>Envoi réel</option></select></div></div>
+ <div id="pr" style="display:none"><div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div id="pb" style="height:100%;width:0;background:var(--lime);transition:width .3s"></div></div><p class="muted" id="pt"></p></div>
+ <div style="display:flex;justify-content:flex-end"><button class="btn pri" id="go">Lancer</button></div></div></div>`;
+ $('#go').onclick=()=>{$('#pr').style.display='block';let p=0;const t=setInterval(()=>{p+=10;$('#pb').style.width=p+'%';$('#pt').textContent=`Essai : ${Math.round(1651*p/100)} / 1651 lignes analysées`;if(p>=100){clearInterval(t);$('#pt').textContent='Bilan : 12 nouvelles, 37 mises à jour, 1602 inchangées (simulé)'}},150)};
+};
+V['rep:import']=v=>{
+ v.innerHTML=`<div class="form"><div class="card"><h3>📥 Importer un historique de faits marquants</h3><p class="muted">Ancien fichier Excel → lignes GS_Entries (contrôle des doublons avant écriture).</p>
+ <div style="border:2px dashed var(--line);border-radius:12px;padding:34px;text-align:center;color:var(--muted);margin:10px 0 14px">Glisser le fichier ici</div>
+ <div style="display:flex;justify-content:flex-end"><button class="btn pri" onclick="toast('Aperçu de l\\'import (simulé)')">Prévisualiser</button></div></div></div>`;
+};
+function renderTabs(){document.querySelectorAll('#tabbar [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===cur.app+':'+cur.v))}
+$('#more').onclick=()=>{$('#sheetIn').innerHTML=['site','rep','data'].map(a=>`<h6>${APPS[a].t}</h6>`+APPS[a].items.map(i=>`<button data-go="${a}:${i[0]}"><span>${i[1]}</span>${i[2]}</button>`).join('')).join('');$('#sheet').classList.add('on')};
+$('#sheet').addEventListener('click',()=>$('#sheet').classList.remove('on'));
+$('#mob').onclick=()=>{$('#phf').src='index.html?m=1';$('#phone').classList.add('on')};
+$('#phx').onclick=()=>{$('#phone').classList.remove('on');$('#phf').src='about:blank'};
+if(window.self!==window.top&&location.search.includes('m=1')){$('#mob').remove()}
+const _r=render;render=function(){const ed=cur.app==='rep'&&cur.v==='edit';if(ed&&!render._ed)$('#rail').classList.add('min');if(!ed&&render._ed)$('#rail').classList.remove('min');render._ed=ed;$('#fs').style.display=ed?'':'none';if(!ed)document.body.classList.remove('full');_r();renderTabs()};
+$('#fs').onclick=()=>document.body.classList.add('full');$('#fsx').onclick=()=>document.body.classList.remove('full');
+
+let ROLE=store.get('role','admin');
+const RS_OK=['home:dash','site:hist','site:plan','site:sst','site:conso','rep:list','rep:edit'];
+const allowed=g=>ROLE!=='rs'||RS_OK.includes(g);
+function applyRole(){const rs=ROLE==='rs';
+ document.querySelectorAll('[data-go]').forEach(el=>el.style.display=allowed(el.dataset.go)?'':'none');
+ const b=$('#role');b.innerHTML=ic(rs?'back':'eye')+'<span class="lbl">'+(rs?'Vue admin':'Vue RS')+'</span>';b.className='btn'+(rs?' dk':'');
+ $('#uav').textContent=rs?'VG':'JB';$('#unm').textContent=rs?'Violette Gilles':'Joe Brunet';$('#url').textContent=rs?'Responsable de site · RS':'Admin · Méthodes';
+ const e=document.querySelector('#nav [data-go="rep:edit"] .lbl');if(e&&rs)e.textContent='Consulter le rapport';
+ if(rs&&cur.app==='rep'&&cur.v==='edit')$('#crB').textContent='Consulter le rapport'}
+$('#role').onclick=()=>{ROLE=ROLE==='rs'?'admin':'rs';store.set('role',ROLE);if(!allowed(cur.app+':'+cur.v))cur={app:'home',v:'dash'};render();toast(ROLE==='rs'?'Vue Responsable de site : lecture + commentaires':'Retour à la vue admin')};
+const _r2=render;render=function(){_r2();applyRole()};
+/* ---------- icônes (un seul jeu, trait 1.75) ---------- */
+const IC={
+home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+building:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
+chart:'<path d="M3 3v18h18"/><path d="M8 16v-5M13 16V7M18 16v-3"/>',
+pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
+list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+calw:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M13 14h4M7 17h4"/>',
+zap:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+up:'<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+down:'<path d="M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+alert:'<path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+x:'<path d="M6 6l12 12M18 6 6 18"/>',
+eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+back:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+check:'<path d="m5 12 5 5 9-10"/>',
+trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-3-5.2"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+left:'<path d="m15 6-6 6 6 6"/>',right:'<path d="m9 6 6 6-6 6"/>',
+nfc:'<path d="M6 8.3a6 6 0 0 1 0 7.4M9.5 6a10 10 0 0 1 0 12M13 4a14 14 0 0 1 0 16M16.5 2.5a17 17 0 0 1 0 19"/>',
+send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+const ic=(n,s)=>`<svg class="i" viewBox="0 0 24 24"${s?` style="width:${s}px;height:${s}px"`:''} aria-hidden="true">${IC[n]||''}</svg>`;
+const EMO={'⌂':'home','🏢':'building','📊':'chart','📝':'pen','✏':'pen','📋':'list','📅':'cal','🗓':'calw','⚡':'zap','📈':'trend','⚙':'sliders','🗂':'folder','📤':'up','📥':'down','⬇':'down','⚠':'alert','ℹ':'info','🌙':'moon','🔧':'wrench','📷':'camera','☰':'menu','＋':'plus','✕':'x','👁':'eye','↩':'back','⛶':'expand','📱':'phone','🔍':'search','✓':'check','🗑':'trash','👥':'users','🔐':'lock','◀':'left','▶':'right'};
+let EMO_RE=new RegExp('('+Object.keys(EMO).join('|')+')️?\\s?','g');
+function iconify(root){
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/TEXTAREA|SCRIPT|STYLE|OPTION/.test(n.parentNode&&n.parentNode.nodeName)?2:(EMO_RE.lastIndex=0,EMO_RE.test(n.nodeValue)?1:2)});
+ const ns=[];while(w.nextNode())ns.push(w.currentNode);
+ ns.forEach(n=>{const sp=document.createElement('span');sp.style.display='contents';sp.innerHTML=esc(n.nodeValue).replace(EMO_RE,(m,e)=>ic(EMO[e])+(/\s$/.test(m)?' ':''));n.replaceWith(sp)});
+}
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)iconify(n);else if(n.nodeType===3&&n.parentNode)iconify(n.parentNode)}))).observe(document.body,{childList:true,subtree:true,characterData:false});
+iconify(document.body);
+/* ---------- thème clair / sombre ---------- */
+let THEME=store.get('theme',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+function applyTheme(){document.documentElement.dataset.theme=THEME;const b=$('#theme');if(b){b.innerHTML=ic(THEME==='dark'?'sun':'moon');b.title=THEME==='dark'?'Passer en clair':'Passer en sombre'}
+ document.querySelectorAll('iframe').forEach(f=>{try{f.contentWindow.postMessage({se3mTheme:THEME},'*')}catch(e){}})}
+applyTheme();
+$('#theme').onclick=()=>{THEME=THEME==='dark'?'light':'dark';store.set('theme',THEME);applyTheme();if(cur.app==='site'&&cur.v==='conso')render()};
+addEventListener('storage',e=>{if(e.key==='se3m-big-theme'){THEME=JSON.parse(e.newValue)||'light';applyTheme()}});
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* ---------- accueil : À traiter ---------- */
+V['home:dash']=v=>{
+ const fm=ENTRIES.filter(e=>e.type==='Fait marquant').length;
+ const pres=planToday().filter(x=>['0','2','5'].includes(x.c)).length;
+ const nsst=SST.reduce((a,s)=>a+[44,45,46,47,48].filter(w=>s.w[w]).length,0);
+ const rel=METERS.filter(m=>m.cur!=='').length;
+ const acts=ENTRIES.filter(e=>e.act&&e.type==='Fait marquant').slice(0,3);
+ const prev=sstWeek().filter(x=>x.c==='P');
+ const T=[
+  {u:1,i:'send',t:'Envoyer le rapport de novembre',m:'ESSEC – Rapport mensuel · brouillon · échéance 05/12',tag:'<span class="tag urg">En retard</span>',b:['Reprendre','rep:edit']},
+  {w:1,i:'zap',t:'Saisir la ronde compteurs',m:`${rel} / ${METERS.length} index relevés`,tag:rel<METERS.length?'<span class="tag wip">À faire</span>':'<span class="tag okk">Fait</span>',b:['Ouvrir','site:ronde']},
+  ...prev.slice(0,2).map(x=>({i:'wrench',t:'Confirmer le passage de '+x.n.split(' - ')[0],m:'Sous-traitant · prévu cette semaine (S47)',tag:'<span class="tag">Prévu</span>',b:['Planning SST','site:sst']})),
+  ...acts.map(e=>({i:'alert',t:e.act.length>70?e.act.slice(0,70)+'…':e.act,m:`Action à prévoir · ${e.loc||'site'} · ${e.date}`,tag:'<span class="tag t-fm">Fait marquant</span>',b:['Voir','site:hist']}))];
+ v.innerHTML=`<div class="hello"><div><h1>Bonjour ${ROLE==='rs'?'Violette':'Joe'}</h1><p>Mardi 24 novembre 2026 · ${esc($('#site').value)}</p></div><span class="sp"></span><div class="quick"><button class="btn pri" data-go="site:new">${ic('plus')}Nouvel événement</button><button class="btn" data-go="site:ronde">${ic('zap')}Ronde compteurs</button><button class="btn" data-go="rep:edit">${ic('pen')}Rapport en cours</button><button class="btn" data-go="site:hist">${ic('list')}Historique</button></div></div>
+ <div class="stats">
+  <div class="stat" data-go="site:hist"><small>Faits marquants · 2026</small><b>${fm}</b></div>
+  <div class="stat" data-go="site:plan"><small>Présents aujourd'hui</small><b>${pres}</b><em>/ ${PLAN.length}</em></div>
+  <div class="stat" data-go="site:sst"><small>Passages SST · novembre</small><b>${nsst}</b></div>
+  <div class="stat" data-go="rep:list"><small>Rapport de novembre</small><b style="font-size:15px;line-height:30px">Brouillon</b></div>
+ </div>
+ <div class="home">
+  <div class="card todo" style="padding:0"><h3>À traiter<span class="sp"></span><small class="muted" style="font-weight:400">${T.length} éléments</small></h3>
+   ${T.length?T.map(x=>`<div class="row"><span class="ic ${x.u?'u':x.w?'w':''}">${ic(x.i)}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.m)}</small></div>${x.tag}<button class="btn" data-go="${x.b[1]}">${x.b[0]}</button></div>`).join('')
+   :'<div class="empty"><b>Rien à traiter</b>Les actions à prévoir des faits marquants et les échéances de rapport apparaîtront ici.</div>'}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+   <div class="card"><h3>Aujourd'hui sur site<span class="sp"></span><a data-go="site:plan">Planning</a></h3><div class="list">${planToday().map(x=>`<div class="it"><span>${esc(x.n)}</span>${code(x.c)}</div>`).join('')||'<p class="muted">Personne de planifié.</p>'}</div></div>
+   <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span><a data-go="site:sst">Planning SST</a></h3><div class="list">${sstWeek().map(x=>`<div class="it"><span>${esc(x.n)}</span>${scode(x.c)}</div>`).join('')||'<p class="muted">Aucun passage prévu.</p>'}</div></div>
+  </div>
+ </div>
+`;
+};
+/* ---------- ronde : pas à pas (mobile par défaut) ---------- */
+let STEP=store.get('rstep',matchMedia('(max-width:760px)').matches),SI=0;
+const _ronde=V['site:ronde'];
+V['site:ronde']=v=>{
+ if(!STEP){_ronde(v);const h=v.querySelector('.card h3');if(h){const b=document.createElement('button');b.className='btn';b.innerHTML=ic('phone')+'Pas à pas';b.onclick=()=>{STEP=true;store.set('rstep',true);V['site:ronde'](v)};h.appendChild(b)}return}
+ const m=METERS[SI],n=METERS.length;
+ const c=parseFloat(String(m.cur).replace(/\s/g,'').replace(',','.')),d=c-m.prev;
+ v.innerHTML=`<div class="step"><div class="filters"><span class="muted">Ronde du 24/11/2026</span><span class="sp"></span><button class="btn ghost" id="lst">${ic('list')}Vue liste</button></div>
+  <div class="prog">${METERS.map((x,i)=>`<i class="${i===SI?'c':x.cur!==''?'d':''}"></i>`).join('')}</div>
+  <div class="card"><small class="muted">Compteur ${SI+1} sur ${n} · ${m.u}</small><h2>${esc(m.n)}</h2>
+   <div class="filters" style="margin:8px 0 16px"><span class="muted">Index précédent <b class="num" style="color:var(--ink)">${m.prev.toLocaleString('fr-FR')}</b></span></div>
+   <div class="f" style="margin:0"><label for="si">Nouvel index</label><input id="si" class="big num" inputmode="decimal" value="${esc(m.cur)}" placeholder="${m.prev.toLocaleString('fr-FR')}"></div>
+   <div class="delta" id="sd">${isNaN(c)?'':d<0?'<span class="dn">Index inférieur au précédent</span>':`<span class="up">+${d.toLocaleString('fr-FR')} ${m.u}</span>`}</div>
+   <div class="nav2"><button class="btn" id="pv" ${SI?'':'disabled'}>${ic('left')}Précédent</button><button class="btn pri" id="nx">${SI<n-1?'Suivant'+ic('right'):ic('check')+'Valider la ronde'}</button></div>
+  </div></div>`;
+ $('#lst').onclick=()=>{STEP=false;store.set('rstep',false);V['site:ronde'](v)};
+ const si=$('#si');si.oninput=()=>{m.cur=si.value;store.set('meters',METERS);const c2=parseFloat(si.value.replace(/\s/g,'').replace(',','.')),d2=c2-m.prev;$('#sd').innerHTML=isNaN(c2)?'':d2<0?'<span class="dn">Index inférieur au précédent</span>':`<span class="up">+${d2.toLocaleString('fr-FR')} ${m.u}</span>`};
+ $('#pv').onclick=()=>{SI--;V['site:ronde'](v)};
+ $('#nx').onclick=()=>{if(si.value.trim()===''){si.classList.add('err');si.focus();toast('Saisis l\'index avant de continuer');return}if(SI<n-1){SI++;V['site:ronde'](v)}else{toast('Ronde validée (simulé)');SI=0;go('home','dash')}};
+};
+
+
+/* ---------- Reporting > Données ---------- */
+IC.db='<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>';
+IC.cols='<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>';
+EMO['🗄']='db';EMO_RE=new RegExp('('+Object.keys(EMO).join('|')+')\uFE0F?\\s?','g');
+APPS.rep.items=APPS.rep.items.filter(i=>!['envoi','import'].includes(i[0]));
+APPS.data={t:'Données',items:[['all','📋','Historique des données'],['envoi','📤','Envoi GMAO'],['import','📥','Import historique']]};
+RS_OK.push('data:all');
+const DV_RAW=[["DEV-20261112-20904", "MISE EN PLACE ACCESSOIRES PAR NACELLE AU DOME", "Facturé", "12/11/2026", "750"], ["DEV-20261028-20731", "REPARATION DES LAMES DE VOTRE TERRASSE EXTERIEUR", "Accepté", "28/10/2026", "830"], ["DEV-20260924-20386", "AMELIORATION DU RESEAU CHAUFFAGE POUR LE BATIMENT B DU CAMPU", "Facturé", "24/09/2026", "13 000"], ["DEV-20260916-20286", "AMELIORATION AVEC POSE DE STORE VENITIEN AU NAUTIL 105", "Facturé", "16/09/2026", "705"], ["DEV-20260915-20271", "AMELIORATION AVEC POSE DE STORE VENITIEN AU NAUTIL 405", "Facturé", "15/09/2026", "817"], ["DEV-20260908-20202", "CREATION ET FOURNITURE D UN FITRE DESEMBOUEUR POUR LA SOUS S", "Accepté", "08/09/2026", "6 540"], ["DEV-20260908-20208", "CREATION ET MISE EN PLACE D UN FILTRE DESEMBOUEUR POUR LA SO", "Accepté", "08/09/2026", "6 540"], ["DEV-20260827-20082", "REMPLACEMENT POMPE CIRCUIT EAU GLACEE AU NAUTIL", "Facturé", "27/08/2026", "3 062"], ["DEV-20260827-20077", "REMPLACEMENT DE VERRINS POUR LES VOLETS DU CTI", "Facturé", "27/08/2026", "1 526"], ["DEV-20260709-19732", "REPARATION DE LA PORTE COULISSANTE AU HAZAY COTE JARDIN", "Facturé", "09/07/2026", "2 080"], ["DEV-20260706-19691", "PROTECTION DES SOLS DU LEARNING LAB ET OPEN LAB", "Facturé", "06/07/2026", "1 400"], ["DEV-20260703-19681", "REFECTION DE LA COLONNE EAU PLUVIALE DANS BATIMENT A , 1 ETA", "Facturé", "03/07/2026", "2 280"], ["DEV-20260622-19562", "LOCATION SUPPLEMENTAIRE POUR LE GROUPE FROID DU DOME", "Facturé", "22/06/2026", "2 180"], ["DEV-20261119-20980", "REMPLACEMENT DE COMMANDE URINOIR AUTOMATIQUE BATIMENT A RDC", "Lu", "19/11/2026", "916"], ["DEV-20261117-20942", "AMELIORATION DES COLONNES DE DOUCHE DU GALION", "Lu", "17/11/2026", "892"], ["DEV-20261104-20818", "CREATION D UNE ALIMENTATION POUR UN COFFRET EVENEMENTIEL AU ", "Expiré", "04/11/2026", "14 510"], ["DEV-20261028-20730", "Remplacement de l'ancien Dry en toiture.Refroidissement GF p", "Expiré", "28/10/2026", "58 840"], ["DEV-20261026-20692", "Remplacement pompes local groupes froids.", "Expiré", "26/10/2026", "39 126"], ["DEV-20260923-20366", "Remplacement câble rallonges et câbles coffrets chantiers év", "Expiré", "20/10/2026", "14 565"], ["DEV-20261016-20612", "REFECTGION DE L ALIMENTATION EN EAU FROIDE DANS LA RESIDENCE", "Expiré", "16/10/2026", "5 670"], ["DEV-20260921-20338", "AMELIORATION DANS LES SANITAIRES DU RDC DE LA TOUR PMR HOMME", "Expiré", "21/09/2026", "500"], ["DEV-20260921-20339", "AMELIORATION DANS LES SANITAIRES DU 2 ETAGE DU NAUTIL", "Expiré", "21/09/2026", "2 210"], ["DEV-20260921-20340", "AMELIORATION DANS LES SANITAIRES DU RDC DU BATIMENT A SUR LE", "Expiré", "21/09/2026", "2 808"], ["DEV-20260703-19680", "AMELIORATION DANS LES SANITAIRES DU 2 ETAGE DU NAUTIL", "Expiré", "03/07/2026", "2 408"], ["DEV-20260615-19519", "FOURNITURE ET POSE PIC CONTRE LES PIGEONS POUR LA RESIDENCE ", "Expiré", "15/06/2026", "6 984"], ["DEV-20260326-18848", "REFECTION DU PORTAIL DU GARDIEN RESIDENCE DU PARC", "Expiré", "26/03/2026", "2 160"]],DI_RAW=[["2038358", "30/11/2026", "Climatisation chauffage", "Condensation, fuite", "ESSEC, NAUTILE, R+5", "Différé"], ["2036736", "27/11/2026", "Travaux", "Second oeuvre", "ESSEC, BÂTIMENT M (MAIN BUILDING)", "Différé"], ["2026559", "12/11/2026", "Electricité", "Luminaire hors service (anomalie ponctuelle)", "ALEGESSEC, PARC, TERRASSE", "Différé"], ["1995530", "23/09/2026", "Porte / Fenêtre / Store", "_Autre", "ESSEC, BÂTIMENT B, R+1", "Différé"], ["1986882", "09/09/2026", "Climatisation chauffage", "Bruit / Vibration", "ESSEC, BÂTIMENT K (K-Lab), R+1", "Différé"]];
+const TDV=['Fonctionnement','Confort','Amélioration','Sécurité'];
+function proposeType(o){o=o.toLowerCase();
+ if(/incendie|baes|coupe.?feu|réserve|reserve|légionel|legionel|ssi|désenfumage|desenfumage|sécurité|securite/.test(o))return'Sécurité';
+ if(/remplac/.test(o))return'Fonctionnement';
+ if(/led|détecteur|detecteur|présence|presence|économ|econom|variat|régul|regul|calorifug/.test(o))return'Amélioration';
+ if(/amelior|amélior|store|confort|pigeon|douche|location/.test(o))return'Confort';
+ return'Fonctionnement'}
+const num=v=>parseFloat(String(v).replace(/\s/g,'').replace(',','.'))||0;
+let DEVIS=store.get('devis',null)||DV_RAW.map((r,i)=>({id:r[0],obj:r[1],st:r[2],date:r[3],ht:num(r[4]),type:i%3===0?'':proposeType(r[1]),_o:null}));
+const _alias=1;const DI=DI_RAW.map(r=>({id:r[0],date:r[1],cat:r[2],motif:r[3],loc:r[4],etat:r[5]}));
+/* colonnes par type d'événement = colonnes des pages du rapport */
+const ECOLS={
+ 'Tous':[['date','Date'],['type','Type'],['loc','Localisation'],['ops','Opérations / symptôme'],['act','Actions / compte-rendu'],['com','Commentaire']],
+ 'Fait marquant':[['date','Date'],['loc','Localisation'],['ops','Opérations réalisées'],['act','Actions à prévoir'],['com','Commentaire'],['cri','N° CRI'],['imp','Impact énergétique']],
+ 'Information':[['date','Date'],['loc','Localisation'],['ops','Opérations réalisées'],['act','Actions à prévoir'],['com','Commentaire']],
+ 'Astreinte':[['date','Date'],['ha','Appel'],['har','Arrivée'],['hd','Départ'],['del','Délai'],['dur','Durée'],['loc','Localisation'],['int','Intervenant'],['lot','Lot technique'],['ops','Symptôme'],['act','Compte-rendu'],['com','Commentaire']],
+ 'Sous-traitant':[['date','Date'],['soc','Société'],['lot','Lot'],['har','Arrivée'],['hd','Départ'],['dur','Durée'],['loc','Localisation'],['ops','Nature des travaux'],['act','Descriptif des actions'],['com','Commentaire']]};
+const EXTRA=[['date2','Date de fin'],['com','Commentaire'],['cri','N° CRI'],['int','Intervenant'],['soc','Société'],['lot','Lot'],['imp','Impact énergétique'],['ha','Appel'],['har','Arrivée'],['hd','Départ'],['del','Délai'],['dur','Durée']];
+const PAGES={ent:{'Tous':'4.1 à 4.3','Fait marquant':'4.1 Faits marquants','Information':'4.1 Faits marquants','Astreinte':'4.2 Astreintes','Sous-traitant':'4.3 Sous-traitants'},dv:'6.1 Devis validés · 6.2 Devis en attente',di:'8.4 Interventions non clôturées'};
+const mins=t=>{const m=/^(\d{1,2})[:h](\d{2})/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
+const delai=e=>{const a=mins(e.ha),b=mins(e.har);return a==null||b==null?'':((b-a+1440)%1440)+' min'};
+const duree=e=>{const a=mins(e.har),b=mins(e.hd);if(a==null||b==null)return'';const m=(b-a+1440)%1440;return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const cellE=(e,k)=>['del','dur','ha','har','hd','date','date2','cri'].includes(k)?'<span style="white-space:nowrap">'+cellE0(e,k)+'</span>':cellE0(e,k);
+const cellE0=(e,k)=>k==='type'?tag(e.type):k==='del'?delai(e):k==='dur'?duree(e):k==='date2'?esc(e.date2||e.date||''):esc(e[k]||'');
+let DS=store.get('dsrc','ent'),DT=store.get('dtyp','Tous'),DQ='',DONLY=false,DIRTY=store.get('dirty',{});
+const colKey=()=>'cols-'+DS+'-'+DT;
+const curCols=()=>{const c=store.get(colKey(),null);if(DS==='ent'){const base=ECOLS[DT];return c?[...base,...EXTRA].filter((x,i,a)=>c.includes(x[0])&&a.findIndex(y=>y[0]===x[0])===i):base}
+ const all=DS==='prev'?PREVC:DS==='cpt'?CPTC:DS==='dv'?[['id','N° devis'],['date','Date'],['obj','Objet'],['st','Statut'],['ht','Montant HT'],['type','Type devis']]:[['id','N° DI'],['date','Créé le'],['cat','Catégorie'],['motif','Motif'],['loc','Localisation'],['etat','État']];
+ return c?all.filter(x=>c.includes(x[0])):all};
+const allCols=()=>DS==='prev'?PREVC:DS==='cpt'?CPTC:DS==='ent'?[...ECOLS[DT],...EXTRA].filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i):DS==='dv'?[['id','N° devis'],['date','Date'],['obj','Objet'],['st','Statut'],['ht','Montant HT'],['type','Type devis']]:[['id','N° DI'],['date','Créé le'],['cat','Catégorie'],['motif','Motif'],['loc','Localisation'],['etat','État']];
+const eur=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:0})+' €';
+function kpis(){
+ if(DS==='dv'){const acc=DEVIS.filter(d=>['Accepté','Facturé'].includes(d.st)),att=DEVIS.filter(d=>['Lu','Envoyé','Brouillon'].includes(d.st)),nt=DEVIS.filter(d=>!d.type).length;
+  const tx=Math.round(acc.length/DEVIS.length*100);
+  return[['Acceptés + facturés',eur(acc.reduce((a,d)=>a+d.ht,0)),acc.length+' devis'],['En attente client',eur(att.reduce((a,d)=>a+d.ht,0)),att.length+' devis'],['Taux de transformation',tx+' %','sur '+DEVIS.length+' devis'],['Type à classer',nt,nt?'à compléter avant le rapport':'tout est classé',nt?'urg':'']]}
+ if(DS==='prev'){const t=PREV.reduce((a,x)=>a+x.n,0),h=PREV.reduce((a,x)=>a+x.h,0),top=[...PREV].sort((a,b)=>b.n-a.n)[0];
+  return[['O.E.P. du mois',t,'novembre 2026'],['O.E.P. terminées','89,9 %','objectif 95 %','urg'],['Heures de préventif',Math.round(h).toLocaleString('fr-FR')+' h','temps réel saisi'],['Gamme la plus chargée',top.g.toLowerCase().replace(/^./,c=>c.toUpperCase()),top.n+' O.E.P.']]}
+ if(DS==='cpt'){const r=CPT(),ok=r.filter(x=>x.cur!==''),bad=r.filter(x=>x._d<0),el=r.filter(x=>x.u==='kWh'&&x._d>0).reduce((a,x)=>a+x._d,0);
+  return[['Relevés du mois',ok.length+' / '+r.length,'ronde du 24/11/2026'],['Compteurs sans relevé',r.length-ok.length,r.length-ok.length?'à saisir avant le rapport':'ronde complète',r.length-ok.length?'urg':''],['Électricité relevée',el.toLocaleString('fr-FR')+' kWh','sur les compteurs saisis'],['Index incohérents',bad.length,'index inférieur au précédent',bad.length?'urg':'']]}
+ if(DS==='di'){const old=DI.map(d=>{const[a,b,c]=d.date.split('/');return Math.round((new Date(2026,10,30)-new Date(c,b-1,a))/864e5)});const cats={};DI.forEach(d=>cats[d.cat]=(cats[d.cat]||0)+1);const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+  return[['DI non clôturées',DI.length,'état Différé'],['Ancienneté moyenne',Math.round(old.reduce((a,b)=>a+b,0)/old.length)+' j','la plus ancienne : '+Math.max(...old)+' j',Math.max(...old)>60?'urg':''],['Catégorie n° 1',top[0],top[1]+' DI'],['Sans localisation précise',DI.filter(d=>d.loc.split(',').length<3).length,'à préciser pour le RS']]}
+ const nov=ENTRIES.filter(e=>(e.date||'').slice(3)==='11/2026');const ast=ENTRIES.filter(e=>e.type==='Astreinte');const dl=ast.map(e=>{const a=mins(e.ha),b=mins(e.har);return a==null||b==null?null:(b-a+1440)%1440}).filter(x=>x!=null);
+ return[['Faits marquants · novembre',nov.filter(e=>e.type==='Fait marquant').length,'sur '+ENTRIES.filter(e=>e.type==='Fait marquant').length+' en 2026'],['Délai moyen d\'arrivée en astreinte',dl.length?Math.round(dl.reduce((a,b)=>a+b,0)/dl.length)+' min':'—',ast.length+' astreinte(s)'],['Actions à prévoir ouvertes',ENTRIES.filter(e=>e.act).length,'à suivre avec le client'],['Sans localisation',ENTRIES.filter(e=>!e.loc).length,'à compléter avant le rapport',ENTRIES.filter(e=>!e.loc).length?'urg':'']]}
+const PREV=[{"g": "PLOMBERIE", "n": 85, "h": 106.49}, {"g": "CHAUFFAGE / CLIMATISATION", "n": 72, "h": 74.25}, {"g": "ELECTRICITE COURANTS FORTS", "n": 34, "h": 60.02}, {"g": "MENUISERIE - SECOND OEUVRE", "n": 9, "h": 26.42}, {"g": "ADMINISTRATION SITE", "n": 7, "h": 212.6}, {"g": "RONDES", "n": 5, "h": 27.5}, {"g": "SECURITE INCENDIE", "n": 2, "h": 0.5}, {"g": "COMPTEURS", "n": 1, "h": 2}, {"g": "QUALITE HYGIENE SECURITE ENVIRONNEMENT", "n": 1, "h": 4}, {"g": "COURANTS FAIBLES (contrôle d'accès)", "n": 1, "h": 7}].map(x=>({...x,oep:x.n,hr:x.h.toLocaleString('fr-FR',{maximumFractionDigits:1})+' h',moy:(x.h/x.n).toLocaleString('fr-FR',{maximumFractionDigits:1})+' h'}));
+const PREVC=[['g','Gamme'],['oep','O.E.P. du mois'],['hr','Temps réel'],['moy','Temps moyen / O.E.P.']];
+const KINDS=[['ent:Tous','Tous les événements',()=>ENTRIES.length],['ent:Fait marquant','Faits marquants',()=>ENTRIES.filter(e=>e.type==='Fait marquant').length],['ent:Information','Informations',()=>ENTRIES.filter(e=>e.type==='Information').length],['ent:Astreinte','Astreintes',()=>ENTRIES.filter(e=>e.type==='Astreinte').length],['ent:Sous-traitant','Sous-traitants',()=>ENTRIES.filter(e=>e.type==='Sous-traitant').length],['dv','Devis',()=>DEVIS.length],['di','DI correctif',()=>DI.length],['prev','Préventif',()=>PREV.length+' gammes'],['cpt','Compteurs',()=>typeof CPTS!=='undefined'?CPTS.length:METERS.length]];
+const curKind=()=>DS==='ent'?'ent:'+DT:DS;
+const CPTC=[['n','Compteur'],['u','Unité'],['prev','Index précédent'],['cur','Dernier relevé'],['cons','Consommation']];
+const CPT=()=>METERS.map(m=>{const c=num(m.cur),d=m.cur===''?null:c-m.prev;return{n:m.n,u:m.u,prev:m.prev.toLocaleString('fr-FR'),cur:m.cur===''?'':c.toLocaleString('fr-FR'),cons:d==null?'':(d<0?'Index inférieur !':'+'+d.toLocaleString('fr-FR')+' '+m.u),_d:d==null?0:d}});
+const SRC=[['ent','Événements','GS_Entries',()=>ENTRIES.length,'à l\'instant (saisie)'],['dv','Devis','GS_Devis',()=>DEVIS.length,'07/12/2026 (export Sellsy)'],['di','DI correctif','GS_Gmao_Corr',()=>DI.length,'04/12/2026 (export NouvelAtrium)'],['cpt','Compteurs','GS_Meters / GS_Readings',()=>METERS.length,'24/11/2026 (ronde)'],['prev','Préventif','GS_Gmao_Prev',()=>PREV.length,'04/12/2026 (export NouvelAtrium)']];
+PAGES.cpt='rapport p. 9.x Consommations';PAGES.prev='rapport p. 9.1 Préventif';PAGES.dv='rapport p. 6.1 · 6.2';PAGES.di='rapport p. 8.4';
+V['rep:data']=v=>{
+ const ro=ROLE==='rs';const cols=curCols();
+ let rows=DS==='ent'?ENTRIES.filter(e=>DT==='Tous'||e.type===DT):DS==='dv'?DEVIS:DS==='cpt'?CPT():DS==='prev'?PREV:DI;
+ if(DS==='dv'&&DONLY)rows=rows.filter(d=>!d.type);
+ const q=DQ.toLowerCase();if(q)rows=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
+ const nd=Object.keys(DIRTY).length;
+ v.innerHTML=`<div class="chips" id="dsrc">${KINDS.map((x,i)=>`${i===5?'<span class="chsep"></span>':''}<button data-k="${x[0]}" class="${curKind()===x[0]?'on':''}">${x[1]}<em class="cnt">${x[2]()}</em></button>`).join('')}</div><div class="filters">
+  <span class="muted" style="font-size:12.5px">Liste ${SRC.find(x=>x[0]===DS)[2]} · ${DS==='ent'?'rapport p. '+PAGES.ent[DT]:PAGES[DS]} · mise à jour ${SRC.find(x=>x[0]===DS)[4]}</span><span class="sp"></span>
+  <button class="btn" id="dimp">${ic('down')}Importer un export</button></div>
+ <div class="stats">${kpis().map(k=>`<div class="stat"><small>${k[0]}</small><b class="${k[3]==='urg'?'dn':''}">${k[1]}</b><em>${k[2]}</em></div>`).join('')}</div>
+ <div class="filters">
+  ${DS==='dv'?`<label class="pill" style="cursor:pointer"><input type="checkbox" id="donly" ${DONLY?'checked':''} style="accent-color:var(--pri)"> Seulement « à classer »</label>`:''}
+  <input class="search" id="dq" placeholder="Filtrer…" value="${esc(DQ)}"><span class="sp"></span><span class="muted">${rows.length} ligne(s)</span>
+  <button class="btn" id="dcol">${ic('cols')}Colonnes</button></div>
+ <div class="card colpick" id="colpick" style="display:none;margin-bottom:12px"><h3>Colonnes affichées${DS==='ent'?' · '+DT:''}<span class="sp"></span><button class="btn ghost" id="dcr">Par défaut</button></h3>
+  <div style="display:flex;flex-wrap:wrap;gap:8px 18px">${allCols().map(c=>`<label style="display:flex;gap:6px;align-items:center;min-height:32px"><input type="checkbox" data-c="${c[0]}" ${cols.some(x=>x[0]===c[0])?'checked':''} style="accent-color:var(--pri)">${c[1]}</label>`).join('')}</div>
+  <p class="muted" style="font-size:12px;margin:10px 0 0">Par défaut : les colonnes de la page du rapport${DS==='ent'?' pour ce type d\'événement':''}. Choix mémorisé par liste${DS==='ent'?' et par type':''}.</p></div>
+ <div class="card dtab" style="padding:0;overflow:auto;max-height:calc(100vh - ${nd?330:280}px)"><table><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${DS!=='di'&&!ro?'<th></th>':''}</tr></thead><tbody>
+ ${rows.length?rows.map(r=>{const id=DS+':'+(DS==='ent'?ENTRIES.indexOf(r):r.id);const m=DIRTY[id];
+  return`<tr class="${m?'mod':''}" data-id="${id}">${cols.map(c=>{
+   if(DS==='dv'&&c[0]==='type'){if(ro)return`<td>${r.type?esc(r.type):'<span class="tag urg">À classer</span>'}</td>`;
+    const p=proposeType(r.obj);return`<td><select class="cellsel ${r.type?'':'empty'}" data-t="${r.id}"><option value="">À classer</option>${TDV.map(t=>`<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select>${r.type?'':`<button class="btn ghost sug" data-p="${r.id}" title="Appliquer la règle">Proposé : ${p}</button>`}</td>`}
+   if(DS==='dv'&&c[0]==='ht')return`<td class="num" style="text-align:right">${eur(r.ht)}</td>`;
+   if(DS==='dv'&&c[0]==='st')return`<td><span class="tag ${['Accepté','Facturé'].includes(r.st)?'okk':r.st==='Expiré'||r.st==='Refusé'?'':'wip'}">${esc(r.st)}</span></td>`;
+   if(DS==='di'&&c[0]==='etat')return`<td><span class="tag wip">${esc(r.etat)}</span></td>`;
+   return`<td>${DS==='ent'?cellE(r,c[0]):esc(r[c[0]]||'')}</td>`}).join('')}${DS==='ent'&&!ro?`<td><button class="btn ghost icon ed" title="Modifier">${ic('pen')}</button></td>`:DS==='dv'&&!ro?`<td>${m?'<span class="tag wip">Modifié</span>':''}</td>`:''}</tr>`}).join('')
+ :`<tr><td colspan="${cols.length+1}"><div class="empty"><b>Aucune ligne</b>Change le filtre ou importe un export plus récent.</div></td></tr>`}
+ </tbody></table></div>
+ ${nd?`<div class="savebar"><span><b>${nd} modification(s)</b> en attente · elles seront écrites dans SharePoint et reprises dans le rapport</span><span class="sp"></span><button class="btn" id="dund">Annuler</button><button class="btn pri" id="dsave">${ic('check')}Enregistrer dans SharePoint</button></div>`:''}
+ ${ro?'<p class="muted" style="font-size:12px">Vue RS : lecture seule.</p>':''}`;
+ {const o=v.querySelector('#dsrc .on');if(o&&innerWidth<=760){const c=o.parentNode;c.scrollLeft=o.offsetLeft-c.clientWidth/2+o.offsetWidth/2}}
+ v.querySelectorAll('#dsrc button').forEach(b=>b.onclick=()=>{const[k,t]=b.dataset.k.split(':');DS=k;if(t)DT=t;store.set('dsrc',DS);store.set('dtyp',DT);DQ='';V['rep:data'](v)});
+ v.querySelectorAll('#dtype button').forEach(b=>b.onclick=()=>{DT=b.textContent;V['rep:data'](v)});
+ const dq=$('#dq');dq.oninput=()=>{DQ=dq.value;const p=dq.selectionStart;V['rep:data'](v);const n=$('#dq');n.focus();n.setSelectionRange(p,p)};
+ if($('#donly'))$('#donly').onchange=e=>{DONLY=e.target.checked;V['rep:data'](v)};
+ $('#dcol').onclick=()=>{const p=$('#colpick');p.style.display=p.style.display==='none'?'':'none'};
+ v.querySelectorAll('#colpick input').forEach(i=>i.onchange=()=>{store.set(colKey(),[...v.querySelectorAll('#colpick input:checked')].map(x=>x.dataset.c));V['rep:data'](v);$('#colpick').style.display=''});
+ $('#dcr').onclick=()=>{localStorage.removeItem('se3m-big-'+colKey());V['rep:data'](v)};
+ $('#dimp').onclick=()=>go('data',DS==='ent'?'import':'envoi');
+ const setT=(id,t)=>{const d=DEVIS.find(x=>x.id===id);if(d._o===null)d._o=d.type;d.type=t;const k='dv:'+id;if(d.type===d._o){delete DIRTY[k];d._o=null}else DIRTY[k]=1;store.set('devis',DEVIS);store.set('dirty',DIRTY);V['rep:data'](v)};
+ v.querySelectorAll('.cellsel').forEach(s=>s.onchange=()=>setT(s.dataset.t,s.value));
+ v.querySelectorAll('.sug').forEach(b=>b.onclick=()=>setT(b.dataset.p,proposeType(DEVIS.find(x=>x.id===b.dataset.p).obj)));
+ v.querySelectorAll('.ed').forEach(b=>b.onclick=e=>{e.stopPropagation();const i=+b.closest('tr').dataset.id.split(':')[1];editEntry(i,v)});
+ if($('#dund'))$('#dund').onclick=()=>{DEVIS.forEach(d=>{if(d._o!==null){d.type=d._o;d._o=null}});DIRTY={};store.set('devis',DEVIS);store.set('dirty',DIRTY);V['rep:data'](v);toast('Modifications annulées')};
+ if($('#dsave'))$('#dsave').onclick=()=>{const n=Object.keys(DIRTY).length;DEVIS.forEach(d=>d._o=null);DIRTY={};store.set('devis',DEVIS);store.set('dirty',DIRTY);V['rep:data'](v);toast(n+' ligne(s) enregistrée(s) dans SharePoint (simulé)')};
+};
+function editEntry(i,v){const e=ENTRIES[i];const d=$('#drawer');const F=[['date','Date'],['loc','Localisation'],...ECOLS[e.type].filter(c=>!['date','loc','del','dur','type'].includes(c[0])).map(c=>['ops','act','com'].includes(c[0])?[c[0],c[1],'ta']:c)];
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">${tag(e.type)}<b>Modifier la ligne</b><span class="sp" style="flex:1"></span><button class="btn ghost icon" id="dx">${ic('x')}</button></div>
+ ${F.map(f=>`<div class="f"><label>${f[1]}</label>${f[2]?`<textarea id="e_${f[0]}" rows="3">${esc(e[f[0]]||'')}</textarea>`:`<input id="e_${f[0]}" value="${esc(e[f[0]]||'')}">`}</div>`).join('')}
+ <p class="muted" style="font-size:12px">La correction est écrite dans GS_Entries et reprise au prochain rafraîchissement du rapport.</p>
+ <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="dc">Annuler</button><button class="btn pri" id="ds">Enregistrer</button></div>`;
+ d.classList.add('open');const close=()=>d.classList.remove('open');$('#dx').onclick=close;$('#dc').onclick=close;
+ $('#ds').onclick=()=>{F.forEach(f=>e[f[0]]=$('#e_'+f[0]).value);store.set('entries',ENTRIES);close();V['rep:data'](v);toast('Ligne mise à jour dans GS_Entries (simulé)')}}
+/* l'historique de Gestion de site reprend les mêmes colonnes par type */
+V['site:hist']=v=>{const keepDS=DS;DS='ent';DT=histT;V['rep:data'](v);DS=keepDS;
+ v.querySelectorAll('#dsrc,#dimp,.stats').forEach(x=>x.remove());const sp=v.querySelector('.filters .muted');if(sp)sp.remove();const f0=v.querySelector('.filters');if(f0&&!f0.querySelector('button,input'))f0.remove();
+ v.querySelectorAll('#dtype button').forEach(b=>b.onclick=()=>{histT=b.textContent;V['site:hist'](v)});
+ const dq=$('#dq');dq.oninput=()=>{DQ=dq.value;const p=dq.selectionStart;V['site:hist'](v);const n=$('#dq');n.focus();n.setSelectionRange(p,p)};
+ v.querySelectorAll('#colpick input').forEach(i=>i.onchange=()=>{const k='cols-ent-'+histT;store.set(k,[...v.querySelectorAll('#colpick input:checked')].map(x=>x.dataset.c));V['site:hist'](v);$('#colpick').style.display=''});
+ $('#dcr').onclick=()=>{localStorage.removeItem('se3m-big-cols-ent-'+histT);V['site:hist'](v)};
+ const f=v.querySelector('.filters');
+ if(f&&!ro2()){const x=document.createElement('span');x.innerHTML=`<button class="btn" onclick="toast('Export Excel (simulé)')">${ic('down')}Export Excel</button> <button class="btn pri" data-go="site:new">${ic('plus')}Nouveau</button>`;x.style.display='contents';f.appendChild(x)}
+ v.querySelectorAll('tbody tr[data-id]').forEach(tr=>{tr.classList.add('ck');tr.onclick=e=>{if(e.target.closest('button'))return;openEntry(ENTRIES[+tr.dataset.id.split(':')[1]])}});
+ v.querySelectorAll('.ed').forEach(b=>b.onclick=e=>{e.stopPropagation();editEntry(+b.closest('tr').dataset.id.split(':')[1],{innerHTML:'',querySelectorAll:()=>[]});setTimeout(()=>{$('#ds').addEventListener('click',()=>V['site:hist'](v))})})};
+const ro2=()=>ROLE==='rs';
+
+
+V['data:all']=v=>V['rep:data'](v);V['data:envoi']=V['rep:envoi'];V['data:import']=V['rep:import'];
+if(cur.app==='rep'&&['data','envoi','import'].includes(cur.v))cur={app:'data',v:cur.v==='data'?'all':cur.v};
+APPS.site.items=APPS.site.items.filter(i=>i[0]!=='hist');
+
+V['data:hist']=V['site:hist'];RS_OK.push('data:hist');
+const _go=go;go=function(a,v){if((a==='site'||a==='data')&&v==='hist'){a='data';v='all';DS='ent';DT='Tous';store.set('dsrc','ent');store.set('dtyp','Tous')}return _go(a,v)};
+if(cur.v==='hist'&&['site','data'].includes(cur.app))cur={app:'data',v:'all'};
+const _al=allowed;
+/* ---------- Données > Compteurs (parc simulé exhaustif) ---------- */
+IC.drop='<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>';IC.flame='<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.5 3 2.5 3-1-3 0-6 0-8z"/>';
+IC.thermo='<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>';IC.snow='<path d="M12 2v20M4.9 6l14.2 12M4.9 18 19.1 6"/>';
+const CMO=['déc.','janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.'];
+const ENER={'Électricité':['zap','kWh'],'Eau':['drop','m³'],'Gaz':['flame','m³'],'Calories':['thermo','MWh'],'Froid':['snow','MWh']};
+const seas={Électricité:[1.15,1.2,1.1,1,.9,.85,.95,1,.7,.95,1.05,1.1],Eau:[.85,.8,.85,.95,1.05,1.2,1.3,1.25,.6,1.1,1,.9],Gaz:[1.7,1.9,1.6,1.3,.8,.35,.15,.12,.1,.3,.9,1.4],Calories:[1.7,1.9,1.6,1.2,.7,.2,0,0,0,.25,.9,1.5],Froid:[0,0,0,.2,.6,1.4,1.9,2,1.2,.9,.3,.05]};
+let _sd=7;const rnd=()=>(_sd=(_sd*16807)%2147483647)/2147483647;
+const CPT_DEF=[
+ // code, nom, bâtiment, énergie, rôle, parent, base mensuelle, série, coef
+ ['ESS-EL-001','TGBT Général – poste HTA','Bâtiment M (Main)','Électricité','Général','',182000,'Itron SL7000 · 48 512 337',40],
+ ['ESS-EL-002','Climatisation centrale','Bâtiment M (Main)','Électricité','Divisionnaire','ESS-EL-001',31000,'Socomec E23 · 2210 044',1],
+ ['ESS-EL-003','Éclairage parkings','Parkings','Électricité','Divisionnaire','ESS-EL-001',6200,'Socomec E23 · 2210 051',1],
+ ['ESS-EL-004','Bâtiment B','Bâtiment B','Électricité','Divisionnaire','ESS-EL-001',21500,'Schneider PM5110 · B-01',1],
+ ['ESS-EL-005','Bâtiment K (K-Lab)','Bâtiment K (K-Lab)','Électricité','Divisionnaire','ESS-EL-001',14800,'Schneider PM5110 · K-01',1],
+ ['ESS-EL-006','Nautile','Nautile','Électricité','Divisionnaire','ESS-EL-001',17300,'Schneider PM5110 · N-01',1],
+ ['ESS-EL-007','Galion – salles serveurs','Galion','Électricité','Divisionnaire','ESS-EL-001',24600,'Socomec Diris A40 · G-SRV',1],
+ ['ESS-EL-008','Dôme','Dôme','Électricité','Divisionnaire','ESS-EL-001',9800,'Socomec E23 · D-01',1],
+ ['ESS-EL-009','Résidence ALEGESSEC','Résidence ALEGESSEC','Électricité','Divisionnaire','ESS-EL-001',28400,'Itron ACE6000 · ALG-1',1],
+ ['ESS-EL-010','Bornes IRVE','Parkings','Électricité','Divisionnaire','ESS-EL-001',3100,'Schneider iEM3155 · IRVE',1],
+ ['ESS-EA-001','Eau – Arrivée générale','Bâtiment M (Main)','Eau','Général','',2100,'Sappel Altair · 19-114522',1],
+ ['ESS-EA-002','Eau – Bâtiment M','Bâtiment M (Main)','Eau','Divisionnaire','ESS-EA-001',640,'Sappel Altair · 19-114530',1],
+ ['ESS-EA-003','Eau – Résidence ALEGESSEC','Résidence ALEGESSEC','Eau','Divisionnaire','ESS-EA-001',910,'Sappel Altair · 19-114541',1],
+ ['ESS-EA-004','Eau – Arrosage','Espaces verts','Eau','Divisionnaire','ESS-EA-001',150,'Itron Aquadis · 20-55102',1],
+ ['ESS-EA-005','Eau – Appoint chaufferie','Chaufferie centrale','Eau','Divisionnaire','ESS-EA-001',38,'Itron Aquadis · 20-55117',1],
+ ['ESS-GZ-001','Gaz – Chaufferie centrale','Chaufferie centrale','Gaz','Général','',61000,'Itron Delta · GRDF 0230 0991',1],
+ ['ESS-GZ-002','Gaz – Cuisine restaurant','Bâtiment M (Main)','Gaz','Divisionnaire','ESS-GZ-001',2400,'Itron G16 · 77 4410',1],
+ ['ESS-CA-001','Calories – Sous-station B','Bâtiment B','Calories','Divisionnaire','',96,'Kamstrup 603 · SS-B',1],
+ ['ESS-CA-002','Calories – Sous-station K','Bâtiment K (K-Lab)','Calories','Divisionnaire','',58,'Kamstrup 603 · SS-K',1],
+ ['ESS-CA-003','Calories – Nautile','Nautile','Calories','Divisionnaire','',71,'Kamstrup 603 · SS-N',1],
+ ['ESS-FR-001','Froid – Groupe froid Galion','Galion','Froid','Général','',44,'Kamstrup 603 · GF-G',1]];
+const CPTS=CPT_DEF.map((d,k)=>{const[code,n,bat,en,role,par,base,serie,coef]=d;const u=ENER[en][1];
+ const m=seas[en].map(s=>Math.max(0,Math.round(base*s*(.92+rnd()*.16)*(u==='MWh'?10:1))/(u==='MWh'?10:1)));
+ const n1=m.map(x=>Math.round(x*(1.02+rnd()*.12)*(u==='MWh'?10:1))/(u==='MWh'?10:1));
+ let idx=Math.round(200000+rnd()*900000);if(u!=='kWh')idx=Math.round(idx/40);const hist=[];
+ m.forEach((c,i)=>{idx+=u==='MWh'?Math.round(c):c;hist.push({mo:i,date:(i===0?'26/12/2025':(['26','27','24','25','26','24','25','27','25','26','27','24'][i]+'/'+String(i).padStart(2,'0')+'/2026')),idx,c,by:i%3?'V. Gilles':'K. Rangoo',src:i===11?'Ronde':i%4===0?'Import GMAO':'Ronde'})});
+ const o={code,n,bat,en,role,par,u,serie,coef,m,n1,hist,etat:'ok',ico:ENER[en][0],pose:['03/2019','09/2020','01/2022','06/2018'][k%4]};
+ return o});
+/* cas réels à montrer */
+(()=>{const f=c=>CPTS.find(x=>x.code===c);
+ const a=f('ESS-EL-008');a.hist[11].c=null;a.hist[11].idx=null;a.etat='relever';
+ const b=f('ESS-EA-004');b.hist[11].c=null;b.hist[11].idx=null;b.etat='relever';
+ const c=f('ESS-CA-002');c.hist[11].c=null;c.hist[11].idx=null;c.etat='relever';
+ const d=f('ESS-EA-003');d.m[11]=Math.round(d.m[11]*1.62);d.hist[11].c=d.m[11];d.etat='derive';d.note='+62 % vs moyenne : suspicion de fuite (Résidence)';
+ const e=f('ESS-EL-005');e.hist[11].idx=e.hist[10].idx-1180;e.hist[11].c=-1180;e.m[11]=-1180;e.etat='incoh';e.note='Index inférieur au précédent : erreur de saisie probable';
+ const g=f('ESS-GZ-002');g.etat='remplace';g.note='Compteur remplacé le 14/11/2026 : index de dépose 77 410, index de pose 0';})();
+const lastC=x=>x.hist[11].c, cons=x=>x.m[11], prevY=x=>x.n1[11];
+const ETAT={ok:['okk','Relevé'],relever:['wip','À relever'],derive:['urg','Dérive'],incoh:['urg','Index incohérent'],remplace:['','Remplacé']};
+const fmtU=(v,u)=>v==null?'—':v.toLocaleString('fr-FR',{maximumFractionDigits:1})+' '+u;
+let CF={en:'Toutes',bat:'Tous',et:'Tous',q:''};
+function cptKpis(){const n=CPTS.length,done=CPTS.filter(x=>x.etat!=='relever').length,an=CPTS.filter(x=>['derive','incoh'].includes(x.etat)).length;
+ const gen=CPTS.find(x=>x.code==='ESS-EL-001'),div=CPTS.filter(x=>x.par==='ESS-EL-001');const sd=div.reduce((a,x)=>a+Math.max(0,lastC(x)||0),0);const nc=Math.round((cons(gen)-sd)/cons(gen)*100);
+ const el=cons(gen),el1=prevY(gen),pe=Math.round((el-el1)/el1*1000)/10;
+ return[['Relevés de novembre',done+' / '+n,n-done?(n-done)+' compteur(s) à relever':'ronde complète',n-done?'wipk':''],['Anomalies',an,an?'dérive ou index incohérent':'aucune',an?'urg':''],['Électricité · novembre',fmtU(el,'kWh'),(pe>0?'+':'')+pe.toLocaleString('fr-FR')+' % vs nov. 2025',pe>15?'urg':''],['Non sous-compté (élec)',nc+' %','Général − Σ divisionnaires',nc>15?'urg':'']]}
+function cptView(v){
+ const ro=ROLE==='rs';
+ let rows=CPTS.filter(x=>(CF.en==='Toutes'||x.en===CF.en)&&(CF.bat==='Tous'||x.bat===CF.bat)&&(CF.et==='Tous'||(CF.et==='À relever'?x.etat==='relever':CF.et==='Anomalies'?['derive','incoh'].includes(x.etat):true)));
+ const q=CF.q.toLowerCase();if(q)rows=rows.filter(x=>(x.code+x.n+x.bat+x.serie).toLowerCase().includes(q));
+ const bats=[...new Set(CPTS.map(x=>x.bat))].sort();
+ v.innerHTML=`<div class="chips" id="dsrc">${KINDS.map((x,i)=>`${i===5?'<span class="chsep"></span>':''}<button data-k="${x[0]}" class="${curKind()===x[0]?'on':''}">${x[1]}<em class="cnt">${x[0]==='cpt'?CPTS.length:x[2]()}</em></button>`).join('')}</div>
+ <div class="filters"><span class="muted" style="font-size:12.5px">Listes GS_Meters (parc) + GS_Readings (relevés) · rapport p. 9.x Consommations · dernière ronde 24/11/2026</span><span class="sp"></span>${ro?'':`<button class="btn" id="cimp">${ic('down')}Importer des relevés</button><button class="btn pri" id="cadd">${ic('plus')}Nouveau compteur</button>`}</div>
+ <div class="stats">${cptKpis().map(k=>`<div class="stat"><small>${k[0]}</small><b class="${k[3]==='urg'?'dn':k[3]==='up'?'up':''}">${k[1]}</b><em>${k[2]}</em></div>`).join('')}</div>
+ <div class="filters"><div class="seg" id="cen">${['Toutes',...Object.keys(ENER)].map(e=>`<button class="${CF.en===e?'on':''}">${e==='Toutes'?'':ic(ENER[e][0])}${e}</button>`).join('')}</div>
+  <select class="pill" id="cbat"><option>Tous</option>${bats.map(b=>`<option ${CF.bat===b?'selected':''}>${b}</option>`).join('')}</select>
+  <div class="seg" id="cet">${['Tous','À relever','Anomalies'].map(e=>`<button class="${CF.et===e?'on':''}">${e}</button>`).join('')}</div>
+  <input class="search" id="cq" placeholder="Code, nom, n° de série…" value="${esc(CF.q)}"><span class="sp"></span><span class="muted">${rows.length} compteur(s)</span></div>
+ <div class="card dtab" style="padding:0;overflow:auto;max-height:calc(100vh - 330px)"><table><thead><tr><th>Compteur</th><th>Bâtiment</th><th>Rôle</th><th style="text-align:right">Dernier index</th><th style="text-align:right">Novembre</th><th style="text-align:right">Nov. 2025</th><th style="text-align:right">Écart</th><th>12 mois</th><th>État</th></tr></thead><tbody>
+ ${rows.length?rows.map(x=>{const c=cons(x),p=prevY(x),e=c!=null&&x.etat!=='relever'&&p?Math.round((c-p)/p*100):null;const h=x.hist[11];const mx=Math.max(...x.m.map(Math.abs),1);
+  return`<tr class="ck" data-c="${x.code}"><td><div style="display:flex;gap:10px;align-items:center"><span class="cic">${ic(x.ico)}</span><div><b>${esc(x.n)}</b><br><small class="muted">${x.code} · ${x.u}</small></div></div></td>
+  <td>${esc(x.bat)}</td><td>${x.role==='Général'?'<span class="tag">Général</span>':'<small class="muted">Div. de '+x.par.slice(-6)+'</small>'}</td>
+  <td class="num" style="text-align:right">${h.idx==null?'<span class="muted">—</span>':h.idx.toLocaleString('fr-FR')}<br><small class="muted">${h.idx==null?'non relevé':h.date}</small></td>
+  <td class="num" style="text-align:right">${x.etat==='relever'?'<span class="muted">—</span>':fmtU(c,x.u)}</td><td class="num muted" style="text-align:right">${fmtU(p,x.u)}</td>
+  <td class="num" style="text-align:right">${e==null?'—':`<span class="${e>15?'dn':e<0?'up':''}">${e>0?'+':''}${e} %</span>`}</td>
+  <td><svg class="mini" viewBox="0 0 72 22" aria-label="Consommation sur 12 mois">${x.m.map((m,i)=>`<rect x="${i*6}" y="${22-Math.max(1,Math.abs(m)/mx*20)}" width="4" height="${Math.max(1,Math.abs(m)/mx*20)}" rx="1" class="${i===11?'cur':''}"/>`).join('')}</svg></td>
+  <td><span class="tag ${ETAT[x.etat][0]}">${ETAT[x.etat][1]}</span></td></tr>`}).join('')
+ :`<tr><td colspan="9"><div class="empty"><b>Aucun compteur</b>Change les filtres, ou ajoute un compteur au parc.</div></td></tr>`}</tbody></table></div>
+ <p class="muted" style="font-size:12px">Parc et index simulés pour la maquette (noms de bâtiments ESSEC, valeurs fictives).</p>`;
+ v.querySelectorAll('#dsrc button').forEach(b=>b.onclick=()=>{const[k,t]=b.dataset.k.split(':');DS=k;if(t)DT=t;store.set('dsrc',DS);store.set('dtyp',DT);DQ='';V['rep:data'](v)});
+ {const o=v.querySelector('#dsrc .on');if(o&&innerWidth<=760){const c=o.parentNode;c.scrollLeft=o.offsetLeft-c.clientWidth/2+o.offsetWidth/2}}
+ v.querySelectorAll('#cen button').forEach(b=>b.onclick=()=>{CF.en=b.textContent.trim();cptView(v)});
+ v.querySelectorAll('#cet button').forEach(b=>b.onclick=()=>{CF.et=b.textContent;cptView(v)});
+ $('#cbat').onchange=e=>{CF.bat=e.target.value;cptView(v)};
+ const cq=$('#cq');cq.oninput=()=>{CF.q=cq.value;const p=cq.selectionStart;cptView(v);const n=$('#cq');n.focus();n.setSelectionRange(p,p)};
+ if($('#cimp'))$('#cimp').onclick=()=>go('data','import');if($('#cadd'))$('#cadd').onclick=()=>toast('Fiche « Nouveau compteur » (simulé)');
+ v.querySelectorAll('tr[data-c]').forEach(tr=>tr.onclick=()=>cptFiche(CPTS.find(x=>x.code===tr.dataset.c),v));
+}
+function cptFiche(x,v){const d=$('#drawer');d.classList.add('wide');const ro=ROLE==='rs';
+ const mx=Math.max(...x.m.map(Math.abs),...x.n1,1);const W=380,H=150,bw=W/12;
+ const enfants=CPTS.filter(y=>y.par===x.code);const parent=CPTS.find(y=>y.code===x.par);
+ const cum=x.m.slice(1).reduce((a,b)=>a+Math.max(0,b),0),cum1=x.n1.slice(1).reduce((a,b)=>a+b,0);
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="cic">${ic(x.ico)}</span><div style="flex:1;min-width:0"><b style="font-size:16px">${esc(x.n)}</b><br><small class="muted">${x.code} · ${esc(x.bat)}</small></div><span class="tag ${ETAT[x.etat][0]}">${ETAT[x.etat][1]}</span><button class="btn ghost icon" id="fx">${ic('x')}</button></div>
+ ${x.note?`<div class="note" style="margin:12px 0 0;${['derive','incoh'].includes(x.etat)?'background:var(--danger-bg);color:var(--danger);border-color:transparent':''}">${ic(x.etat==='remplace'?'info':'alert')}${esc(x.note)}</div>`:''}
+ <div class="stats" style="margin:14px 0"><div class="stat"><small>Novembre</small><b>${x.etat==='relever'?'—':fmtU(cons(x),x.u)}</b></div><div class="stat"><small>Cumul 2026</small><b>${fmtU(cum,x.u)}</b><em>${cum1?((cum-cum1)/cum1*100>0?'+':'')+Math.round((cum-cum1)/cum1*100)+' % vs 2025':''}</em></div></div>
+ <h3 style="font-size:13.5px;margin:0 0 6px">12 derniers mois <small class="muted" style="font-weight:400">· barres 2026, trait 2025</small></h3>
+ <svg viewBox="0 0 ${W} ${H+18}" style="width:100%;height:auto" class="fchart">${x.m.map((m,i)=>{const h=Math.max(1,Math.abs(m)/mx*H);return`<rect x="${i*bw+4}" y="${H-h}" width="${bw-8}" height="${h}" rx="2" class="${m<0?'neg':i===11?'cur':''}"><title>${CMO[i]} : ${fmtU(m,x.u)}</title></rect><text x="${i*bw+bw/2}" y="${H+13}" text-anchor="middle">${CMO[i]}</text>`}).join('')}
+ <polyline fill="none" class="n1" points="${x.n1.map((m,i)=>`${i*bw+bw/2},${H-m/mx*H}`).join(' ')}"/></svg>
+ <h3 style="font-size:13.5px;margin:16px 0 6px">Fiche</h3>
+ <dl><dt>Énergie</dt><dd>${x.en} · ${x.u}</dd><dt>Rôle</dt><dd>${x.role}${parent?' de <a class="lnk" data-c="'+parent.code+'">'+esc(parent.n)+'</a>':''}</dd>
+ ${enfants.length?`<dt>Divisionnaires</dt><dd>${enfants.map(y=>`<a class="lnk" data-c="${y.code}">${esc(y.n)}</a>`).join(', ')}</dd>`:''}
+ <dt>N° de série</dt><dd>${esc(x.serie)}</dd><dt>Coefficient</dt><dd>× ${x.coef}${x.coef>1?' (TC)':''}</dd><dt>Mis en service</dt><dd>${x.pose}</dd><dt>Relevé</dt><dd>Ronde mensuelle · ${x.role==='Général'?'télérelève possible':'manuel'}</dd></dl>
+ <h3 style="font-size:13.5px;margin:18px 0 6px;display:flex;align-items:center">Relevés<span class="sp" style="flex:1"></span>${ro?'':`<button class="btn" id="fadd">${ic('plus')}Ajouter</button>`}</h3>
+ <div class="card" style="padding:0"><table><thead><tr><th>Date</th><th style="text-align:right">Index</th><th style="text-align:right">Conso</th><th>Source</th>${ro?'':'<th></th>'}</tr></thead><tbody>
+ ${[...x.hist].reverse().map((h,j)=>`<tr${h.c!=null&&h.c<0?' class="bad"':''}><td>${h.idx==null?'<span class="tag wip">Attendu</span>':h.date}</td><td class="num" style="text-align:right">${h.idx==null?'—':h.idx.toLocaleString('fr-FR')}</td><td class="num" style="text-align:right">${h.c==null?'—':`<span class="${h.c<0?'dn':''}">${fmtU(h.c,x.u)}</span>`}</td><td><small class="muted">${h.idx==null?'':h.src+' · '+h.by}</small></td>${ro?'':`<td>${h.idx==null||j===0?`<button class="btn ghost icon fed" data-j="${11-j}" title="Corriger">${ic('pen')}</button>`:''}</td>`}</tr>`).join('')}
+ </tbody></table></div>
+ ${ro?'':`<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn" id="frep">${ic('back')}Remplacement de compteur</button><button class="btn" id="fedit">${ic('pen')}Modifier la fiche</button></div>`}`;
+ d.classList.add('open');
+ const close=()=>{d.classList.remove('open');setTimeout(()=>d.classList.remove('wide'),220)};$('#fx').onclick=close;
+ d.querySelectorAll('.lnk').forEach(a=>a.onclick=()=>cptFiche(CPTS.find(y=>y.code===a.dataset.c),v));
+ d.querySelectorAll('.fed').forEach(b=>b.onclick=()=>{const j=+b.dataset.j,h=x.hist[j],prev=x.hist[j-1].idx;const td=b.closest('tr').children[1];
+  td.innerHTML=`<input class="cellsel num" style="width:110px;text-align:right" value="${h.idx??''}" placeholder="${prev.toLocaleString('fr-FR')}">`;const i=td.querySelector('input');i.focus();
+  i.onkeydown=e=>{if(e.key==='Enter'){const n=num(i.value);if(!n){toast('Saisis un index');return}h.idx=n;h.c=x.u==='MWh'?Math.round((n-prev)*10)/10:n-prev;x.m[11]=h.c;h.date=h.date||'09/12/2026';h.src='Correction';h.by='J. Brunet';x.etat=h.c<0?'incoh':'ok';if(x.etat==='ok')x.note='';cptFiche(x,v);cptView(v);toast('Relevé corrigé · écrit dans GS_Readings (simulé)')}if(e.key==='Escape')cptFiche(x,v)}});
+ if($('#fadd'))$('#fadd').onclick=()=>toast('Ajout d\'un relevé hors ronde (simulé)');
+ if($('#frep'))$('#frep').onclick=()=>toast('Assistant : index de dépose, index de pose, date, nouveau n° de série (simulé)');
+ if($('#fedit'))$('#fedit').onclick=()=>toast('Modification de la fiche compteur (simulé)');
+}
+{const _rd2=V['rep:data'];V['rep:data']=v=>DS==='cpt'?cptView(v):_rd2(v);}
+
+render();
+</script>
+</body>
+</html>

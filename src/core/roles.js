@@ -1,0 +1,73 @@
+/* Rôles et droits d'accès aux écrans. Le vrai verrou reste les droits SharePoint. */
+import { normRole } from './lists.js';
+
+/* Écrans : clé = app:vue */
+export const APPS = [
+  { id: 'home', label: 'Accueil', icon: 'home', views: [{ id: 'dash', label: 'Tableau de bord', icon: 'home' }] },
+  {
+    id: 'site', label: 'Gestion de site', icon: 'building', views: [
+      { id: 'new', label: 'Nouvel événement', icon: 'plus', lot: 2 },
+      { id: 'plan', label: 'Planning', icon: 'cal', lot: 2 },
+      { id: 'sst', label: 'Planning SST', icon: 'calw', lot: 2 },
+      { id: 'ronde', label: 'Ronde compteurs', icon: 'zap', lot: 4 },
+      { id: 'conso', label: 'Consommations', icon: 'trend', lot: 4 },
+      { id: 'admin', label: 'Administration', icon: 'sliders' },
+    ],
+  },
+  {
+    id: 'rep', label: 'Reporting', icon: 'chart', views: [
+      { id: 'list', label: 'Rapports', icon: 'folder', lot: 5 },
+      { id: 'edit', label: 'Éditeur', labelRs: 'Consulter le rapport', icon: 'pen', lot: 5 },
+    ],
+  },
+  {
+    id: 'data', label: 'Données', icon: 'database', views: [
+      { id: 'hist', label: 'Historique des données', icon: 'list', lot: 3 },
+      { id: 'gmao', label: 'Envoi GMAO', icon: 'up', lot: 3 },
+      { id: 'import', label: 'Import historique', icon: 'down', lot: 3 },
+    ],
+  },
+];
+
+const RIGHTS = {
+  admin: null, // tout
+  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'data:hist'],
+  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist'],
+};
+
+export const ROLE_LABEL = { admin: 'Admin', user: 'Technicien', rs: 'Responsable de site' };
+
+export function can(role, route) {
+  const r = RIGHTS[role] === undefined ? RIGHTS.user : RIGHTS[role];
+  return r === null || r.includes(route);
+}
+
+/* Écrans en lecture seule pour un rôle (pas de saisie, pas d'enregistrement) */
+export function readOnly(role, route) {
+  if (role === 'admin') return false;
+  if (role === 'rs') return true;
+  return route.startsWith('data:');
+}
+
+export function menuFor(role) {
+  return APPS.map((a) => ({
+    ...a,
+    views: a.views.filter((v) => can(role, a.id + ':' + v.id))
+      .map((v) => ({ ...v, label: role === 'rs' && v.labelRs ? v.labelRs : v.label })),
+  })).filter((a) => a.views.length);
+}
+
+/* Rôle d'un compte d'après GS_Users (absent = user) */
+export function roleOf(email, users) {
+  const me = String(email || '').trim().toLowerCase();
+  const u = users.find((x) => x.email === me);
+  return u ? normRole(u.role) : 'user';
+}
+
+/* Sites visibles : admin = tous les sites de GS_Clients ; sinon GS_Access ∩ GS_Clients
+   (un client absent de GS_Clients reste invisible, comme dans GSite). */
+export function sitesFor(email, role, clients, access) {
+  if (role === 'admin') return clients.slice();
+  const allowed = access[String(email || '').trim().toLowerCase()] || [];
+  return clients.filter((c) => allowed.includes(c));
+}

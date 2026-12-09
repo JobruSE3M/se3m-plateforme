@@ -1,0 +1,70 @@
+/* Accueil : salutation, 4 chiffres, « À traiter », Aujourd'hui sur site, Sous-traitants de la semaine. */
+import { esc, frDate, longDate } from '../ui/dom.js';
+import { ic } from '../ui/icons.js';
+import { can } from '../core/roles.js';
+import { teamOn, sstOnWeek, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
+
+const code = (c, map) => { const x = map[c]; return x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(c)}</span>` : `<span class="code">${esc(c)}</span>`; };
+const sk = (n) => Array.from({ length: n }, () => '<div class="sk"></div>').join('');
+
+export async function home({ store, st, el, setSp, isCurrent }) {
+  const role = store.role;
+  const today = new Date();
+  const name = st.email.split('@')[0].split(/[._-]/)[0];
+  const hello = `<div class="hello"><div><h1>Bonjour ${esc(name ? name[0].toUpperCase() + name.slice(1) : '')}</h1><p>${longDate(today)} · ${esc(st.site || 'aucun site')}</p></div><span class="sp"></span>
+   <div class="quick">${[
+    can(role, 'site:new') && `<button class="btn pri" data-go="site:new">${ic('plus')}Nouvel événement</button>`,
+    can(role, 'site:ronde') && `<button class="btn" data-go="site:ronde">${ic('zap')}Ronde compteurs</button>`,
+    can(role, 'rep:edit') && `<button class="btn" data-go="rep:edit">${ic('pen')}${role === 'rs' ? 'Consulter le rapport' : 'Rapport en cours'}</button>`,
+    can(role, 'data:hist') && `<button class="btn" data-go="data:hist">${ic('list')}Historique</button>`,
+  ].filter(Boolean).join('')}</div></div>`;
+
+  if (!st.site) {
+    el.innerHTML = hello + `<div class="card empty"><b>Aucun site attribué</b>Demande à un administrateur de t'ajouter un site dans Administration.</div>`;
+    return;
+  }
+  el.innerHTML = hello + `<div class="stats">${'<div class="stat"><div class="sk"></div></div>'.repeat(4)}</div><div class="home"><div class="card">${sk(5)}</div><div class="card">${sk(4)}</div></div>`;
+
+  setSp('load');
+  const [entries, planning, planningSst] = await Promise.all([store.load('entries'), store.load('planning'), store.load('planningSst')]);
+  setSp('ok');
+  if (!isCurrent()) return;
+
+  const site = st.site;
+  const y = String(today.getFullYear());
+  const ym = y + '-' + String(today.getMonth() + 1).padStart(2, '0');
+  const mine = entries.filter((e) => e.client === site);
+  const fm = mine.filter((e) => e.type === 'Fait marquant' && e.dateDebut.startsWith(y)).length;
+  const month = mine.filter((e) => e.dateDebut.startsWith(ym)).length;
+  const team = teamOn(planning[site], today);
+  const pres = team.filter((x) => PRESENT_CODES.includes(x.code)).length;
+  const nEmp = (planning[site] && planning[site].employees || []).length;
+  const sst = sstOnWeek(planningSst[site], today);
+
+  // À traiter : passages SST prévus à confirmer, puis actions à prévoir des faits marquants (90 derniers jours)
+  const lim = new Date(today); lim.setDate(lim.getDate() - 90);
+  const limIso = lim.toISOString().slice(0, 10);
+  const T = [
+    ...sst.filter((x) => x.code === 'P').map((x) => ({ i: 'wrench', t: 'Confirmer le passage de ' + x.name.split(' - ')[0], m: 'Sous-traitant · prévu cette semaine', tag: '<span class="tag">Prévu</span>', b: ['Planning SST', 'site:sst'] })),
+    ...mine.filter((e) => e.type === 'Fait marquant' && e.actions.trim() && e.dateDebut >= limIso).slice(0, 5)
+      .map((e) => ({ i: 'alert', t: e.actions.length > 80 ? e.actions.slice(0, 80) + '…' : e.actions, m: `Action à prévoir · ${e.localisation || 'site'} · ${frDate(e.dateDebut)}`, tag: '<span class="tag t-fm">Fait marquant</span>', b: ['Voir', 'data:hist'] })),
+  ].filter((x) => can(role, x.b[1]));
+
+  el.innerHTML = hello + `
+ <div class="stats">
+  <div class="stat" data-go="data:hist"><small>Faits marquants · ${y}</small><b>${fm}</b></div>
+  <div class="stat" data-go="site:plan"><small>Présents aujourd'hui</small><b>${pres}</b><em>/ ${nEmp}</em></div>
+  <div class="stat" data-go="site:sst"><small>Passages SST · cette semaine</small><b>${sst.length}</b></div>
+  <div class="stat" data-go="data:hist"><small>Événements · ce mois</small><b>${month}</b></div>
+ </div>
+ <div class="home">
+  <div class="card todo" style="padding:0"><h3>À traiter<span class="sp"></span><small class="muted" style="font-weight:400">${T.length} élément${T.length > 1 ? 's' : ''}</small></h3>
+   ${T.length ? T.map((x) => `<div class="row"><span class="ic">${ic(x.i)}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.m)}</small></div>${x.tag}<button class="btn" data-go="${x.b[1]}">${x.b[0]}</button></div>`).join('')
+    : '<div class="empty"><b>Rien à traiter</b>Les actions à prévoir des faits marquants et les passages de sous-traitants à confirmer apparaîtront ici.</div>'}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+   <div class="card"><h3>Aujourd'hui sur site<span class="sp"></span>${can(role, 'site:plan') ? '<a data-go="site:plan">Planning</a>' : ''}</h3><div class="list">${team.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, PLAN_CODES)}</div>`).join('') || '<p class="muted">Personne de planifié aujourd\'hui.</p>'}</div></div>
+   <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span>${can(role, 'site:sst') ? '<a data-go="site:sst">Planning SST</a>' : ''}</h3><div class="list">${sst.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, SST_CODES)}</div>`).join('') || '<p class="muted">Aucun passage prévu cette semaine.</p>'}</div></div>
+  </div>
+ </div>`;
+}

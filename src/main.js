@@ -1,0 +1,64 @@
+import './styles/app.css';
+import { SP, WRITES_ENABLED } from './config.js';
+import { createGraph } from './core/graph.js';
+import { createStore } from './core/store.js';
+import { createShell } from './ui/shell.js';
+import { applyTheme } from './ui/theme.js';
+import { esc } from './ui/dom.js';
+import { ic } from './ui/icons.js';
+import { home } from './views/home.js';
+import { admin } from './views/admin.js';
+import { placeholder } from './views/placeholder.js';
+
+const demo = new URLSearchParams(location.search).has('demo');
+
+function screen(html) {
+  document.body.innerHTML = `<div class="login"><div class="card"><div class="brand"><img src="${import.meta.env.BASE_URL}symbole.png" alt="SE3M"><div><h1>Plateforme SE3M</h1></div></div>${html}</div></div>`;
+}
+
+async function start() {
+  applyTheme();
+  let graph, email, logout = () => {};
+
+  if (demo) {
+    const { createFakeGraphFetch } = await import('./core/fake-graph.js');
+    const { DEMO_LISTS, DEMO_COLUMNS, DEMO_EMAIL } = await import('./core/demo-data.js');
+    const fake = createFakeGraphFetch({ lists: DEMO_LISTS, columns: DEMO_COLUMNS, pageSize: 50 });
+    graph = createGraph({ getToken: async () => 'demo', fetchImpl: fake.fetchImpl, ...SP, base: SP.graphBase });
+    email = DEMO_EMAIL;
+  } else {
+    const auth = await import('./core/auth.js');
+    let account = null;
+    try {
+      account = await auth.initAuth();
+    } catch (e) {
+      screen(`<div class="msg err">${ic('alert')}<div>Connexion Microsoft impossible : ${esc(e.errorCode || e.message)}</div></div><button class="btn pri" onclick="location.reload()">Réessayer</button>`);
+      return;
+    }
+    if (!account) {
+      screen(`<p>Connecte-toi avec ton compte Microsoft SE3M pour accéder à la gestion de site, au reporting et aux données.</p><button class="btn pri" id="go">Se connecter avec Microsoft</button>`);
+      document.getElementById('go').onclick = () => auth.login();
+      return;
+    }
+    graph = createGraph({ getToken: auth.getToken, ...SP, base: SP.graphBase, writesEnabled: WRITES_ENABLED });
+    email = account.username;
+    logout = () => auth.logout();
+  }
+
+  const store = createStore(graph, email);
+  screen(`<p>Chargement de tes droits…</p><div class="sk"></div><div class="sk"></div>`);
+  try {
+    await store.boot();
+  } catch (e) {
+    screen(`<div class="msg err">${ic('alert')}<div><b>Lecture des listes SharePoint impossible.</b><br>${esc(e.message)}</div></div><p>Vérifie que ton compte a accès au site GestionDeSite, puis réessaie.</p><button class="btn pri" onclick="location.reload()">Réessayer</button>`);
+    return;
+  }
+
+  const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
+  createShell({
+    store, demo, onLogout: logout,
+    views: { 'home:dash': home, 'site:admin': withGraph(admin), placeholder },
+  });
+}
+
+start();

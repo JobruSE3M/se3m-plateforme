@@ -1,0 +1,170 @@
+/* Coque commune : rail, barre du haut, barre d'onglets mobile, feuille « Plus », tiroir, toast. */
+import { $, $$, esc, ls, toast } from './dom.js';
+import { ic } from './icons.js';
+import { applyTheme, toggleTheme } from './theme.js';
+import { APPS, can, menuFor, ROLE_LABEL } from '../core/roles.js';
+
+export function createShell({ store, views, demo, onLogout }) {
+  const st = store.st;
+  let cur = parseHash();
+  let spState = 'ok';
+
+  function parseHash() {
+    const m = location.hash.match(/^#\/(\w+)\/(\w+)/);
+    return m ? { app: m[1], v: m[2] } : { app: 'home', v: 'dash' };
+  }
+  const route = () => cur.app + ':' + cur.v;
+  const viewMeta = (app, v) => { const a = APPS.find((x) => x.id === app); return { a, v: a && a.views.find((x) => x.id === v) }; };
+
+  function initials(email) {
+    const p = String(email).split('@')[0].split(/[._-]/).filter(Boolean);
+    return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase();
+  }
+
+  document.body.innerHTML = `
+<div class="shell">
+ <aside class="rail${ls.get('rail-min', false) ? ' min' : ''}" id="rail">
+  <div class="top"><img src="${import.meta.env.BASE_URL}symbole.png" alt="SE3M"><div><b>SE3M</b><small>Plateforme d'exploitation</small></div></div>
+  <div class="apps" id="apps"></div>
+  <nav class="nav" id="nav" aria-label="Écrans"></nav>
+  <div class="foot"><span class="av">${esc(initials(st.email))}</span><div><b>${esc(st.email.split('@')[0])}</b><br><small id="url"></small></div>
+   <button class="btn ghost icon" id="logout" title="Se déconnecter" aria-label="Se déconnecter">${ic('logout')}</button></div>
+ </aside>
+ <main class="main">
+  ${demo ? `<div class="banner">${ic('info')}Mode démo : données fictives, aucune connexion à SharePoint.</div>` : ''}
+  <div class="banner" id="rsBanner" hidden>${ic('eye')}Vue Responsable de site : lecture seule, seuls les commentaires du rapport seront modifiables.</div>
+  <div class="bar">
+   <button class="btn ghost icon" id="tgl" title="Réduire le menu" aria-label="Réduire le menu">${ic('menu')}</button>
+   <div class="crumb"><small id="crA"></small><strong id="crB"></strong></div>
+   <span class="sp"></span>
+   <input class="search" id="q" type="search" placeholder="Rechercher un événement…" aria-label="Recherche">
+   <select class="pill" id="site" aria-label="Site actif"></select>
+   <button class="btn" id="role" hidden></button>
+   <button class="btn icon" id="theme"></button>
+   <span class="pill" id="spPill" title="Connexion Microsoft unique pour toute l'app"><span class="d"></span><span class="lbl">SharePoint</span></span>
+  </div>
+  <div class="view" id="view"></div>
+ </main>
+</div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="false"></div>
+<nav class="tabbar" id="tabbar" aria-label="Navigation"></nav>
+<div class="sheet" id="sheet"><div id="sheetIn"></div></div>
+<div class="toast" id="toast" role="status"></div>`;
+
+  /* ---------- site actif commun ---------- */
+  function siteOptions() {
+    const s = $('#site');
+    if (!st.sites.length) { s.innerHTML = '<option value="">Aucun site</option>'; s.disabled = true; return; }
+    let a = ls.get('site', '');
+    if (!st.sites.includes(a)) a = st.sites[0];
+    st.site = a;
+    s.innerHTML = st.sites.map((x) => `<option${x === a ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  }
+  $('#site').onchange = (e) => { st.site = e.target.value; ls.set('site', st.site); render(); };
+
+  /* ---------- rôles ---------- */
+  function applyRole() {
+    const admin = st.realRole === 'admin';
+    const b = $('#role');
+    b.hidden = !admin;
+    b.innerHTML = st.previewRs ? `${ic('back')}<span class="lbl">Vue admin</span>` : `${ic('eye')}<span class="lbl">Vue RS</span>`;
+    b.title = st.previewRs ? 'Revenir à la vue admin' : "Voir l'appli comme un responsable de site";
+    $('#rsBanner').hidden = !st.previewRs;
+    $('#url').textContent = ROLE_LABEL[store.role] + (st.previewRs ? ' (aperçu)' : '');
+  }
+  $('#role').onclick = () => {
+    st.previewRs = !st.previewRs;
+    if (!can(store.role, route())) go('home', 'dash');
+    else render();
+    toast(st.previewRs ? 'Vue Responsable de site' : 'Retour à la vue admin');
+  };
+
+  /* ---------- menus ---------- */
+  function renderMenus() {
+    const menu = menuFor(store.role);
+    $('#apps').innerHTML = menu.map((a) => `<button data-app="${a.id}" class="${a.id === cur.app ? 'on' : ''}" title="${esc(a.label)}"><span class="ic">${ic(a.icon)}</span><span class="lbl">${esc(a.label)}</span></button>`).join('');
+    const act = menu.find((a) => a.id === cur.app);
+    $('#nav').innerHTML = act && act.id !== 'home' ? `<h6>${esc(act.label)}</h6>` + act.views.map((v) => `<button data-go="${act.id}:${v.id}" class="${v.id === cur.v ? 'on' : ''}" title="${esc(v.label)}"><span class="e">${ic(v.icon)}</span><span class="lbl">${esc(v.label)}</span></button>`).join('') : '';
+    // barre d'onglets mobile
+    const tabs = [['home:dash', 'home', 'Accueil'], ['site:plan', 'cal', 'Planning'], ['site:new', 'plus', 'Nouveau', 'fab'], ['site:ronde', 'zap', 'Ronde']]
+      .filter(([r]) => can(store.role, r));
+    $('#tabbar').innerHTML = tabs.map(([r, i, l, c]) => `<button data-go="${r}" class="${c || ''}${r === route() ? ' on' : ''}"><span>${ic(i)}</span>${l}</button>`).join('')
+      + `<button id="more"><span>${ic('menu')}</span>Plus</button>`;
+    $('#more').onclick = openSheet;
+  }
+
+  function openSheet() {
+    $('#sheetIn').innerHTML = menuFor(store.role).map((a) => `<h6>${esc(a.label)}</h6>` + a.views.map((v) => `<button data-go="${a.id}:${v.id}">${ic(v.icon)}${esc(v.label)}</button>`).join('')).join('');
+    $('#sheet').classList.add('on');
+  }
+  $('#sheet').onclick = (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-go]')) $('#sheet').classList.remove('on'); };
+
+  /* ---------- navigation ---------- */
+  function go(app, v) {
+    if (!can(store.role, app + ':' + v)) { app = 'home'; v = 'dash'; }
+    cur = { app, v };
+    const h = `#/${app}/${v}`;
+    if (location.hash !== h) history.replaceState(null, '', h);
+    render();
+  }
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]');
+    if (g) { const [a, v] = g.dataset.go.split(':'); go(a, v); return; }
+    const a = e.target.closest('[data-app]');
+    if (a) { const m = menuFor(store.role).find((x) => x.id === a.dataset.app); if (m) go(m.id, m.views[0].id); }
+  });
+  addEventListener('hashchange', () => { const h = parseHash(); if (h.app !== cur.app || h.v !== cur.v) go(h.app, h.v); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+
+  $('#tgl').onclick = () => { const r = $('#rail'); r.classList.toggle('min'); ls.set('rail-min', r.classList.contains('min')); };
+  $('#theme').onclick = toggleTheme;
+  $('#logout').onclick = onLogout;
+  $('#q').onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    if (can(store.role, 'data:hist')) { st.search = e.target.value; go('data', 'hist'); } else toast("La recherche passe par l'Historique des données");
+  };
+
+  /* ---------- pastille SharePoint ---------- */
+  function setSp(state, title) {
+    spState = state;
+    const p = $('#spPill');
+    p.querySelector('.d').className = 'd' + (state === 'ok' ? '' : ' ' + state);
+    p.title = title || (state === 'ok' ? 'Connecté à SharePoint' : state === 'load' ? 'Lecture en cours…' : 'Erreur SharePoint');
+  }
+
+  /* ---------- tiroir ---------- */
+  function openDrawer(html) {
+    const d = $('#drawer');
+    d.innerHTML = `<div class="filters"><span class="sp"></span><button class="btn ghost icon" data-close title="Fermer" aria-label="Fermer">${ic('x')}</button></div>` + html;
+    d.classList.add('open');
+    d.querySelector('[data-close]').onclick = closeDrawer;
+  }
+  function closeDrawer() { $('#drawer').classList.remove('open'); }
+
+  /* ---------- rendu ---------- */
+  let seq = 0;
+  function render() {
+    if (!can(store.role, route())) { cur = { app: 'home', v: 'dash' }; }
+    applyRole();
+    renderMenus();
+    const { a, v } = viewMeta(cur.app, cur.v);
+    $('#crA').textContent = a ? a.label : '';
+    $('#crB').textContent = v ? (store.role === 'rs' && v.labelRs ? v.labelRs : v.label) : '';
+    document.title = (v ? v.label + ' · ' : '') + 'SE3M';
+    const el = $('#view');
+    el.className = 'view';
+    const fn = views[route()] || views.placeholder;
+    const my = ++seq;
+    const ctx = { store, st, el, route: route(), meta: v, go, toast, openDrawer, setSp, isCurrent: () => my === seq };
+    Promise.resolve(fn(ctx)).catch((e) => {
+      if (my !== seq) return;
+      el.innerHTML = `<div class="msg err">${ic('alert')}<div><b>Lecture impossible.</b> ${esc(e.message)}<br>Vérifie ta connexion puis recharge la page. Si le problème reste, envoie ce message à Joe.</div></div>`;
+      setSp('err', e.message);
+    });
+  }
+
+  siteOptions();
+  applyTheme();
+  go(cur.app, cur.v);
+  return { render, go, setSp, get spState() { return spState; } };
+}

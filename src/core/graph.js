@@ -1,0 +1,132 @@
+/* Client Microsoft Graph pour SharePoint.
+   - réessai avec attente sur 429 / 503 / 504 (Retry-After)
+   - pagination @odata.nextLink
+   - écritures ligne par ligne uniquement (create / update / delete explicites), jamais de « tout réécrire »
+   - écritures bloquées tant que `writesEnabled` est faux ; suppression seulement avec { confirmed: true } */
+
+export class GraphError extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function createGraph(opts) {
+  const {
+    getToken,
+    fetchImpl = (...a) => fetch(...a),
+    base = 'https://graph.microsoft.com/v1.0',
+    siteHost,
+    sitePath,
+    writesEnabled = false,
+    maxRetries = 5,
+    sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)),
+  } = opts;
+
+  let siteIdP = null;
+  const listIds = new Map();
+
+  async function req(method, url, body, tries = 0) {
+    const tk = await getToken();
+    const full = url.startsWith('http') ? url : base + url;
+    const r = await fetchImpl(full, {
+      method,
+      headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if ([429, 503, 504].includes(r.status) && tries < maxRetries) {
+      const ra = Number(r.headers && r.headers.get && r.headers.get('Retry-After'));
+      await sleep((ra > 0 ? ra : Math.min(2 ** tries, 16)) * 1000);
+      return req(method, url, body, tries + 1);
+    }
+    if (r.status === 204) return {};
+    let j = {};
+    try { j = await r.json(); } catch (e) { j = {}; }
+    if (!r.ok) {
+      const err = (j && j.error) || {};
+      throw new GraphError(err.message || 'Graph ' + r.status, r.status, err.code);
+    }
+    return j;
+  }
+
+  function siteId() {
+    if (!siteIdP) {
+      siteIdP = req('GET', `/sites/${siteHost}:${sitePath}`).then((s) => s.id);
+      siteIdP.catch(() => { siteIdP = null; });
+    }
+    return siteIdP;
+  }
+
+  /* Toutes les listes du site : existence + date de dernière modification, en un appel. */
+  async function listsOverview() {
+    const sid = await siteId();
+    let url = `/sites/${sid}/lists?$select=id,displayName,lastModifiedDateTime&$top=200`;
+    let out = [];
+    while (url) {
+      const r = await req('GET', url);
+      out = out.concat(r.value || []);
+      url = r['@odata.nextLink'];
+    }
+    out.forEach((l) => listIds.set(l.displayName, l.id));
+    return out;
+  }
+
+  async function listId(name) {
+    if (!listIds.has(name)) {
+      const sid = await siteId();
+      const f = encodeURIComponent(`displayName eq '${name.replace(/'/g, "''")}'`);
+      const r = await req('GET', `/sites/${sid}/lists?$filter=${f}&$select=id,displayName`);
+      const id = (r.value && r.value[0] && r.value[0].id) || null;
+      if (!id) throw new GraphError(`Liste « ${name} » introuvable sur le site SharePoint`, 404, 'listNotFound');
+      listIds.set(name, id);
+    }
+    return listIds.get(name);
+  }
+
+  /* Tous les éléments d'une liste : [{ id, fields }] */
+  async function items(name, { select } = {}) {
+    const [sid, lid] = await Promise.all([siteId(), listId(name)]);
+    const exp = select && select.length ? `fields($select=${select.join(',')})` : 'fields';
+    let url = `/sites/${sid}/lists/${lid}/items?$expand=${exp}&$top=999`;
+    let out = [];
+    while (url) {
+      const r = await req('GET', url);
+      out = out.concat((r.value || []).map((i) => ({ id: i.id, fields: i.fields || {} })));
+      url = r['@odata.nextLink'];
+    }
+    return out;
+  }
+
+  async function columns(name) {
+    const [sid, lid] = await Promise.all([siteId(), listId(name)]);
+    return (await req('GET', `/sites/${sid}/lists/${lid}/columns?$top=500`)).value || [];
+  }
+
+  function guardWrite(what) {
+    if (!writesEnabled) throw new GraphError(`Écriture désactivée dans cette version (${what})`, 0, 'writesDisabled');
+  }
+
+  async function createItem(name, fields) {
+    guardWrite('création');
+    const [sid, lid] = await Promise.all([siteId(), listId(name)]);
+    const r = await req('POST', `/sites/${sid}/lists/${lid}/items`, { fields });
+    return { id: r.id, fields: r.fields || fields };
+  }
+
+  async function updateItem(name, itemId, fields) {
+    guardWrite('mise à jour');
+    if (!itemId) throw new GraphError('Mise à jour sans identifiant de ligne', 0, 'noItemId');
+    const [sid, lid] = await Promise.all([siteId(), listId(name)]);
+    return req('PATCH', `/sites/${sid}/lists/${lid}/items/${itemId}/fields`, fields);
+  }
+
+  async function deleteItem(name, itemId, { confirmed = false } = {}) {
+    guardWrite('suppression');
+    if (!confirmed) throw new GraphError('Suppression refusée : accord explicite requis', 0, 'deleteNotConfirmed');
+    const [sid, lid] = await Promise.all([siteId(), listId(name)]);
+    return req('DELETE', `/sites/${sid}/lists/${lid}/items/${itemId}`);
+  }
+
+  return { req, siteId, listId, listsOverview, items, columns, createItem, updateItem, deleteItem };
+}
