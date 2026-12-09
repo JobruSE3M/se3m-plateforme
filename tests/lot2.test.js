@@ -108,3 +108,40 @@ describe('remplir la semaine', () => {
     expect(_weekKeys('2026-12-2')).toEqual(['2026-11-30', '2026-12-1', '2026-12-2', '2026-12-3', '2026-12-4']);
   });
 });
+
+describe('Avis de passage (colonnes facultatives)', () => {
+  const run = async (cols) => {
+    const lists = base();
+    const fake = createFakeGraphFetch({ lists, columns: { GS_Entries: cols } });
+    const g = createGraph({ getToken: async () => 'tk', fetchImpl: fake.fetchImpl, writesEnabled: true, ...SP });
+    const s = createStore(g, 'joe@se3m.fr', { enabled: true, sites: [] });
+    await s.boot();
+    await s.createEntry({ client: 'Votre site', type: 'Sous-traitant', dateDebut: '2026-12-09', operations: 'Visite', avisRecu: 'Oui', lienAvis: 'https://www.dropbox.com/s/x/avis.pdf' });
+    return fake.calls.find((c) => c.method === 'POST').body.fields;
+  };
+  it('colonnes absentes : rien d\'envoyé en plus', async () => {
+    const f = await run([]);
+    expect(f).not.toHaveProperty('AvisRecu');
+    expect(f).not.toHaveProperty('LienAvis');
+  });
+  it('colonnes texte : avis + lien envoyés', async () => {
+    const f = await run([{ name: 'AvisRecu', choice: {} }, { name: 'LienAvis', text: {} }]);
+    expect(f).toMatchObject({ AvisRecu: 'Oui', LienAvis: 'https://www.dropbox.com/s/x/avis.pdf' });
+  });
+  it('lien en « Lien hypertexte » : non envoyé (Graph ne sait pas l\'écrire)', async () => {
+    const f = await run([{ name: 'AvisRecu', choice: {} }, { name: 'LienAvis', hyperlinkOrPicture: {} }]);
+    expect(f.AvisRecu).toBe('Oui');
+    expect(f).not.toHaveProperty('LienAvis');
+  });
+  it('lien invalide refusé à la validation', () => {
+    expect(validateEntry({ client: 'S', type: 'Sous-traitant', dateDebut: '2026-12-09', operations: 'o', lienAvis: 'C:\\\\Dropbox\\\\avis.pdf' })).toHaveProperty('lienAvis');
+  });
+});
+import { sstOverdue } from '../src/core/lists.js';
+describe('SST en retard', () => {
+  it('P ou R dans une semaine terminée = en retard ; F, semaine en cours et futur ignorés', () => {
+    const plan = { ssts: ['GE - SE3M', 'Portes - Le Maitre'], cells: { '0_2026_S48': 'P', '0_2026_S49': 'F', '1_2026_S49': 'R', '0_2026_S50': 'P', '1_2026_S51': 'P', '0_2025_S10': 'P' } };
+    const r = sstOverdue(plan, new Date(2026, 11, 9)); // mercredi S50
+    expect(r.map((x) => x.name + ' ' + x.key)).toEqual(['GE - SE3M 2026_S48', 'Portes - Le Maitre 2026_S49']);
+  });
+});

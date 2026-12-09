@@ -2,7 +2,7 @@
 import { esc, frDate, longDate } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { can } from '../core/roles.js';
-import { teamOn, sstOnWeek, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
+import { teamOn, sstOnWeek, sstOverdue, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
 
 const code = (c, map) => { const x = map[c]; return x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(c)}</span>` : `<span class="code">${esc(c)}</span>`; };
 const sk = (n) => Array.from({ length: n }, () => '<div class="sk"></div>').join('');
@@ -44,7 +44,9 @@ export async function home({ store, st, el, setSp, isCurrent }) {
   // À traiter : passages SST prévus à confirmer, puis actions à prévoir des faits marquants (90 derniers jours)
   const lim = new Date(today); lim.setDate(lim.getDate() - 90);
   const limIso = lim.toISOString().slice(0, 10);
+  const late = sstOverdue(planningSst[site], today);
   const T = [
+    ...late.map((x) => ({ u: 1, i: 'wrench', t: `Passage de ${x.name.split(' - ')[0]} non confirmé`, m: `${x.code === 'R' ? 'Replanifié' : 'Prévu'} semaine ${x.week} (du ${String(x.start.getDate()).padStart(2, '0')}/${String(x.start.getMonth() + 1).padStart(2, '0')}) · passer en F ou replanifier`, tag: '<span class="tag urg">En retard</span>', b: ['Planning SST', 'site:sst'] })),
     ...sst.filter((x) => x.code === 'P').map((x) => ({ i: 'wrench', t: 'Confirmer le passage de ' + x.name.split(' - ')[0], m: 'Sous-traitant · prévu cette semaine', tag: '<span class="tag">Prévu</span>', b: ['Planning SST', 'site:sst'] })),
     ...mine.filter((e) => e.type === 'Fait marquant' && e.actions.trim() && e.dateDebut >= limIso).slice(0, 5)
       .map((e) => ({ i: 'alert', t: e.actions.length > 80 ? e.actions.slice(0, 80) + '…' : e.actions, m: `Action à prévoir · ${e.localisation || 'site'} · ${frDate(e.dateDebut)}`, tag: '<span class="tag t-fm">Fait marquant</span>', b: ['Voir', 'data:hist'] })),
@@ -54,12 +56,12 @@ export async function home({ store, st, el, setSp, isCurrent }) {
  <div class="stats">
   <div class="stat" data-go="data:hist"><small>Faits marquants · ${y}</small><b>${fm}</b></div>
   <div class="stat" data-go="site:plan"><small>Présents aujourd'hui</small><b>${pres}</b><em>/ ${nEmp}</em></div>
-  <div class="stat" data-go="site:sst"><small>Passages SST · cette semaine</small><b>${sst.length}</b></div>
+  <div class="stat" data-go="site:sst"><small>Passages SST · cette semaine</small><b>${sst.length}</b>${late.length ? `<em class="dn">${late.length} en retard</em>` : ''}</div>
   <div class="stat" data-go="data:hist"><small>Événements · ce mois</small><b>${month}</b></div>
  </div>
  <div class="home">
   <div class="card todo" style="padding:0"><h3>À traiter<span class="sp"></span><small class="muted" style="font-weight:400">${T.length} élément${T.length > 1 ? 's' : ''}</small></h3>
-   ${T.length ? T.map((x) => `<div class="row"><span class="ic">${ic(x.i)}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.m)}</small></div>${x.tag}<button class="btn" data-go="${x.b[1]}">${x.b[0]}</button></div>`).join('')
+   ${T.length ? T.map((x) => `<div class="row"><span class="ic${x.u ? ' u' : ''}">${ic(x.i)}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.m)}</small></div>${x.tag}<button class="btn" data-go="${x.b[1]}">${x.b[0]}</button></div>`).join('')
     : '<div class="empty"><b>Rien à traiter</b>Les actions à prévoir des faits marquants et les passages de sous-traitants à confirmer apparaîtront ici.</div>'}
   </div>
   <div style="display:flex;flex-direction:column;gap:14px;min-width:0">

@@ -15,7 +15,7 @@ describe('GS_Entries', () => {
   it('aller-retour sans perte de champ', () => {
     const e = { id: 'e1', dateDebut: '2026-12-09', dateFin: '2026-12-09', client: 'ESSEC', type: 'Astreinte', localisation: 'L', operations: 'O', actions: 'A', commentaire: 'C', impact: false, cri: '12', intervenant: 'I', lotTechnique: 'CVC', heureAppel: '22:00', heureArrivee: '22:30', heureDepart: '23:00', societe: 'S', lot: 'Lot', user: 'u@se3m.fr' };
     const back = entryFromSP('9', entryToSP(e));
-    expect(back).toEqual({ ...e, spId: '9' });
+    expect(back).toEqual({ ...e, spId: '9', avisRecu: '', lienAvis: '' });
   });
   it('dates SharePoint ISO -> YYYY-MM-DD', () => {
     expect(entryFromSP('1', { DateDebut: '2026-12-09T00:00:00Z' }).dateDebut).toBe('2026-12-09');

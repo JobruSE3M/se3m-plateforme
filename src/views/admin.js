@@ -36,6 +36,9 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
     return `<tr><td><b>${esc(l.name)}</b><br><small class="muted">${esc(l.label)}</small></td><td>${state}</td><td class="num">${s && s.state === 'ok' ? nf(s.n) : '—'}</td><td class="num">${o ? new Date(o.lastModifiedDateTime).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td></tr>`;
   }).join('');
 
+  if (st.entryCols && st.entryCols.LienAvis === 'hyperlink') {
+    roleMsg += `<div class="msg warn">${ic('alert')}<div>La colonne <b>LienAvis</b> de GS_Entries est de type « Lien hypertexte » : Microsoft Graph ne sait pas l'écrire. Change son type en <b>Une ligne de texte</b> (Paramètres de la colonne) pour que l'app puisse enregistrer le lien.</div></div>`;
+  }
   const users = st.users.slice().sort((a, b) => a.email.localeCompare(b.email));
   el.innerHTML = `
   ${roleMsg}

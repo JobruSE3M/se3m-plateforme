@@ -1,6 +1,6 @@
 /* État de l'app et chargement des listes (lecture seule au lot 1). */
 import { LISTS, WRITES } from '../config.js';
-import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, planningFromSP, applyPlanningChanges } from './lists.js';
+import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges } from './lists.js';
 import { roleOf, sitesFor } from './roles.js';
 
 export class WriteError extends Error {}
@@ -48,6 +48,14 @@ export function createStore(graph, email, writes = WRITES) {
     st.realRole = roleOf(st.email, st.users);
     st.sites = sitesFor(st.email, st.realRole, st.clients, st.access);
     st.known = st.users.some((u) => u.email === st.email);
+    // colonnes facultatives de GS_Entries (avis de passage)
+    st.entryCols = {};
+    try {
+      (await graph.columns(LISTS.entries.name)).forEach((c) => {
+        if (c.name === 'AvisRecu') st.entryCols.AvisRecu = true;
+        if (c.name === 'LienAvis') st.entryCols.LienAvis = c.hyperlinkOrPicture ? 'hyperlink' : 'text';
+      });
+    } catch (e) { /* liste illisible : champs facultatifs masqués */ }
     return st;
   }
 
@@ -68,8 +76,9 @@ export function createStore(graph, email, writes = WRITES) {
   async function createEntry(e) {
     guard(e.client);
     const entry = { ...e, id: e.id || 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), user: st.email };
-    const r = await graph.createItem(LISTS.entries.name, entryToSP(entry));
-    const saved = entryFromSP(r.id, r.fields && r.fields.Title ? r.fields : entryToSP(entry));
+    const fields = { ...entryToSP(entry), ...optionalEntryFields(entry, st.entryCols) };
+    const r = await graph.createItem(LISTS.entries.name, fields);
+    const saved = entryFromSP(r.id, r.fields && r.fields.Title ? r.fields : fields);
     if (cache.has('entries')) st.entries = [saved, ...st.entries].sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || ''));
     return saved;
   }

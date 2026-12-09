@@ -6,7 +6,7 @@ import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry } from '../core/list
 const TYPE_IC = { 'Fait marquant': 'alert', Information: 'info', Astreinte: 'phone', 'Sous-traitant': 'key' };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let draft = null;
-const fresh = (type = 'Fait marquant') => ({ type, dateDebut: today(), dateFin: today(), localisation: '', impact: 'Non' });
+const fresh = (type = 'Fait marquant') => ({ type, dateDebut: today(), dateFin: today(), localisation: '', impact: 'Non', avisRecu: 'Non', lienAvis: '' });
 
 export function newEvent(ctx) {
   const { store, st, el, toast } = ctx;
@@ -24,7 +24,9 @@ export function newEvent(ctx) {
   }
 
   function draw(err = {}) {
-    const F = EVENT_FIELDS[draft.type];
+    const F = EVENT_FIELDS[draft.type].slice();
+    if (draft.type === 'Sous-traitant' && st.entryCols && st.entryCols.AvisRecu) F.push(['avisRecu', 'Avis de passage reçu', 0, 'oui-non']);
+    const link = draft.type === 'Sous-traitant' && st.entryCols && st.entryCols.LienAvis === 'text';
     const big = F.filter((f) => f[3] === 'ta'), small = F.filter((f) => f[3] !== 'ta');
     const calc = draft.type === 'Astreinte'
       ? [['Délai (arrivée − appel)', hhmmDiff(draft.heureAppel, draft.heureArrivee)], ['Durée (départ − arrivée)', hhmmDiff(draft.heureArrivee, draft.heureDepart)]]
@@ -38,6 +40,7 @@ export function newEvent(ctx) {
       <div class="types" role="radiogroup">${EVENT_TYPES.map((t) => `<button type="button" role="radio" aria-checked="${t === draft.type}" data-t="${t}" class="${t === draft.type ? 'on' : ''}">${ic(TYPE_IC[t], 22)}${t}</button>`).join('')}</div>
       <div class="row2">${field(['dateDebut', 'Date de début', 1, 'date'], err)}${field(['dateFin', 'Date de fin', 0, 'date'], err)}</div>
       ${big.map((f) => field(f, err)).join('')}
+      ${link ? field(['lienAvis', "Lien de l'avis de passage (facultatif)", 0, 'url'], err).replace('<input', '<input placeholder="https://www.dropbox.com/…" inputmode="url"') : ''}
       <div class="row3">${small.map((f) => field(f, err)).join('')}${calc.map(([l, v]) => `<div class="f"><label>${l}</label><input value="${esc(v || '—')}" disabled class="num"></div>`).join('')}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="btn" id="resetE">Annuler</button><button class="btn pri" id="saveE">${ic('check')}Enregistrer</button></div>
      </div></div>`;
@@ -57,6 +60,7 @@ export function newEvent(ctx) {
   async function save() {
     read();
     const e = { ...draft, client: st.site, dateFin: draft.dateFin || draft.dateDebut };
+    if (e.type === 'Sous-traitant' && String(e.lienAvis || '').trim()) e.avisRecu = 'Oui'; // un lien = avis reçu
     const err = validateEntry(e);
     if (Object.keys(err).length) { draw(err); toast('Champ obligatoire manquant'); return; }
     const b = el.querySelector('#saveE');

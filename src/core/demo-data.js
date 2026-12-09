@@ -10,6 +10,7 @@ const wk = (() => {
   return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7);
 })();
 const sstKey = `${mon.getFullYear()}_S${wk}`;
+const lateKey = `${mon.getFullYear()}_S${wk - 2}`;
 
 export const DEMO_EMAIL = 'demo@se3m.fr';
 export const DEMO_LISTS = {
@@ -24,9 +25,10 @@ export const DEMO_LISTS = {
     { Title: 'demo5', DateDebut: ago(2), Client: 'Site Démo B', EntryType: 'Sous-traitant', Societe: 'Société démo', Lot: 'Ascenseurs', Operations: 'Visite d\'entretien', Impact: 'Non' },
   ],
   GS_Planning: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ employees: ['Agent démo 1', 'Agent démo 2', 'Agent démo 3'], cells: { ['0_' + dayKey]: '2', ['1_' + dayKey]: '5', ['2_' + dayKey]: '20' } }) }],
-  GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F' } }) }],
+  GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F', ['1_' + lateKey]: 'R' } }) }],
   GS_Meters: [], GS_Readings: [], GS_Devis: [], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
 };
 export const DEMO_COLUMNS = {
+  GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }],
   GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],
 };

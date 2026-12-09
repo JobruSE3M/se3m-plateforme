@@ -58,7 +58,22 @@ export function entryFromSP(id, f) {
     societe: f.Societe || '',
     lot: f.Lot || '',
     user: f.UserId || '',
+    avisRecu: f.AvisRecu === undefined ? '' : (toBool(f.AvisRecu) ? 'Oui' : 'Non'),
+    lienAvis: typeof f.LienAvis === 'object' && f.LienAvis ? (f.LienAvis.Url || '') : (f.LienAvis || ''),
   };
+}
+
+/* Colonnes facultatives de GS_Entries : n'envoyées que si elles existent dans la liste
+   (et le lien seulement en texte : Graph n'écrit pas les colonnes « Lien hypertexte »). */
+export function optionalEntryFields(e, cols = {}) {
+  const out = {};
+  if (cols.AvisRecu) out.AvisRecu = toBool(e.avisRecu) ? 'Oui' : 'Non';
+  if (cols.LienAvis === 'text' && e.lienAvis) out.LienAvis = String(e.lienAvis).trim();
+  return out;
+}
+
+export function isHttpsLink(s) {
+  return /^https:\/\/[^\s]+$/i.test(String(s || '').trim());
 }
 
 /* Tous les champs sont envoyés, quel que soit le type (corrige la saisie incomplète de GSite). */
@@ -193,5 +208,28 @@ export function validateEntry(e) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.dateDebut || '')) err.dateDebut = 'Indique la date de début.';
   if (e.dateFin && e.dateFin < e.dateDebut) err.dateFin = 'La date de fin est avant la date de début.';
   (EVENT_FIELDS[e.type] || []).forEach(([k, l, req]) => { if (req && !String(e[k] || '').trim()) err[k] = `${l} : champ obligatoire.`; });
+  if (e.lienAvis && !isHttpsLink(e.lienAvis)) err.lienAvis = 'Colle un lien qui commence par https:// (lien de partage Dropbox ou SharePoint).';
   return err;
+}
+
+/* Passages SST en retard : case P (prévu) ou R (replanifié) dans une semaine déjà terminée.
+   Fenêtre : 12 derniers mois. Renvoie [{ name, code, key, week, start }] du plus ancien au plus récent. */
+export function sstOverdue(plan, today = new Date()) {
+  if (!plan || !Array.isArray(plan.ssts)) return [];
+  const mon = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const from = new Date(mon); from.setFullYear(from.getFullYear() - 1);
+  const starts = {};
+  [mon.getFullYear() - 1, mon.getFullYear()].forEach((y) => weeksOfYear(y).forEach((w) => { starts[`${y}_S${w.num}`] = w.start; }));
+  const out = [];
+  Object.entries(plan.cells || {}).forEach(([k, code]) => {
+    if (code !== 'P' && code !== 'R') return;
+    const m = /^(\d+)_(\d{4}_S\d+)$/.exec(k);
+    if (!m) return;
+    const start = starts[m[2]];
+    if (!start || start >= mon || start < from) return;
+    const name = plan.ssts[+m[1]];
+    if (name) out.push({ name, code, key: m[2], week: +m[2].split('_S')[1], start });
+  });
+  return out.sort((a, b) => a.start - b.start);
 }

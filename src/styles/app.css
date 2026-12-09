@@ -346,3 +346,4 @@ svg.mini{width:72px;height:22px;display:block}svg.mini rect{fill:var(--line2)}sv
 tr.new td.nm{background:var(--sel)}
 @media (max-width:760px){.picker .pg2 button{min-height:44px}}
 .pg td.c.drag span{outline:2px solid var(--acc);outline-offset:-1px;background:var(--sel)}
+.stat em.dn{color:var(--danger)}
