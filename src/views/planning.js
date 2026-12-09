@@ -68,7 +68,7 @@ async function view(ctx, kind) {
     el.innerHTML = `
     <div class="filters"><div class="seg"><button id="prv" aria-label="Précédent">${ic('left')}</button><button class="on" id="now" title="Revenir à aujourd'hui">${title}</button><button id="nxt" aria-label="Suivant">${ic('right')}</button></div>
      <span class="sp"></span><div class="legend">${Object.entries(CODES).map(([c, [l, bg]]) => `<span><i style="background:${bg}"></i>${esc(kind === 'planning' ? c + ' · ' + l : c + ' · ' + l)}</span>`).join('')}</div></div>
-    ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<div class="filters" style="margin:0 0 10px"><input class="search" style="width:240px;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB">${ic('plus')}${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}</button><span class="muted" style="font-size:12px">Clic sur une case pour choisir le code, ou glisse depuis une case remplie pour la recopier. Les changements s'enregistrent avec le bouton en bas.</span></div>`}
+    ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<div class="filters" style="margin:0 0 10px"><input class="search" style="width:240px;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB">${ic('plus')}${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}</button><span class="muted" style="font-size:12px">Clic sur une case pour choisir le code, ou glisse depuis une case remplie pour la recopier (sur le côté ou vers le bas). Les changements s'enregistrent avec le bouton en bas.</span></div>`}
     <div class="card pg" style="padding:0"><table><thead><tr><th class="nm">${kind === 'planning' ? 'Équipe' : 'Sous-traitant'}</th>${C.map((c) => `<th class="${c.we ? 'we' : ''} ${c.today ? 'today' : ''}">${c.top}<br>${c.bot}</th>`).join('')}</tr></thead>
     <tbody>${names.map((nm) => `<tr${P.add.includes(nm) ? ' class="new"' : ''}><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
       || `<tr><td class="nm muted" colspan="${C.length + 1}">Personne dans ce planning. ${ro ? '' : 'Ajoute une ligne avec le bouton au-dessus.'}</td></tr>`}</tbody></table></div>
@@ -82,8 +82,19 @@ async function view(ctx, kind) {
          Tactile : simple appui = fenêtre (le glisser reste pour faire défiler). */
       const tds = [...el.querySelectorAll('td.c')];
       let drag = null;
-      const rowCells = (td) => [...td.parentElement.querySelectorAll('td.c')];
-      const span = (a, b) => { const r = rowCells(a), i = r.indexOf(a), j = r.indexOf(b); return r.slice(Math.min(i, j), Math.max(i, j) + 1); };
+      /* rectangle entre deux cases (lignes × colonnes), comme la poignée de recopie d'Excel */
+      const rows = [...el.querySelectorAll('.pg tbody tr')];
+      const pos = (td) => [rows.indexOf(td.parentElement), [...td.parentElement.children].indexOf(td)];
+      const span = (a, b) => {
+        const [r1, c1] = pos(a), [r2, c2] = pos(b), out = [];
+        for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
+          for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+            const td = rows[r] && rows[r].children[c];
+            if (td && td.classList.contains('c')) out.push(td);
+          }
+        }
+        return out;
+      };
       tds.forEach((td) => {
         td.onpointerdown = (ev) => {
           if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
@@ -94,7 +105,7 @@ async function view(ctx, kind) {
           document.addEventListener('pointerup', end, { once: true });
         };
         td.onpointerenter = () => {
-          if (!drag || td.parentElement !== drag.from.parentElement) return;
+          if (!drag) return;
           drag.cells.forEach((c) => c.classList.remove('drag'));
           drag.cells = span(drag.from, td);
           drag.cells.forEach((c) => c.classList.add('drag'));
