@@ -28,6 +28,9 @@ export const LISTS = {
   gmaoPrev: { name: 'GS_Gmao_Prev', lot: 3, label: 'Préventif O.E.P. (NouvelAtrium)' },
   studioConfigs: { name: 'GS_StudioConfigs', lot: 5, label: 'Configs de rapports' },
   studioComments: { name: 'GS_StudioComments', lot: 5, label: 'Commentaires RS' },
+  crRapports: { name: 'GS_CR_Rapports', lot: 'CR', label: 'Contrôles réglementaires : rapports' },
+  crObs: { name: 'GS_CR_Observations', lot: 'CR', label: 'Contrôles réglementaires : observations' },
+  crSites: { name: 'GS_CR_Sites', lot: 'CR', label: 'Contrôles réglementaires : noms de site' },
 };
 
 /* Écritures SharePoint : ouvertes lot par lot, après le go de Joe.
