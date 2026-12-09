@@ -360,3 +360,4 @@ tr.new td.nm{background:var(--sel)}
 .sstp table td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sstp th.cur,.sstp td.cur{background:var(--sel)}
 .sstp tr.on td{background:var(--sel);font-weight:600}
+.sstp td.cell{cursor:pointer}.sstp td.cell:hover{outline:2px solid var(--pri);outline-offset:-2px}

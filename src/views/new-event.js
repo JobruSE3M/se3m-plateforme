@@ -38,9 +38,9 @@ export function newEvent(ctx) {
     const weeks = [-4, -3, -2, -1, 0, 1].map((k) => { const d = new Date(ref); d.setDate(d.getDate() + 7 * k); const key = sstWeekKey(d); return { key, n: key.split('_S')[1], cur: k === 0 }; });
     const cell = (i, key) => (plan.cells || {})[i + '_' + key] || '';
     return `<aside class="card sstp" style="padding:0"><h3 style="padding:14px 14px 4px">Planning SST<span class="sp"></span><a data-go="site:sst">Ouvrir</a></h3>
-      <p class="muted" style="margin:0 14px 8px;font-size:12px">Clique un sous-traitant pour remplir la société et le lot.</p>
+      <p class="muted" style="margin:0 14px 8px;font-size:12px">Clique un nom pour remplir la société et le lot, une case pour changer son code.</p>
       ${plan.ssts.length ? `<div style="overflow:auto"><table><thead><tr><th>Sous-traitant</th>${weeks.map((w) => `<th class="num${w.cur ? ' cur' : ''}">S${w.n}</th>`).join('')}</tr></thead><tbody>
-      ${plan.ssts.map((n, i) => `<tr class="ck${draft.sstName === n ? ' on' : ''}" data-sst="${esc(n)}"><td>${esc(n)}</td>${weeks.map((w) => { const c = cell(i, w.key); const x = SST_CODES[c]; return `<td class="${w.cur ? 'cur' : ''}">${x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${c}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
+      ${plan.ssts.map((n, i) => `<tr class="ck${draft.sstName === n ? ' on' : ''}" data-sst="${esc(n)}"><td>${esc(n)}</td>${weeks.map((w) => { const c = cell(i, w.key); const x = SST_CODES[c]; return `<td class="cell${w.cur ? ' cur' : ''}" data-n="${esc(n)}" data-k="${w.key}" title="Modifier">${x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${c}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
       </tbody></table></div>` : '<div class="empty"><b>Aucun sous-traitant au planning</b>Ajoute-les dans Planning SST.</div>'}</aside>`;
   }
 
@@ -85,6 +85,7 @@ export function newEvent(ctx) {
       draft.sstName = n; draft.societe = x.societe; draft.lot = x.lot; draft.markF = true;
       draw();
     }));
+    el.querySelectorAll('.sstp td.cell').forEach((td) => (td.onclick = (ev) => { ev.stopPropagation(); read(); cellPicker(td); }));
     const mf = el.querySelector('#markF');
     if (mf) mf.onchange = () => { draft.markF = mf.checked; };
     const dz = el.querySelector('#drop');
@@ -103,6 +104,43 @@ export function newEvent(ctx) {
     }
     const first = el.querySelector('.err');
     if (first) first.focus();
+  }
+
+  /* Case du panneau SST : choix P / F / R / vide, enregistré tout de suite (ligne du site relue et fusionnée) */
+  function cellPicker(td) {
+    document.querySelectorAll('.picker').forEach((x) => x.remove());
+    const name = td.dataset.n, key = td.dataset.k;
+    const pw = store.canWrite(st.site, 'planning');
+    if (!pw.ok) { toast(pw.why); return; }
+    const plan = st.planningSst[st.site] || { ssts: [], cells: {} };
+    const cur = (plan.cells || {})[plan.ssts.indexOf(name) + '_' + key] || '';
+    const pop = document.createElement('div');
+    pop.className = 'picker';
+    pop.setAttribute('role', 'dialog');
+    pop.innerHTML = `<div class="ph"><b title="${esc(name)}">${esc(name)}</b><small class="muted">${esc(key.replace('_S', ' · semaine '))}</small></div>
+      <div class="pg2">${Object.entries(SST_CODES).map(([c, [l, bg, fg]]) => `<button data-c="${c}" class="${c === cur ? 'on' : ''}"><span class="code" style="background:${bg};color:${fg}">${c}</span>${esc(l)}</button>`).join('')}</div>
+      <div class="pf"><button class="btn ghost" data-c="">${ic('trash')}Vider</button><span class="sp"></span><button class="btn ghost" data-x>Fermer</button></div>`;
+    document.body.appendChild(pop);
+    const r = td.getBoundingClientRect(), w2 = pop.offsetWidth, h2 = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w2 / 2, innerWidth - w2 - 8)) + 'px';
+    pop.style.top = (r.bottom + h2 + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h2 - 6)) + 'px';
+    const close = () => pop.remove();
+    pop.onclick = async (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-x]')) return close();
+      const b = e.target.closest('[data-c]');
+      if (!b) return;
+      close();
+      const code = b.dataset.c;
+      if (code === cur) return;
+      try {
+        await store.savePlanning('planningSst', st.site, { add: [], cells: [{ name, key, code }] });
+        draw();
+        toast(code ? `${name} : ${code} semaine ${key.split('_S')[1]}` : 'Case vidée');
+      } catch (x) { toast('Planning SST non mis à jour : ' + x.message); }
+    };
+    setTimeout(() => document.addEventListener('click', close, { once: true }));
+    (pop.querySelector('button.on') || pop.querySelector('[data-c]')).focus();
   }
 
   function read() {
