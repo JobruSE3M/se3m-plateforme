@@ -1,0 +1,80 @@
+/* Suivi des contrôles réglementaires : un rapport = une ligne, état calculé, observations dépliables. */
+import { esc, frDate } from '../ui/dom.js';
+import { ic } from '../ui/icons.js';
+import { readOnly } from '../core/roles.js';
+import { ORGS, STATUTS, etatRapport, etatEcheance, prochaineVisite } from '../cr/model.js';
+import { crFor } from '../cr/session.js';
+
+const ETAT_TAG = { Conforme: 'okk', Soldé: 'okk', 'En cours': 'wip', 'À traiter': 'urg' };
+const ECH_TAG = { 'À jour': 'okk', 'À planifier': 'wip', 'En retard': 'urg' };
+const ORDER = { 'En retard': 0, 'À traiter': 1, 'À planifier': 2, 'En cours': 3 };
+const today = () => new Date().toISOString().slice(0, 10);
+const flt = { site: '', org: '', type: '', etat: '' };
+let open = null;
+
+export async function crSuivi(ctx) {
+  const { store, st, el, toast, graph, route } = ctx;
+  const crs = crFor(graph, store);
+  const ro = readOnly(store.role, route) || store.role !== 'admin';
+  el.innerHTML = '<div class="sk"></div><div class="sk"></div>';
+  try { await crs.loadCR(); } catch (e) {
+    el.innerHTML = `<div class="msg err">${ic('alert')}<div><b>Listes CR introuvables.</b> ${esc(e.message)}</div></div>`;
+    return;
+  }
+  const { cr } = crs;
+  if (!flt.site && st.site) flt.site = st.site;
+
+  function rows() {
+    const t = today();
+    /* Une réserve reprise dans un rapport plus récent (RefOrigine) n'est plus comptée sur l'ancien rapport */
+    const repris = new Set(cr.observations.map((o) => o.refOrigine).filter(Boolean));
+    const eff = cr.observations.map((o) => (repris.has(o.refObs) && o.statut !== 'Levé' ? { ...o, statut: 'Levé', reprise: true } : o));
+    return cr.rapports.filter((r) => st.sites.includes(r.client)).map((r) => {
+      const obs = eff.filter((o) => o.rapportKey === r.key);
+      return { r, obs, etat: etatRapport(r, eff), ech: etatEcheance(r, cr.rapports, t), pv: prochaineVisite(r), open: obs.filter((o) => o.statut !== 'Levé').length };
+    });
+  }
+
+  function draw() {
+    const all = rows();
+    const uniq = (f) => [...new Set(all.map(f).filter(Boolean))].sort();
+    const sel = (k, label, vals) => `<div class="f"><label>${label}</label><select data-f="${k}"><option value="">Tous</option>${vals.map((v) => `<option${flt[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
+    const list = all.filter((x) => (!flt.site || x.r.client === flt.site) && (!flt.org || ORGS[x.r.org] === flt.org) && (!flt.type || x.r.typeControle === flt.type)
+      && (!flt.etat || x.etat === flt.etat || x.ech === flt.etat))
+      .sort((a, b) => Math.min(ORDER[a.ech] ?? 9, ORDER[a.etat] ?? 9) - Math.min(ORDER[b.ech] ?? 9, ORDER[b.etat] ?? 9) || (a.pv || '').localeCompare(b.pv || ''));
+    const nb = (f) => all.filter(f).length;
+    el.innerHTML = `<div style="max-width:1200px">
+      <div class="stats" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <div class="card" style="flex:1"><small class="muted">Rapports suivis</small><h2>${all.length}</h2></div>
+        <div class="card" style="flex:1"><small class="muted">Observations ouvertes</small><h2>${all.reduce((s, x) => s + x.open, 0)}</h2></div>
+        <div class="card" style="flex:1"><small class="muted">Contrôles en retard</small><h2>${nb((x) => x.ech === 'En retard')}</h2></div>
+        <div class="card" style="flex:1"><small class="muted">À planifier (60 j)</small><h2>${nb((x) => x.ech === 'À planifier')}</h2></div>
+      </div>
+      <div class="card"><div class="row3">${sel('site', 'Site', uniq((x) => x.r.client))}${sel('org', 'Organisme', uniq((x) => ORGS[x.r.org]))}${sel('type', 'Type de contrôle', uniq((x) => x.r.typeControle))}${sel('etat', 'État', ['À traiter', 'En cours', 'Soldé', 'Conforme', 'En retard', 'À planifier', 'À jour'])}</div></div>
+      ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Site</th><th>Contrôle</th><th>Visite</th><th>État</th><th>Obs. ouvertes</th><th>Prochaine visite</th><th></th></tr></thead><tbody>
+      ${list.map((x) => `<tr data-k="${esc(x.r.key)}" style="cursor:pointer"><td><b>${esc(x.r.client)}</b></td><td>${esc(x.r.typeControle)}<br><small class="muted">${esc(ORGS[x.r.org] || x.r.org)} · ${esc(x.r.numRapport)}</small></td><td>${frDate(x.r.dateVisite)}</td>
+        <td><span class="tag ${ETAT_TAG[x.etat]}">${x.etat}</span></td><td class="num">${x.open}/${x.obs.length}</td><td>${frDate(x.pv) || '—'} <span class="tag ${ECH_TAG[x.ech]}">${x.ech}</span></td>
+        <td>${x.r.pdfUrl ? `<a href="${esc(x.r.pdfUrl)}" target="_blank" rel="noopener" title="Ouvrir le PDF">${ic('eye')}</a>` : ''}</td></tr>
+        ${open === x.r.key ? `<tr><td colspan="7">${obsTable(x.obs)}</td></tr>` : ''}`).join('')}
+      </tbody></table></div>` : `<div class="empty card"><p>Aucun rapport pour ces filtres.</p>${ro ? '' : '<p class="muted">Importe des rapports depuis « Importer des rapports ».</p>'}</div>`}
+    </div>`;
+    el.querySelectorAll('[data-f]').forEach((s) => (s.onchange = () => { flt[s.dataset.f] = s.value; draw(); }));
+    el.querySelectorAll('tr[data-k]').forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('a')) return; open = open === tr.dataset.k ? null : tr.dataset.k; draw(); }));
+    el.querySelectorAll('[data-obs]').forEach((s) => (s.onchange = async () => {
+      const f = s.dataset.field;
+      try { await crs.updateObs(s.dataset.obs, { [f]: s.value }); toast('Enregistré'); } catch (e) { toast(e.message); }
+      draw();
+    }));
+  }
+
+  function obsTable(obs) {
+    if (!obs.length) return '<p class="muted">Aucune observation : contrôle conforme.</p>';
+    return `<table><thead><tr><th>Réf.</th><th>Localisation</th><th>Constat</th><th>1er signal.</th><th>Statut</th><th>Devis</th></tr></thead><tbody>${obs.map((o) => `<tr>
+      <td><small>${esc(o.refObs)}</small>${o.recurrente ? '<br><span class="tag urg">Récurrente</span>' : ''}</td><td>${esc(o.localisation)}</td>
+      <td>${esc(o.constat)}${o.preconisation ? `<br><small class="muted">${esc(o.preconisation)}</small>` : ''}</td><td>${frDate(o.datePremierSignalement) || '—'}</td>
+      <td>${o.reprise ? '<span class="tag neu">Reprise au rapport suivant</span>' : ro ? esc(o.statut) + (o.dateLevee ? `<br><small class="muted">${frDate(o.dateLevee)}</small>` : '') : `<select data-obs="${o.id}" data-field="statut">${STATUTS.map((s) => `<option${s === o.statut ? ' selected' : ''}>${s}</option>`).join('')}</select>${o.dateLevee ? `<br><small class="muted">levée le ${frDate(o.dateLevee)}</small>` : ''}`}</td>
+      <td>${ro ? esc(o.devisRef || '—') : `<input data-obs="${o.id}" data-field="devisRef" value="${esc(o.devisRef)}" placeholder="n° devis" style="width:110px">`}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  draw();
+}

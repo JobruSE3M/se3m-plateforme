@@ -21,6 +21,12 @@ export const APPS = [
     ],
   },
   {
+    id: 'cr', label: 'Contrôles réglementaires', icon: 'shield', views: [
+      { id: 'suivi', label: 'Suivi des contrôles', icon: 'list' },
+      { id: 'import', label: 'Importer des rapports', icon: 'up' },
+    ],
+  },
+  {
     id: 'data', label: 'Données', icon: 'database', views: [
       { id: 'hist', label: 'Historique des données', icon: 'list', lot: 3 },
       { id: 'gmao', label: 'Envoi GMAO', icon: 'up', lot: 3 },
@@ -32,7 +38,7 @@ export const APPS = [
 const RIGHTS = {
   admin: null, // tout
   user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'data:hist'],
-  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist'],
+  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist', 'cr:suivi'],
 };
 
 export const ROLE_LABEL = { admin: 'Admin', user: 'Technicien', rs: 'Responsable de site' };
