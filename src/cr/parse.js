@@ -1,0 +1,27 @@
+/* Aiguillage : organisme détecté -> lecteur ; sinon « format inconnu » (jamais de devinette). */
+import { parseBV } from './parse-bv.js';
+import { parseSocotec } from './parse-socotec.js';
+import { parseQualiconsult } from './parse-qualiconsult.js';
+
+const PARSERS = { BV: parseBV, Socotec: parseSocotec, Qualiconsult: parseQualiconsult };
+
+export function detectOrg(lines) {
+  const t = lines.join('\n');
+  if (/BUREAU VERITAS/i.test(t)) return 'BV';
+  if (/SOCOTEC/i.test(t)) return 'Socotec';
+  if (/QUALICONSULT|442 848 925|GoProd/i.test(t)) return 'Qualiconsult';
+  return null;
+}
+
+export function parseReport(lines, { hasText = true } = {}) {
+  if (!hasText) return { format: 'inconnu', reason: 'PDF sans texte (scan)' };
+  const org = detectOrg(lines);
+  if (!org) return { format: 'inconnu', reason: 'Organisme non reconnu (ni Bureau Veritas, ni Socotec, ni Qualiconsult)' };
+  try {
+    const r = PARSERS[org](lines);
+    if (!r.numRapport || !r.dateVisite) return { format: 'inconnu', reason: `Modèle ${org} non reconnu (n° de rapport ou date de visite introuvable)` };
+    return r;
+  } catch (e) {
+    return { format: 'inconnu', reason: `Lecture ${org} impossible : ${e.message}` };
+  }
+}
