@@ -52,7 +52,7 @@
 | À planifier | `ProchaineVisite - today <= 60 j` |
 | À jour | sinon |
 
-Périodicité par défaut (mois, à faire valider par Joe) : Gaz 12, Chauffage 12, Électricité (Q18 / élec) 12, SSI / moyens de secours 12, Levage 6, Ascenseur 1… (Ascenseur : pas de défaut, saisie manuelle). Socotec donne « Prochaine vérification » : elle prime.
+Périodicité par défaut (mois, à faire valider par Joe) : Gaz 12, Chauffage 12, Électricité (Q18 / élec) 12, SSI / moyens de secours 12, Levage 6 ; autres types : pas de défaut, saisie manuelle. Socotec donne « Prochaine vérification » : elle prime.
 
 ## Review Focus
 1. PDF scanné (pas de texte) → format `inconnu`, message « PDF sans texte (scan) », pas de plantage. Test : Task 5.
