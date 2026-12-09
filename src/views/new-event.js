@@ -29,19 +29,30 @@ export function newEvent(ctx) {
   const dOf = (iso) => { const [y, m, d] = (iso || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : new Date(); };
   const splitSst = (n) => { const i = n.lastIndexOf(' - '); return i === -1 ? { lot: '', societe: n.trim() } : { lot: n.slice(0, i).trim(), societe: n.slice(i + 3).trim() }; };
   function sstPanel() {
-    if (!st.planningSst || !store.st.status.planningSst || store.st.status.planningSst.state !== 'ok') {
-      store.load('planningSst').then(() => { if (draft.type === 'Sous-traitant') draw(); }).catch(() => {});
+    const ok = (k) => store.st.status[k] && store.st.status[k].state === 'ok';
+    if (!ok('planningSst') || !ok('entries')) {
+      Promise.all([store.load('planningSst'), store.load('entries')]).then(() => { if (draft.type === 'Sous-traitant') draw(); }).catch(() => {});
       return '<aside class="card sstp"><div class="sk"></div><div class="sk"></div></aside>';
     }
     const plan = st.planningSst[st.site] || { ssts: [], cells: {} };
     const ref = dOf(draft.dateDebut);
-    const weeks = [-4, -3, -2, -1, 0, 1].map((k) => { const d = new Date(ref); d.setDate(d.getDate() + 7 * k); const key = sstWeekKey(d); return { key, n: key.split('_S')[1], cur: k === 0 }; });
+    const weeks = (innerWidth >= 1700 ? [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4] : innerWidth >= 1400 ? [-6, -5, -4, -3, -2, -1, 0, 1, 2] : [-4, -3, -2, -1, 0, 1]).map((k) => { const d = new Date(ref); d.setDate(d.getDate() + 7 * k); const key = sstWeekKey(d); return { key, n: key.split('_S')[1], cur: k === 0 }; });
     const cell = (i, key) => (plan.cells || {})[i + '_' + key] || '';
-    return `<aside class="card sstp" style="padding:0"><h3 style="padding:14px 14px 4px">Planning SST<span class="sp"></span><a data-go="site:sst">Ouvrir</a></h3>
+    return `<aside class="sstp"><div class="card" style="padding:0"><h3 style="padding:14px 14px 4px">Planning SST<span class="sp"></span><a data-go="site:sst">Ouvrir</a></h3>
       <p class="muted" style="margin:0 14px 8px;font-size:12px">Clique un nom pour remplir la société et le lot, une case pour changer son code.</p>
       ${plan.ssts.length ? `<div style="overflow:auto"><table><thead><tr><th>Sous-traitant</th>${weeks.map((w) => `<th class="num${w.cur ? ' cur' : ''}">S${w.n}</th>`).join('')}</tr></thead><tbody>
       ${plan.ssts.map((n, i) => `<tr class="ck${draft.sstName === n ? ' on' : ''}" data-sst="${esc(n)}"><td>${esc(n)}</td>${weeks.map((w) => { const c = cell(i, w.key); const x = SST_CODES[c]; return `<td class="cell${w.cur ? ' cur' : ''}" data-n="${esc(n)}" data-k="${w.key}" title="Modifier">${x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${c}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
-      </tbody></table></div>` : '<div class="empty"><b>Aucun sous-traitant au planning</b>Ajoute-les dans Planning SST.</div>'}</aside>`;
+      </tbody></table></div>` : '<div class="empty"><b>Aucun sous-traitant au planning</b>Ajoute-les dans Planning SST.</div>'}</div>${lastPassages()}</aside>`;
+  }
+
+  /* Sous le planning : derniers passages SST saisis sur le site, avec l'état de l'avis */
+  function lastPassages() {
+    const L = (st.entries || []).filter((e) => e.client === st.site && e.type === 'Sous-traitant').slice(0, 8);
+    const avis = (e) => e.lienAvis ? `<a href="${esc(e.lienAvis)}" target="_blank" rel="noopener" class="tag okk">Avis</a>` : e.avisRecu === 'Oui' ? '<span class="tag okk">Reçu</span>' : '<span class="tag wip">Manquant</span>';
+    return `<div class="card" style="padding:0;margin-top:14px"><h3 style="padding:14px 14px 8px">Derniers passages saisis<span class="sp"></span><a data-go="data:hist">Historique</a></h3>
+      ${L.length ? `<table><thead><tr><th>Date</th><th>Société</th><th>Nature des travaux</th><th>Avis</th></tr></thead><tbody>
+      ${L.map((e) => `<tr><td class="num">${esc(e.dateDebut.split('-').reverse().join('/'))}</td><td>${esc(e.societe || '—')}</td><td class="ell">${esc(e.operations || '')}</td><td>${avis(e)}</td></tr>`).join('')}</tbody></table>`
+        : '<div class="empty"><b>Aucun passage saisi</b>Les passages enregistrés ici apparaîtront dans cette liste.</div>'}</div>`;
   }
 
   function draw(err = {}) {
