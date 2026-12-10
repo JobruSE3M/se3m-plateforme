@@ -19,6 +19,7 @@ import { ronde } from './views/ronde.js';
 import { conso } from './views/conso.js';
 import { meterImport } from './views/meter-import.js';
 import { metersData } from './views/meters-data.js';
+import { synoptic } from './views/synoptic.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -67,7 +68,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), placeholder },
   });
 }
 

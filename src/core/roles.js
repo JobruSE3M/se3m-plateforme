@@ -11,6 +11,7 @@ export const APPS = [
       { id: 'sst', label: 'Planning SST', icon: 'calw' },
       { id: 'ronde', label: 'Ronde compteurs', icon: 'zap' },
       { id: 'conso', label: 'Consommations', icon: 'trend' },
+      { id: 'syno', label: 'Synoptique', icon: 'tree' },
       { id: 'admin', label: 'Administration', icon: 'sliders' },
     ],
   },
@@ -34,8 +35,8 @@ export const APPS = [
 
 const RIGHTS = {
   admin: null, // tout
-  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'data:hist', 'data:coh'],
-  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist', 'data:coh'],
+  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'site:syno', 'data:hist', 'data:coh'],
+  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'site:syno', 'rep:list', 'rep:edit', 'data:hist', 'data:coh'],
 };
 
 export const ROLE_LABEL = { admin: 'Admin', user: 'Technicien', rs: 'Responsable de site' };

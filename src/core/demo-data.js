@@ -9,6 +9,9 @@ const DEMO_METERS = [
   DM('demo_elec_ecl', 'Éclairage parking', 'ELECTRICITE', 'kWh'),
   DM('demo_eau_gen', 'Eau froide général', 'EAU FROIDE', 'm³', { IsGeneral: true, IsCalculated: false }),
   DM('demo_gaz', 'Gaz chaufferie', 'GAZ', 'm³'),
+  DM('demo_eau_rie', 'Eau RIE cuisine', 'EAU FROIDE', 'm³'),
+  DM('demo_eau_san', 'Eau sanitaires bureaux', 'EAU FROIDE', 'm³'),
+  DM('demo_eau_arr', 'Eau arrosage', 'EAU FROIDE', 'm³'),
 ];
 const DEMO_READINGS = [];
 {
@@ -22,6 +25,14 @@ const DEMO_READINGS = [];
       DEMO_READINGS.push({ Title: `reading_${id}_${iso(p).slice(0, 7).replace('-', '')}01`, MeterId: id, Period: iso(new Date(Date.UTC(p.getFullYear(), p.getMonth(), 1))), IndexValue: v });
     }
   });
+}
+// Démo synoptique : RIE + sanitaires ≈ 98 % du général eau (non rattachés : « Proposer l'arbre » les retrouve), arrosage indépendant
+{
+  const gen = DEMO_READINGS.filter((r) => r.MeterId === 'demo_eau_gen');
+  const mk = (id, start, f) => { let v = start; gen.forEach((r, i) => { if (i) v += Math.round((r.IndexValue - gen[i - 1].IndexValue) * f(i)); DEMO_READINGS.push({ ...r, Title: r.Title.replace('demo_eau_gen', id), MeterId: id, IndexValue: v }); }); };
+  mk('demo_eau_rie', 900, (i) => 0.55 + ((i * 3) % 4) / 100);
+  mk('demo_eau_san', 400, (i) => 0.43 - ((i * 3) % 4) / 100 - 0.01);
+  let a = 50; gen.forEach((r, i) => { a += [3, 12, 25, 31, 8, 2, 0, 1, 18, 22, 6, 4, 9, 14][i % 14]; DEMO_READINGS.push({ ...r, Title: r.Title.replace('demo_eau_gen', 'demo_eau_arr'), MeterId: 'demo_eau_arr', IndexValue: a }); });
 }
 const ago = (n) => iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n));
 const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;

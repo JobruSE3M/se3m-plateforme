@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest';
+import { proposeTree, fitError, buildTree, balance } from '../src/core/synoptic.js';
+import { energyIndex } from '../src/core/meters.js';
+
+const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+describe('synoptique (4e)', () => {
+  const r = rnd(7);
+  const A = Array.from({ length: 12 }, () => 100 + r() * 50), B = Array.from({ length: 12 }, () => 40 + r() * 30);
+  const C = Array.from({ length: 12 }, () => 60 + r() * 60), D = Array.from({ length: 12 }, () => 10 + r() * 10);
+  const G = A.map((v, i) => v + B[i] + r() * 2);           // général = A + B (+ bruit < 1 %)
+  const T = G.map((v, i) => v + C[i]);                      // tête = G + C
+  const ms = ['g', 'a', 'b', 'c', 'd', 't'].map((id) => ({ id, unit: 'kWh' }));
+  const S = new Map([['g', G], ['a', A], ['b', B], ['c', C], ['d', D], ['t', T]]);
+  it('retrouve G = A + B puis T = G + C, ignore D', () => {
+    const P = proposeTree(ms, S);
+    const got = Object.fromEntries(P.map((p) => [p.parent, [...p.kids].sort()]));
+    expect(got.g).toEqual(['a', 'b']);
+    expect(got.t).toEqual(['c', 'g']);
+    expect(P.some((p) => p.kids.includes('d'))).toBe(false);
+  });
+  it('ne propose rien sur du bruit pur', () => {
+    const r2 = rnd(3); const N = new Map(['p', 'q', 'r', 's'].map((k) => [k, Array.from({ length: 12 }, () => 50 + r2() * 50)]));
+    expect(proposeTree(['p', 'q', 'r', 's'].map((id) => ({ id, unit: 'kWh' })), N)).toEqual([]);
+  });
+  it('unités différentes jamais mélangées, fitError exige 3 mois', () => {
+    expect(proposeTree([{ id: 'g', unit: 'kWh' }, { id: 'a', unit: 'kVArh' }, { id: 'b', unit: 'kVArh' }], S)).toEqual([]);
+    expect(fitError([10, 10], [[5, 5], [5, 5]])).toBe(null);
+  });
+  it('arbre et bilan', () => {
+    const meters = [{ id: 'g', isGeneral: true, linkedMeters: ['a'], isCalculated: false }, { id: 'a' }, { id: 'z' }];
+    const T = buildTree(meters, new Map([['g', ['a']]]));
+    expect(T.roots.map((n) => [n.m.id, n.kids.map((k) => k.m.id)])).toEqual([['g', ['a']]]);
+    expect(T.loose.map((m) => m.id)).toEqual(['z']);
+    const X = energyIndex({ meters, readings: [{ meterId: 'g', period: '2026-01-01', indexValue: 0 }, { meterId: 'g', period: '2026-02-01', indexValue: 100 }, { meterId: 'a', period: '2026-01-01', indexValue: 0 }, { meterId: 'a', period: '2026-02-01', indexValue: 80 }] });
+    expect(balance(X, meters[0], [meters[1]], '2026-02-01', true)).toMatchObject({ own: 100, sum: 80, pct: 80, state: 'under' });
+  });
+});
