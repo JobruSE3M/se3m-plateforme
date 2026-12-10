@@ -5,7 +5,7 @@ import { ic } from '../ui/icons.js';
 import { readWorkbook, loadXlsx } from '../core/xlsx-load.js';
 import { H_TYPES, H_FIELDS, HF, hnorm, toDate, toTime, autoType, headerRow, guessMap, convertHist } from '../core/import-hist.js';
 
-const S = { wb: null, file: '', sheet: '', hdr: 0, all: [], rows: [], cols: [], map: {}, defType: 'Fait marquant', defClient: '', copyEnd: true, valType: {}, valClient: {}, valBat: {}, out: null, msg: '', sending: false, confirm: false };
+const S = { wb: null, file: '', sheet: '', hdr: 0, all: [], rows: [], cols: [], map: {}, defType: 'Fait marquant', defClient: '', copyEnd: true, valType: {}, valClient: {}, valBat: {}, out: null, msg: '', sending: false, confirm: false, confirmLoc: false };
 const memKey = () => 'histo-map:' + S.cols.map(hnorm).join('|');
 const remember = () => ls.set(memKey(), { map: S.map, defType: S.defType, defClient: S.defClient, copyEnd: S.copyEnd, valType: S.valType, valClient: S.valClient, valBat: S.valBat });
 const empty = (v) => v == null || (typeof v === 'string' && v.trim() === '');
@@ -19,7 +19,7 @@ export async function importHist(ctx) {
   if (!isCurrent()) return;
   if (!S.defClient && st.site) S.defClient = st.site;
 
-  const sp = () => ({ clients: st.clients, existing: st.entries.map((e) => ({ Title: e.id, DateDebut: e.dateDebut, Client: e.client, EntryType: e.type, Operations: e.operations })) });
+  const sp = () => ({ clients: st.clients, existing: st.entries.map((e) => ({ spId: e.spId, Title: e.id, DateDebut: e.dateDebut, Client: e.client, EntryType: e.type, Operations: e.operations, Localisation: e.localisation })) });
 
   function readSheet(autoHdr) {
     const X = window.XLSX;
@@ -66,6 +66,13 @@ export async function importHist(ctx) {
         ${o.warn.endBefore ? `<p class="muted">${o.warn.endBefore} ligne(s) avec une date de fin avant la date de début.</p>` : ''}
         ${blocked ? `<p class="muted">${blocked} ligne(s) sur un site où l'écriture n'est pas ouverte : elles ne seront pas envoyées.</p>` : ''}
         ${o.bad.length ? `<details><summary>Lignes rejetées (${o.bad.length})</summary><p class="muted" style="font-size:12px">${o.bad.slice(0, 200).map((x) => `Ligne ${x.line} : ${esc(x.why)}`).join('<br>')}</p></details>` : ''}
+        ${o.upd.length ? (() => { const ub = o.upd.filter((u) => !store.canWrite(u.client).ok).length, un = o.upd.length - ub; return `<div class="card" style="margin:12px 0;background:var(--surf2)">
+          <b>Localisation à compléter sur ${o.upd.length} ligne(s) déjà dans SharePoint</b>
+          <p class="muted" style="font-size:12.5px;margin:4px 0 8px">Seule la colonne Localisation est modifiée, ligne par ligne, et seulement si elle est vide ou contenue dans la nouvelle valeur.${o.locDiff ? ` ${o.locDiff} ligne(s) avec une autre localisation ne sont pas touchées.` : ''}${ub ? ` ${ub} ligne(s) sur un site fermé à l'écriture ne seront pas modifiées.` : ''}</p>
+          <div style="overflow:auto;max-height:220px"><table><thead><tr><th>Ligne</th><th>Opérations</th><th>Actuelle</th><th>Nouvelle</th></tr></thead><tbody>
+          ${o.upd.slice(0, 30).map((u) => `<tr><td class="num">${u.line}</td><td class="ell">${esc(u.ops.slice(0, 60))}</td><td>${u.from ? esc(u.from) : '<span class="muted">vide</span>'}</td><td><b>${esc(u.to)}</b></td></tr>`).join('')}</tbody></table></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">${S.confirmLoc ? `<button class="btn" id="iLocNo">Annuler</button><button class="btn pri" id="iLocGo">Confirmer : compléter ${un} localisation(s)</button>`
+            : `<button class="btn" id="iLoc"${isAdmin && un > 0 && !S.sending ? '' : ' disabled'}>${ic('check')}Compléter ${un} localisation(s)</button>`}</div></div>`; })() : ''}
         <div style="overflow:auto;max-height:320px;margin-top:8px"><table><thead><tr><th>Ligne</th>${['DateDebut', 'Client', 'EntryType', 'Localisation', 'Operations', 'Actions', 'Societe', 'HeureAppel'].map((c) => `<th>${esc(HF[c][1])}</th>`).join('')}</tr></thead><tbody>
           ${o.ok.slice(0, 30).map((r) => `<tr><td class="num">${r._line}</td>${['DateDebut', 'Client', 'EntryType', 'Localisation', 'Operations', 'Actions', 'Societe', 'HeureAppel'].map((c) => `<td class="ell">${esc(String(r[c] == null ? '' : r[c]).slice(0, 80))}</td>`).join('')}</tr>`).join('')}
         </tbody></table></div><p class="muted" style="font-size:12px">Aperçu des 30 premières lignes sur ${o.ok.length}.</p>
@@ -99,6 +106,9 @@ export async function importHist(ctx) {
     if (q('#iSend')) q('#iSend').onclick = () => { S.confirm = true; draw(); };
     if (q('#iNo')) q('#iNo').onclick = () => { S.confirm = false; draw(); };
     if (q('#iGo')) q('#iGo').onclick = send;
+    if (q('#iLoc')) q('#iLoc').onclick = () => { S.confirmLoc = true; draw(); };
+    if (q('#iLocNo')) q('#iLocNo').onclick = () => { S.confirmLoc = false; draw(); };
+    if (q('#iLocGo')) q('#iLocGo').onclick = sendLoc;
   }
 
   async function load(file) {
@@ -117,6 +127,17 @@ export async function importHist(ctx) {
       S.msg = `${r.ok} ligne(s) ajoutée(s) dans GS_Entries.${r.refused ? ` ${r.refused} ligne(s) non envoyée(s) (site fermé à l'écriture).` : ''}${r.ko.length ? `<br>${r.ko.length} erreur(s) :<br>${r.ko.slice(0, 15).map(esc).join('<br>')}` : ''}`;
       toast(`${r.ok} événement(s) importé(s)`);
     } catch (e) { S.msg = `<span class="ferr">Arrêt : ${esc(e.message)}. Relance : les lignes déjà envoyées seront reconnues.</span>`; }
+    S.sending = false;
+    draw();
+  }
+
+  async function sendLoc() {
+    S.confirmLoc = false; S.sending = true; S.msg = 'Mise à jour…'; draw();
+    try {
+      const r = await store.fixLocalisations(S.out.upd, (d, n) => { if (d % 10 === 0 || d === n) { const p = el.querySelector('.card > p:last-child'); if (p) p.textContent = `Mise à jour : ${d} / ${n}…`; } });
+      S.msg = `${r.ok} localisation(s) complétée(s) dans GS_Entries.${r.refused ? ` ${r.refused} non modifiée(s) (site fermé à l'écriture).` : ''}${r.ko.length ? `<br>${r.ko.length} erreur(s) :<br>${r.ko.slice(0, 15).map(esc).join('<br>')}` : ''}`;
+      toast(`${r.ok} localisation(s) complétée(s)`);
+    } catch (e) { S.msg = `<span class="ferr">Arrêt : ${esc(e.message)}. Relance : les lignes déjà faites ne seront plus proposées.</span>`; }
     S.sending = false;
     draw();
   }

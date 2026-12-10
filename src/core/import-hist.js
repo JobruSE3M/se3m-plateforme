@@ -92,9 +92,9 @@ export function guessMap(cols) {
 /* S = { cols, rows, hdr, map, defType, defClient, copyEnd, valType, valClient } ; sp = { clients, existing } */
 export function convertHist(S, sp) {
   const clients = sp ? sp.clients : null, cl = clients && Object.fromEntries(clients.map((c) => [hnorm(c), c]));
-  const exist = new Set(), existT = new Set();
-  (sp ? sp.existing : []).forEach((e) => { exist.add(sigOf(e)); existT.add(String(e.Title)); });
-  const res = { ok: [], bad: [], dupFile: 0, dupSp: 0, warn: { ops: 0, endBefore: 0, clientUnknown: 0 }, typeVals: {}, clientVals: {} };
+  const exist = new Map(), existT = new Map();
+  (sp ? sp.existing : []).forEach((e) => { exist.set(sigOf(e), e); existT.set(String(e.Title), e); });
+  const res = { ok: [], upd: [], locDiff: 0, bad: [], dupFile: 0, dupSp: 0, warn: { ops: 0, endBefore: 0, clientUnknown: 0 }, typeVals: {}, clientVals: {} };
   const seen = new Set();
   const srcOf = (field) => S.cols.filter((c) => S.map[c] === field);
   S.rows.forEach((row, i) => {
@@ -133,7 +133,18 @@ export function convertHist(S, sp) {
     const sig = sigOf(r); r.Title = 'hist_' + hash(sig);
     if (seen.has(sig)) { res.dupFile++; return; }
     seen.add(sig);
-    if (exist.has(sig) || existT.has(r.Title)) { res.dupSp++; return; }
+    if (exist.has(sig) || existT.has(r.Title)) {
+      res.dupSp++;
+      /* Ligne déjà dans SharePoint : on propose seulement de COMPLÉTER sa localisation
+         (vide, ou contenue dans la nouvelle, ex. « Hazay » -> « ALEGESSEC – Hazay »). Jamais d'écrasement d'une autre valeur. */
+      const e = exist.get(sig) || existT.get(r.Title);
+      const to = String(r.Localisation || '').trim(), from = String((e && e.Localisation) || '').trim();
+      if (e && e.spId && to && hnorm(to) !== hnorm(from)) {
+        if (!from || hnorm(to).includes(hnorm(from))) res.upd.push({ spId: e.spId, client: r.Client, line, from, to, ops: r.Operations || '' });
+        else res.locDiff++;
+      }
+      return;
+    }
     OUT.forEach((k) => { if (r[k] == null) delete r[k]; });
     Object.keys(r).forEach((k) => { if (k.startsWith('_')) delete r[k]; });
     r._line = line; res.ok.push(r);

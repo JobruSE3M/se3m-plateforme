@@ -91,3 +91,17 @@ describe('colonne Secteur / Bâtiment', () => {
     expect(o.ok.some((r) => '_Batiment' in r)).toBe(false);
   });
 });
+
+describe('compléter la localisation des lignes déjà importées', () => {
+  it('propose seulement vide ou contenu, jamais écraser', () => {
+    const base = { cols: ['Date', 'Localisation', 'Symptôme', 'Secteur'], hdr: 0, map: { Date: 'DateDebut', Localisation: 'Localisation', 'Symptôme': 'Operations', Secteur: '_Batiment' }, defType: 'Astreinte', defClient: 'C', copyEnd: true, valType: {}, valClient: {}, valBat: {} };
+    const rows = [['2021-01-23', 'Hazay', 'A', 'ALEGESSEC'], ['2021-01-24', '', 'B', 'ALEGESSEC'], ['2021-01-25', 'Hall', 'C', 'ALEGESSEC']];
+    const first = _conv({ ...base, rows, map: { ...base.map, Secteur: '' } }, { clients: ['C'], existing: [] });
+    const existing = first.ok.map((r, i) => ({ ...r, spId: 's' + i }));
+    existing[2].Localisation = 'Toiture'; // modifiée à la main entre-temps
+    const o = _conv({ ...base, rows }, { clients: ['C'], existing });
+    expect(o.ok).toHaveLength(0);
+    expect(o.upd.map((u) => [u.spId, u.from, u.to])).toEqual([['s0', 'Hazay', 'ALEGESSEC – Hazay'], ['s1', '', 'ALEGESSEC']]);
+    expect(o.locDiff).toBe(1);
+  });
+});

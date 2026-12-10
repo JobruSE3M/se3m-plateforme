@@ -184,6 +184,18 @@ export function createStore(graph, email, writes = WRITES) {
     return { ...res, refused };
   }
 
+  /* Complète la localisation de lignes déjà importées : un PATCH { Localisation } par ligne, admin seulement */
+  async function fixLocalisations(items, onProgress) {
+    const admin = st.realRole === 'admin' && !st.previewRs;
+    const allowed = items.filter((u) => admin && canWrite(u.client).ok);
+    const jobs = allowed.map((u) => ({ key: `ligne ${u.line}`, run: async () => {
+      await graph.updateItem(LISTS.entries.name, u.spId, { Localisation: u.to });
+      const e = (st.entries || []).find((x) => String(x.spId) === String(u.spId)); if (e) e.localisation = u.to;
+    } }));
+    const res = await runPool(jobs, 4, onProgress);
+    return { ...res, refused: items.length - allowed.length };
+  }
+
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
@@ -206,7 +218,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }
