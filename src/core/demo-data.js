@@ -37,7 +37,10 @@ export const DEMO_LISTS = {
     { Title: 'dv5', Numero: 'DEV-0105', Objet: 'Réparation fuite réseau EF local CTA', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(5), MontantHT: 740, Site: 'Site Démo A', Typedevis: '' },
   ], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
 };
+import { GMAO_TYPES } from './gmao.js';
+const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));
 export const DEMO_COLUMNS = {
+  GS_Devis: gcols('devis'), GS_Gmao_Corr: gcols('di'), GS_Gmao_Prev: gcols('oep'),
   GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }],
   GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],
 };

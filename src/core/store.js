@@ -2,6 +2,7 @@
 import { LISTS, WRITES } from '../config.js';
 import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
 import { roleOf, sitesFor } from './roles.js';
+import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
 
 export class WriteError extends Error {}
 
@@ -142,6 +143,47 @@ export function createStore(graph, email, writes = WRITES) {
     return done;
   }
 
+  /* ---------- Envoi GMAO : comparaison puis écriture ligne par ligne (jamais de suppression) ---------- */
+  function canWriteGmao() {
+    if (!writes.enabled || !writes.gmao) return { ok: false, why: "L'envoi GMAO vers SharePoint n'est pas encore ouvert (go de Joe attendu)." };
+    if (st.realRole !== 'admin' || st.previewRs) return { ok: false, why: 'Envoi réservé aux administrateurs.' };
+    return { ok: true };
+  }
+  async function gmaoPrepare(kind, rows) {
+    const t = GMAO_TYPES[kind], name = LISTS[t.list].name;
+    const [cols, existing] = await Promise.all([graph.columns(name), graph.items(name)]);
+    const { internal, missing } = resolveColumns(kind, cols);
+    return { kind, name, missing, ...diffRows(kind, rows, existing, internal), total: existing.length };
+  }
+  async function runPool(jobs, n, onProgress) {
+    let i = 0, done = 0; const ko = [];
+    const worker = async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j.run(); } catch (e) { ko.push(`${j.key} : ${e.message}`); } done++; if (onProgress) onProgress(done, jobs.length); } };
+    await Promise.all(Array.from({ length: Math.min(n, jobs.length) }, worker));
+    return { ok: done - ko.length, ko };
+  }
+  async function gmaoApply(plan, onProgress) {
+    const c = canWriteGmao();
+    if (!c.ok) throw new WriteError(c.why);
+    const jobs = [
+      ...plan.creates.map((x) => ({ key: x.key, run: () => graph.createItem(plan.name, x.fields) })),
+      ...plan.updates.map((x) => ({ key: x.key, run: () => graph.updateItem(plan.name, x.id, x.fields) })),
+    ];
+    const r = await runPool(jobs, 4, onProgress);
+    cache.delete(GMAO_TYPES[plan.kind].list);
+    return r;
+  }
+
+  /* ---------- Import d'historique : AJOUT seulement dans GS_Entries, site par site (liste blanche) ---------- */
+  async function importEntries(rows, onProgress) {
+    const allowed = rows.filter((r) => canWrite(r.Client).ok && !(st.realRole !== 'admin' || st.previewRs));
+    const refused = rows.length - allowed.length;
+    const jobs = allowed.map((r) => { const f = { ...r }; delete f._line; return { key: `ligne ${r._line}`, run: () => graph.createItem(LISTS.entries.name, f) }; });
+    const res = await runPool(jobs, 4, onProgress);
+    cache.delete('entries');
+    await load('entries');
+    return { ...res, refused };
+  }
+
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
@@ -164,7 +206,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

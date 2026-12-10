@@ -13,6 +13,8 @@ import { newEvent } from './views/new-event.js';
 import { planning, planningSst } from './views/planning.js';
 import { coherence } from './views/coherence.js';
 import { history } from './views/history.js';
+import { gmao } from './views/gmao.js';
+import { importHist } from './views/import.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -49,7 +51,7 @@ async function start() {
     logout = () => auth.logout();
   }
 
-  const store = createStore(graph, email, demo ? { enabled: true, sites: [] } : WRITES);
+  const store = createStore(graph, email, demo ? { enabled: true, sites: [], gmao: true } : WRITES);
   screen(`<p>Chargement de tes droits…</p><div class="sk"></div><div class="sk"></div>`);
   try {
     await store.boot();
@@ -61,7 +63,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'data:coh': coherence, 'data:hist': history, 'site:admin': withGraph(admin), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'site:admin': withGraph(admin), placeholder },
   });
 }
 
