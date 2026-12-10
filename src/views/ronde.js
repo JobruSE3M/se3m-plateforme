@@ -5,13 +5,14 @@
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { readOnly } from '../core/roles.js';
-import { ENERGY_TYPES, ENERGY_LABEL, energyIndex, indexOf, prevPeriod, periodOf, checkIndex, isCalculated, sumLinked, linkedOf } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, indexOf, prevPeriod, periodOf, checkIndex, isCalculated, sumLinked, linkedOf } from '../core/meters.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const label = (p) => { const [y, m] = p.split('-').map(Number); return `${MOIS[m - 1]} ${y}`; };
 let period = periodOf(new Date());
 let energy = 'all';
 let step = 0;
+let bat = 'all';
 const draft = new Map(); // meterId -> valeur saisie (texte)
 const okBad = new Set(); // index incohérents confirmés
 
@@ -43,7 +44,10 @@ export async function ronde(ctx) {
 
   function model() {
     const X = energyIndex({ meters: st.meters, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
-    const all = rondeOrder(st.meters.filter((m) => m.clientId === st.site));
+    const siteM = st.meters.filter((m) => m.clientId === st.site);
+    const bats = batsOf(siteM);
+    if (bat !== 'all' && bat !== NO_BAT && !bats.includes(bat)) bat = 'all';
+    const all = rondeOrder(siteM.filter((m) => inBat(m, bat)));
     const list = all.filter((x) => energy === 'all' || x.m.energyType === energy);
     const row = ({ m, depth }) => {
       const calc = isCalculated(m);
@@ -57,7 +61,7 @@ export async function ronde(ctx) {
     const rows = list.map(row);
     const toRead = rows.filter((r) => !r.calc);
     const done = toRead.filter((r) => r.saved != null).length;
-    return { X, rows, toRead, done, energies: [...new Set(all.map((x) => x.m.energyType))] };
+    return { X, rows, toRead, done, bats, energies: [...new Set(all.map((x) => x.m.energyType))] };
   }
 
   const tagOf = (r) => {
@@ -75,6 +79,7 @@ export async function ronde(ctx) {
     const head = `<div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <b style="font-size:15px">Ronde · ${esc(label(period))}</b>
       <input type="month" id="rM" value="${period.slice(0, 7)}" class="hsearch" style="width:auto">
+      ${M.bats.length ? `<select id="rB" class="pill" style="min-height:34px" aria-label="Bâtiment"><option value="all">Tous les bâtiments</option>${M.bats.map((b) => `<option value="${esc(b)}"${b === bat ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="${NO_BAT}"${bat === NO_BAT ? ' selected' : ''}>Sans bâtiment</option></select>` : ''}
       <span class="sp"></span><span class="muted">${M.done} / ${M.toRead.length} relevés</span>
       <div style="flex-basis:100%;display:flex;gap:6px;overflow:auto">${[['all', 'Toutes'], ...M.energies.map((e) => [e, ENERGY_LABEL[e] || e])].map(([k, l]) => `<button class="btn${k === energy ? ' pri' : ' ghost'}" data-en="${esc(k)}" style="min-height:30px;padding:0 10px;white-space:nowrap">${esc(l)}</button>`).join('')}</div></div>`;
     if (!M.rows.length) { el.innerHTML = head + '<div class="card empty"><b>Aucun compteur sur ce site</b>Ajoute-les dans Données › Compteurs, ou importe un historique.</div>'; wire(M); return; }
@@ -109,6 +114,7 @@ export async function ronde(ctx) {
     const q = (s) => el.querySelector(s);
     q('#rM').onchange = (e) => { if (e.target.value) { period = e.target.value + '-01'; draft.clear(); okBad.clear(); step = 0; draw(); } };
     el.querySelectorAll('[data-en]').forEach((b) => (b.onclick = () => { energy = b.dataset.en; step = 0; draw(); }));
+    if (el.querySelector('#rB')) el.querySelector('#rB').onchange = (e) => { bat = e.target.value; step = 0; draw(); };
     el.querySelectorAll('[data-m]').forEach((i) => (i.onchange = () => { draft.set(i.dataset.m, i.value.trim()); okBad.delete(i.dataset.m); draw(); const n = el.querySelector(`[data-m="${CSS.escape(i.dataset.m)}"]`); if (n) { const all = [...el.querySelectorAll('[data-m]')]; const nx = all[all.indexOf(n) + 1]; if (nx) nx.focus(); } }));
     el.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => { okBad.add(b.dataset.ok); draw(); }));
     if (q('#rUndo')) q('#rUndo').onclick = () => { draft.clear(); okBad.clear(); draw(); };

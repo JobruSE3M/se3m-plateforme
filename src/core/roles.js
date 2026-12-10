@@ -26,6 +26,7 @@ export const APPS = [
       { id: 'coh', label: 'Cohérence SST', icon: 'check' },
       { id: 'gmao', label: 'Envoi GMAO', icon: 'up' },
       { id: 'import', label: 'Import historique', icon: 'down' },
+      { id: 'mimport', label: 'Import compteurs', icon: 'zap' },
     ],
   },
 ];

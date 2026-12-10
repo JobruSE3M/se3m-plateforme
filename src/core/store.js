@@ -3,7 +3,7 @@ import { LISTS, WRITES } from '../config.js';
 import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
 import { roleOf, sitesFor } from './roles.js';
 import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
-import { meterFromSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
+import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
 
 export class WriteError extends Error {}
 
@@ -213,6 +213,21 @@ export function createStore(graph, email, writes = WRITES) {
     st.readings = [...list, saved];
     return saved;
   }
+  /* Import d'historique compteurs (4b) : crée les compteurs manquants puis les relevés, ligne par ligne.
+     Les valeurs différentes ne sont mises à jour que si elles sont dans plan.updates (choix explicite). Aucune suppression. */
+  async function importMeters(site, plan, onProgress) {
+    guard(site);
+    if (st.realRole !== 'admin' || st.previewRs) throw new WriteError('Import réservé aux administrateurs.');
+    const total = plan.newMeters.length + plan.creates.length + plan.updates.length;
+    let done = 0; const tick = () => onProgress && onProgress(++done, total);
+    const r1 = await runPool(plan.newMeters.map((m) => ({ key: m.name, run: async () => { const res = await graph.createItem(LISTS.meters.name, meterToSP(m)); st.meters = [...(st.meters || []), { ...m, spId: res.id }]; tick(); } })), 4);
+    const okIds = new Set((st.meters || []).map((m) => m.id));
+    const creates = plan.creates.filter((c) => okIds.has(c.meterId));
+    st.readings = [...(st.readings || [])];
+    const r2 = await runPool(creates.map((c) => ({ key: `${c.meterId} ${c.period}`, run: async () => { const r = { ...c, userId: st.email || 'Import compteurs' }; const res = await graph.createItem(LISTS.readings.name, readingToSP(r)); st.readings.push({ ...r, spId: res.id }); tick(); } })), 4);
+    const r3 = await runPool(plan.updates.map((u) => ({ key: `${u.name} ${u.period}`, run: async () => { await graph.updateItem(LISTS.readings.name, u.spId, { IndexValue: u.to }); const ex = (st.readings || []).find((x) => String(x.spId) === String(u.spId)); if (ex) ex.indexValue = u.to; tick(); } })), 4);
+    return { meters: r1.ok, readings: r2.ok, updates: r3.ok, ko: [...r1.ko, ...r2.ko, ...r3.ko], skippedReadings: plan.creates.length - creates.length };
+  }
   async function upsertGeneralConsumption(meter, period, value) {
     guard(meter.clientId);
     const p = normPeriod(period);
@@ -248,7 +263,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

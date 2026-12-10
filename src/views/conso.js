@@ -2,7 +2,7 @@
    tableau par compteur du mois choisi. Lecture seule : les chiffres viennent des relevés (GS_Readings) et des
    consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite. */
 import { esc, nf } from '../ui/dom.js';
-import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, energyIndex, energyTotal, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ML = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -11,6 +11,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 let energy = null;
 let end = null;
 let lastSite = null;
+let bat = 'all';
 
 /* Variation en % (null si base absente ou nulle) */
 export const delta = (n, n1) => (n == null || n1 == null || n1 === 0 ? null : r1((100 * (n - n1)) / Math.abs(n1)));
@@ -56,12 +57,16 @@ export async function conso(ctx) {
   try { await Promise.all([store.load('meters'), store.load('readings'), store.load('generalConsumptions').catch(() => [])]); setSp('ok'); }
   catch (e) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Compteurs illisibles</b>${esc(e.message)}</div>`; return; }
   if (!isCurrent()) return;
-  if (lastSite !== st.site) { lastSite = st.site; end = null; }
+  if (lastSite !== st.site) { lastSite = st.site; end = null; bat = 'all'; }
 
   function draw() {
-    const X = energyIndex({ meters: st.meters, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
-    const mine = st.meters.filter((m) => m.clientId === st.site);
+    const siteM = st.meters.filter((m) => m.clientId === st.site);
+    const bats = batsOf(siteM);
+    if (bat !== 'all' && bat !== NO_BAT && !bats.includes(bat)) bat = 'all';
+    const mine = siteM.filter((m) => inBat(m, bat));
+    const X = energyIndex({ meters: mine, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
     const ens = ENERGY_TYPES.filter((e) => mine.some((m) => m.energyType === e)).concat([...new Set(mine.map((m) => m.energyType))].filter((e) => !ENERGY_TYPES.includes(e)));
+    if (!ens.length && bat !== 'all') { bat = 'all'; return draw(); }
     if (!ens.length) { el.innerHTML = `<div class="card empty"><b>Aucun compteur sur ${esc(st.site)}</b>Ajoute les compteurs (Données › Compteurs) ou importe un historique.</div>`; return; }
     if (!ens.includes(energy)) { energy = ens[0]; end = null; }
     const list = mine.filter((m) => m.energyType === energy);
@@ -84,6 +89,7 @@ export async function conso(ctx) {
     <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
       <b style="font-size:15px">Consommations · ${esc(ENERGY_LABEL[energy] || energy)}</b>
       <input type="month" id="cM" value="${end.slice(0, 7)}" class="hsearch" style="width:auto">
+      ${bats.length ? `<select id="cB" class="pill" style="min-height:34px" aria-label="Bâtiment"><option value="all">Tous les bâtiments</option>${bats.map((b) => `<option value="${esc(b)}"${b === bat ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="${NO_BAT}"${bat === NO_BAT ? ' selected' : ''}>Sans bâtiment (reste du site)</option></select>` : ''}
       <div style="flex-basis:100%;display:flex;gap:6px;overflow:auto">${ens.map((e) => `<button class="btn${e === energy ? ' pri' : ' ghost'}" data-en="${esc(e)}">${esc(ENERGY_LABEL[e] || e)}</button>`).join('')}</div>
     </div>
     <div class="grid g3" style="margin-top:14px">
@@ -102,6 +108,7 @@ export async function conso(ctx) {
     const box = el.querySelector('#cChart');
     if (box && !box.innerHTML) box.innerHTML = chart(S, unit, box.clientWidth || 720);
     el.querySelectorAll('[data-en]').forEach((b) => (b.onclick = () => { energy = b.dataset.en; end = null; draw(); }));
+    if (el.querySelector('#cB')) el.querySelector('#cB').onchange = (e) => { bat = e.target.value; end = null; draw(); };
     el.querySelector('#cM').onchange = (e) => { if (e.target.value) { end = e.target.value + '-01'; draw(); } };
   }
   draw();

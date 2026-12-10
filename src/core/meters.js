@@ -116,3 +116,10 @@ export function checkIndex(X, m, period, value, factor = DRIFT_FACTOR) {
   }
   return { state: 'ok', conso, prev };
 }
+
+/* Bâtiment d'un compteur = début du nom avant « – » (ex. « ALEGESSEC – Résidence du Parc – Compteur Eau ») */
+export const batOf = (m) => { const n = String((m && m.name) || ''); return n.includes(' – ') ? n.split(' – ')[0].trim() : ''; };
+export const batsOf = (meters) => [...new Set(meters.map(batOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+export const NO_BAT = '__none__';
+export const inBat = (m, bat) => !bat || bat === 'all' || (bat === NO_BAT ? !batOf(m) : batOf(m) === bat);
+
