@@ -28,7 +28,8 @@ describe('calculs compteurs (repris de GSite)', () => {
     expect(chartConso(X, meters[3], '2026-11-01')).toBe(400);
     expect(coverage(X, meters[0], '2026-11-01')).toMatchObject({ general: 500, sub: 400, unknown: 100, pct: 80 });
   });
-  it('total énergie = généraux', () => expect(energyTotal(X, 'S', 'ELECTRICITE', '2026-11-01')).toBe(900));
+  it('total énergie = généraux + compteurs non rattachés', () => expect(energyTotal(X, 'S', 'ELECTRICITE', '2026-11-01')).toBe(910));
+  it('général calculé : mois incomplet = vide', () => { const Y = energyIndex({ meters, readings: readings.filter((r) => !(r.meterId === 'B' && r.period === '2026-11-01')) }); expect(chartConso(Y, meters[3], '2026-11-01')).toBe(null); });
   it('contrôles : incohérent, dérive', () => {
     expect(checkIndex(X, meters[1], '2026-12-01', 250).state).toBe('incoherent');
     const rs = [100, 110, 120, 130, 140].map((v, i) => R('A', `2026-0${i + 1}-01`, v));

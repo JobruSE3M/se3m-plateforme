@@ -73,9 +73,10 @@ export function isCalculated(m) {
   return linkedOf(m).length > 0;
 }
 export function sumLinked(X, m, period) {
-  let t = 0, any = false;
-  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = meterConso(X, s, period); if (c != null) { t += c; any = true; } });
-  return any ? Math.round(t * 100) / 100 : null;
+  // Mois incomplet (un sous-compteur sans conso) = null : une somme partielle serait trompeuse
+  let t = 0, n = 0, miss = false;
+  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = meterConso(X, s, period); if (c == null) miss = true; else { t += c; n++; } });
+  return n && !miss ? Math.round(t * 100) / 100 : null;
 }
 /* Conso « affichée » d'un compteur : conso générale stockée > calculée (Σ liés) > index */
 export function chartConso(X, m, period) {
@@ -95,7 +96,8 @@ export function energyTotal(X, site, energy, period, skip = null) {
   const list = X.meters.filter((m) => m.clientId === site && m.energyType === energy);
   const gens = list.filter((m) => m.isGeneral);
   const linked = new Set(gens.flatMap(linkedOf));
-  const src = gens.length ? gens : list.filter((m) => !linked.has(m.id));
+  // Compteurs de tête : généraux + compteurs rattachés à aucun général (les autres bâtiments comptent aussi)
+  const src = list.filter((m) => !linked.has(m.id));
   let t = 0, any = false;
   src.forEach((m) => { if (skip && skip.has(m.id + '|' + period)) return; const c = chartConso(X, m, period); if (c != null) { t += c; any = true; } });
   return any ? Math.round(t * 100) / 100 : null;
