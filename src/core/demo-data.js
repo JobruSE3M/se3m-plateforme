@@ -29,7 +29,13 @@ export const DEMO_LISTS = {
   ],
   GS_Planning: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ employees: ['Agent démo 1', 'Agent démo 2', 'Agent démo 3'], cells: { ['0_' + dayKey]: '2', ['1_' + dayKey]: '5', ['2_' + dayKey]: '20' } }) }],
   GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F', ['1_' + lateKey]: 'R', ['0_' + k3]: 'F', ['1_' + k5]: 'F' } }) }],
-  GS_Meters: [], GS_Readings: [], GS_Devis: [], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
+  GS_Meters: [], GS_Readings: [], GS_Devis: [
+    { Title: 'dv1', Numero: 'DEV-0101', Objet: 'Remplacement de 12 BAES hall B', Statut: 'Accepté', Client: 'Client démo', DateDevis: ago(20), MontantHT: 1840, Site: 'Site Démo A', Typedevis: '' },
+    { Title: 'dv2', Numero: 'DEV-0102', Objet: 'Relamping LED parking niveau -1', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(15), MontantHT: 6200, Site: 'Site Démo A', Typedevis: '' },
+    { Title: 'dv3', Numero: 'DEV-0103', Objet: 'Remplacement pompe double ECS', Statut: 'Facturé', Client: 'Client démo', DateDevis: ago(40), MontantHT: 3150, Site: 'Site Démo A', Typedevis: 'Fonctionnement' },
+    { Title: 'dv4', Numero: 'DEV-0104', Objet: 'Pose de pics anti-pigeons terrasse', Statut: 'Refusé', Client: 'Client démo', DateDevis: ago(60), MontantHT: 980, Site: 'Site Démo A', Typedevis: 'Confort' },
+    { Title: 'dv5', Numero: 'DEV-0105', Objet: 'Réparation fuite réseau EF local CTA', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(5), MontantHT: 740, Site: 'Site Démo A', Typedevis: '' },
+  ], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
 };
 export const DEMO_COLUMNS = {
   GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }],

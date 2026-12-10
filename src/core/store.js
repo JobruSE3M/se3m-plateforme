@@ -1,6 +1,6 @@
 /* État de l'app et chargement des listes (lecture seule au lot 1). */
 import { LISTS, WRITES } from '../config.js';
-import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges } from './lists.js';
+import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
 import { roleOf, sitesFor } from './roles.js';
 
 export class WriteError extends Error {}
@@ -23,6 +23,7 @@ export function createStore(graph, email, writes = WRITES) {
       .sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || '')),
     planning: (it) => planningFromSP(it, () => ({ employees: [], cells: {} })),
     planningSst: (it) => planningFromSP(it, () => ({ ssts: [], cells: {} })),
+    devis: (it) => it.map((i) => devisFromSP(i.id, i.fields)).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
 
   function load(key, { force = false } = {}) {
@@ -129,6 +130,18 @@ export function createStore(graph, email, writes = WRITES) {
     return e;
   }
 
+  /* Devis : « Type devis » ligne par ligne (une requête par devis modifié), jamais toute la liste */
+  async function saveDevisTypes(changes) {
+    const done = [];
+    for (const { devis, type } of changes) {
+      guard(devis.site);
+      await graph.updateItem(LISTS.devis.name, devis.spId, { Typedevis: type || null });
+      devis.type = type || '';
+      done.push(devis);
+    }
+    return done;
+  }
+
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
@@ -151,7 +164,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, savePlanning, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

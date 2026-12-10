@@ -233,3 +233,35 @@ export function sstOverdue(plan, today = new Date()) {
   });
   return out.sort((a, b) => a.start - b.start);
 }
+
+/* ---------- Devis (GS_Devis, export Sellsy) ---------- */
+export const DEVIS_TYPES = ['Fonctionnement', 'Confort', 'Amélioration', 'Sécurité'];
+const num = (v) => { const n = Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+export function devisFromSP(id, f) {
+  return {
+    spId: id, id: f.Title || '', numero: f.Numero || '', objet: f.Objet || '', statut: f.Statut || '',
+    client: f.Client || '', date: (f.DateDevis || '').slice(0, 10), ht: num(f.MontantHT), ttc: num(f.MontantTTC),
+    site: f.Site || '', type: f.Typedevis || '',
+  };
+}
+/* Statut Sellsy -> famille : acc (accepté), fac (facturé), att (en attente client), ref (refusé/annulé/expiré), bro (brouillon) */
+export function devisState(statut) {
+  const s = String(statut).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/factur/.test(s)) return 'fac';
+  if (/accept|sign|valid|commande/.test(s)) return 'acc';
+  if (/refus|annul|expir|perdu/.test(s)) return 'ref';
+  if (/brouillon/.test(s)) return 'bro';
+  return 'att';
+}
+/* Suggestion de « Type devis » selon les règles de Joe (07/12/2026), dans l'ordre :
+   Sécurité (prioritaire) > P2 (pas de type) > Remplacement = Fonctionnement > Amélioration (économie d'énergie) > Confort > Fonctionnement */
+export function suggestDevisType(objet) {
+  const s = String(objet).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const why = (type, r) => ({ type, why: r });
+  if (/incendie|baes|coupe[- ]?feu|reserve|legionel|desenfum|extincteur|\bssi\b|sprinkl|\bria\b|colonne seche|alarme|evacuation|garde[- ]corps|ligne de vie|securite|eclairage de secours|cmsi|detection (incendie|gaz)/.test(s)) return why('Sécurité', 'organe de sécurité');
+  if (/\bp2\b|contrat de maintenance|maintenance (annuelle|preventive) contractuelle/.test(s)) return why('', 'devis P2 : pas de type');
+  if (/remplacement|remplacer/.test(s)) return why('Fonctionnement', 'remplacement');
+  if (/\bled\b|relamping|detecteur(s)? de presence|variateur|\bgtb\b|\bgtc\b|calorifug|isolation|economie d.?energie|pompe a chaleur|horloge|regulation|free[- ]?cooling|recuperat/.test(s)) return why('Amélioration', "économie d'énergie");
+  if (/pigeon|confort|embelliss|peinture|decorat|\bstore|location|amenagement|climatiseur d.?appoint/.test(s)) return why('Confort', 'confort sans économie');
+  return why('Fonctionnement', 'réparation / maintenance');
+}

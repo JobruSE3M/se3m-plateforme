@@ -3,7 +3,7 @@
 import { esc, frDate, toast as toastFn } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { readOnly } from '../core/roles.js';
-import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry } from '../core/lists.js';
+import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, DEVIS_TYPES, devisState, suggestDevisType } from '../core/lists.js';
 
 const TCLS = { 'Fait marquant': 't-fm', Information: 't-in', Astreinte: 't-as', 'Sous-traitant': 't-st' };
 const TYPE_KEY = { all: null, fm: 'Fait marquant', in: 'Information', as: 'Astreinte', st: 'Sous-traitant' };
@@ -47,7 +47,10 @@ const COLS = {
 let chip = 'all';
 let year = 'all';
 let q = '';
-let editing = null; // copie de l'événement en cours de modification
+let editing = null;
+let onlyTodo = false;
+const dvPending = new Map(); // spId -> type choisi (non enregistré)
+const eur = (n) => Math.round(n).toLocaleString('fr-FR') + ' €'; // copie de l'événement en cours de modification
 
 export async function history(ctx) {
   const { store, st, el, setSp, isCurrent, route, openDrawer } = ctx;
@@ -70,7 +73,10 @@ export async function history(ctx) {
     return q.toLowerCase().split(/\s+/).every((w) => t.includes(w));
   };
 
+  const devisOf = () => (st.devis || []).filter((d) => d.site === st.site);
+
   function draw() {
+    if (chip === 'dv') return drawDevis();
     const all = mine();
     const years = [...new Set(all.map((e) => e.dateDebut.slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
@@ -83,7 +89,8 @@ export async function history(ctx) {
         <div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">
           ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants']]
             .map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l} <b>${cnt(k)}</b></button>`).join('')}
-          ${['Devis', 'DI correctif', 'Préventif', 'Compteurs'].map((l) => `<button class="btn ghost" disabled title="Arrive avec le lot 3b / 4" style="min-height:32px;padding:0 10px;white-space:nowrap;opacity:.5">${l}</button>`).join('')}
+          <button class="btn${chip === 'dv' ? ' pri' : ' ghost'}" data-c="dv" style="min-height:32px;padding:0 10px;white-space:nowrap">Devis${st.devis && st.devis.length ? ` <b>${devisOf().length}</b>` : ''}</button>
+          ${['DI correctif', 'Préventif', 'Compteurs'].map((l) => `<button class="btn ghost" disabled title="Arrive avec le lot 3b / 4" style="min-height:32px;padding:0 10px;white-space:nowrap;opacity:.5">${l}</button>`).join('')}
         </div>
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
         <input id="hq" class="hsearch" type="search" placeholder="Rechercher (localisation, texte, société…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
@@ -104,6 +111,90 @@ export async function history(ctx) {
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
     el.querySelector('#hx').onclick = () => exportCsv(rows, cols);
     el.querySelectorAll('[data-id]').forEach((r) => (r.onclick = () => openCard(all.find((e) => String(e.spId) === r.dataset.id))));
+  }
+
+  /* Puce Devis : indicateurs, Type devis modifiable dans la cellule (+ suggestion), barre d'enregistrement */
+  async function drawDevis() {
+    if (!st.devis) {
+      el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div></div>';
+      setSp('load');
+      try { await store.load('devis'); setSp('ok'); } catch (x) { setSp('err'); el.innerHTML = `<div class="card empty"><b>GS_Devis illisible</b>${esc(x.message)}</div>`; return; }
+      if (!isCurrent()) return;
+    }
+    const all = devisOf();
+    const years = [...new Set(all.map((d) => d.date.slice(0, 4)).filter(Boolean))].sort().reverse();
+    if (year !== 'all' && !years.includes(year)) year = 'all';
+    const typeOf = (d) => (dvPending.has(d.spId) ? dvPending.get(d.spId) : d.type);
+    const inYear = all.filter((d) => year === 'all' || d.date.startsWith(year));
+    const sum = (f) => inYear.filter(f).reduce((a, d) => a + d.ht, 0);
+    const won = sum((d) => ['acc', 'fac'].includes(devisState(d.statut)));
+    const wait = sum((d) => devisState(d.statut) === 'att');
+    const decided = inYear.filter((d) => ['acc', 'fac', 'ref'].includes(devisState(d.statut)));
+    const rate = decided.length ? Math.round((100 * decided.filter((d) => devisState(d.statut) !== 'ref').length) / decided.length) : null;
+    const todo = inYear.filter((d) => !typeOf(d) && suggestDevisType(d.objet).type !== '');
+    const ql = q.toLowerCase();
+    const rows = inYear.filter((d) => (!onlyTodo || todo.includes(d)) && (!ql || [d.numero, d.objet, d.statut, typeOf(d)].join(' ').toLowerCase().includes(ql)));
+    const w = store.canWrite(st.site);
+    const can = w.ok && !ro;
+    const stTag = (d) => { const k = devisState(d.statut); return `<span class="tag ${k === 'fac' || k === 'acc' ? 'okk' : k === 'ref' ? 'neu' : 'wip'}">${esc(d.statut || '—')}</span>`; };
+    const cellType = (d) => {
+      const t = typeOf(d), sg = suggestDevisType(d.objet);
+      if (!can) return t ? esc(t) : '<span class="tag urg">À classer</span>';
+      return `<div style="display:flex;gap:6px;align-items:center"><select data-dv="${esc(d.spId)}" class="${t ? '' : 'err'}" style="min-height:30px;max-width:150px"><option value="">${t ? '(vide)' : 'À classer'}</option>${DEVIS_TYPES.map((x) => `<option${x === t ? ' selected' : ''}>${x}</option>`).join('')}</select>
+        ${!t && sg.type ? `<button class="btn ghost" data-sg="${esc(d.spId)}" title="Suggestion : ${esc(sg.why)}" style="min-height:30px;padding:0 8px;font-size:12px">→ ${esc(sg.type)}</button>` : ''}</div>`;
+    };
+    el.innerHTML = `
+    <div class="stats">
+      <div class="stat"><small>Accepté + facturé</small><b>${eur(won)}</b></div>
+      <div class="stat"><small>En attente client</small><b>${eur(wait)}</b></div>
+      <div class="stat"><small>Taux de transformation</small><b>${rate === null ? '—' : rate + ' %'}</b></div>
+      <div class="stat" data-todo><small>Type à classer</small><b${todo.length ? ' style="color:var(--danger)"' : ''}>${todo.length}</b></div>
+    </div>
+    <div class="card" style="padding:0">
+      <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">
+          ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === 'dv' ? ` <b>${all.length}</b>` : ''}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
+          <input id="hq" class="hsearch" type="search" placeholder="Rechercher (n°, objet, statut…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
+          <select id="hy" class="pill" style="min-height:34px"><option value="all">Toutes les années</option>${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select>
+          <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" id="onlyTodo"${onlyTodo ? ' checked' : ''} style="accent-color:var(--pri)"> Seulement à classer</label>
+          <button class="btn" id="hx">${ic('down')}Exporter</button>
+        </div>
+      </div>
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} devis · ${esc(st.site)}${can ? '' : ' · ' + esc(ro ? 'lecture seule' : w.why)}. Les devis P2 restent sans type (non affichés dans les rapports).</p>
+      ${rows.length ? `<div style="overflow:auto"><table><thead><tr><th class="num">Date</th><th>Numéro</th><th>Objet</th><th>Statut</th><th class="num">Montant HT</th><th>Type devis</th></tr></thead><tbody>
+        ${rows.map((d) => `<tr class="${dvPending.has(d.spId) ? 'new' : ''}"><td class="num">${frDate(d.date)}</td><td>${esc(d.numero)}</td><td class="ell" title="${esc(d.objet)}">${esc(d.objet)}</td><td>${stTag(d)}</td><td class="num">${eur(d.ht)}</td><td>${cellType(d)}</td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty">${ic('list', 26)}<b>Aucun devis</b>${all.length ? 'Rien pour ce filtre.' : "Aucun devis pour ce site dans GS_Devis (champ Site). Passe par Envoi GMAO pour charger l'export Sellsy."}</div>`}
+    </div>
+    ${dvPending.size ? `<div class="savebar"><b>${dvPending.size} modification${dvPending.size > 1 ? 's' : ''}</b><span class="sp"></span><button class="btn" id="dvUndo">Annuler</button><button class="btn pri" id="dvSave">${ic('check')}Enregistrer dans SharePoint</button></div>` : ''}`;
+
+    el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { chip = b.dataset.c; draw(); }));
+    const hq = el.querySelector('#hq');
+    hq.oninput = () => { q = hq.value; const pos = hq.selectionStart; draw(); const n = el.querySelector('#hq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
+    el.querySelector('#onlyTodo').onchange = (e) => { onlyTodo = e.target.checked; draw(); };
+    const tdo = el.querySelector('[data-todo]'); if (tdo) tdo.onclick = () => { onlyTodo = true; draw(); };
+    const find = (id) => all.find((d) => String(d.spId) === id);
+    const set = (d, t) => { if ((t || '') === (d.type || '')) dvPending.delete(d.spId); else dvPending.set(d.spId, t); draw(); };
+    el.querySelectorAll('[data-dv]').forEach((x) => (x.onchange = () => set(find(x.dataset.dv), x.value)));
+    el.querySelectorAll('[data-sg]').forEach((x) => (x.onclick = () => { const d = find(x.dataset.sg); set(d, suggestDevisType(d.objet).type); }));
+    el.querySelector('#hx').onclick = () => exportCsv(rows, [['Date', (d) => frDate(d.date)], ['Numéro', (d) => d.numero], ['Objet', (d) => d.objet], ['Statut', (d) => d.statut], ['Montant HT', (d) => String(d.ht).replace('.', ',')], ['Type devis', (d) => typeOf(d)]]);
+    const u = el.querySelector('#dvUndo'); if (u) u.onclick = () => { dvPending.clear(); draw(); };
+    const sv = el.querySelector('#dvSave');
+    if (sv) sv.onclick = async () => {
+      sv.disabled = true; sv.textContent = 'Enregistrement…';
+      const ch = [...dvPending].map(([id, type]) => ({ devis: find(String(id)) || (st.devis || []).find((d) => d.spId === id), type })).filter((c) => c.devis);
+      try {
+        const done = await store.saveDevisTypes(ch);
+        done.forEach((d) => dvPending.delete(d.spId));
+        toast(`${done.length} devis enregistré${done.length > 1 ? 's' : ''}`);
+      } catch (x) {
+        ch.forEach((c) => { if ((c.devis.type || '') === (c.type || '')) dvPending.delete(c.devis.spId); });
+        toast('Arrêté : ' + x.message + ' (les devis déjà enregistrés le restent)');
+      }
+      draw();
+    };
   }
 
   /* Fiche détail ; « Modifier » bascule le tiroir en formulaire (champs du type) */
