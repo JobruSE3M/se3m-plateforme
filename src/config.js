@@ -33,4 +33,4 @@ export const LISTS = {
 /* Écritures SharePoint : ouvertes lot par lot, après le go de Joe.
    enabled = false -> aucune écriture ; sites = liste blanche des sites autorisés (vide = tous).
    gmao = Envoi GMAO (exports NouvelAtrium / Sellsy, tous sites) : fermé tant que Joe n'a pas donné son go. */
-export const WRITES = { enabled: true, sites: ['Votre site', 'CAMPUS ESSEC - 9516'], gmao: false };
+export const WRITES = { enabled: true, sites: ['Votre site', 'CAMPUS ESSEC - 9516'], gmao: true };
