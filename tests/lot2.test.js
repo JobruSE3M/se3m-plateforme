@@ -183,3 +183,25 @@ describe('Preuve de passage déposée', () => {
     expect(fake.files.length).toBe(0);
   });
 });
+
+describe('Historique : modification', () => {
+  it('saveEntry = un seul PATCH sur la ligne, Title et auteur conservés', async () => {
+    const { s, fake } = await mk('joe@se3m.fr', { enabled: true, sites: ['ESSEC'] });
+    await s.load('entries');
+    const e = { ...s.st.entries[0], operations: 'corrigé', type: 'Fait marquant', impact: 'Oui' };
+    await s.saveEntry(e);
+    const w = writesOf(fake);
+    expect(w).toHaveLength(1);
+    expect(w[0].method).toBe('PATCH');
+    expect(w[0].body.Title).toBe('old');
+    expect(w[0].body.Operations).toBe('corrigé');
+    expect(w[0].body.Impact).toBe('Oui');
+    expect(s.st.entries[0].operations).toBe('corrigé');
+  });
+  it('saveEntry refusé hors des sites ouverts', async () => {
+    const { s, fake } = await mk();
+    await s.load('entries');
+    await expect(s.saveEntry({ ...s.st.entries[0] })).rejects.toThrow();
+    expect(writesOf(fake)).toHaveLength(0);
+  });
+});

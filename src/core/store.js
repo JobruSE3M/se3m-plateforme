@@ -118,6 +118,17 @@ export function createStore(graph, email, writes = WRITES) {
     return e;
   }
 
+  /* Modification complète d'un événement (tiroir de l'Historique) : une seule ligne, tous ses champs */
+  async function saveEntry(e) {
+    guard(e.client);
+    if (!e.spId) throw new WriteError('Événement sans identifiant SharePoint.');
+    const fields = { ...entryToSP(e), ...optionalEntryFields(e, st.entryCols) };
+    await graph.updateItem(LISTS.entries.name, e.spId, fields);
+    const i = st.entries.findIndex((x) => x.spId === e.spId);
+    if (i !== -1) st.entries[i] = { ...st.entries[i], ...e };
+    return e;
+  }
+
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
@@ -140,7 +151,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, savePlanning, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, savePlanning, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

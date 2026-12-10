@@ -22,8 +22,8 @@ export const APPS = [
   },
   {
     id: 'data', label: 'Données', icon: 'database', views: [
+      { id: 'hist', label: 'Historique des données', icon: 'list' },
       { id: 'coh', label: 'Cohérence SST', icon: 'check' },
-      { id: 'hist', label: 'Historique des données', icon: 'list', lot: 3 },
       { id: 'gmao', label: 'Envoi GMAO', icon: 'up', lot: 3 },
       { id: 'import', label: 'Import historique', icon: 'down', lot: 3 },
     ],
