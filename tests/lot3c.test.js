@@ -70,3 +70,14 @@ describe('Import historique', () => {
     expect(again.dupSp).toBe(2);
   });
 });
+
+import { convertHist as _conv } from '../src/core/import-hist.js';
+describe('bâtiment par valeur client', () => {
+  it('ajoute le bâtiment à la localisation des lignes du client', () => {
+    const S = { cols: ['Date', 'Client', 'Localisation', 'Opérations'], rows: [['2026-01-05', 'ALGESSEC', '', 'A'], ['2026-01-06', 'ALGESSEC', 'Local CTA', 'B'], ['2026-01-07', 'ESSEC', 'Hall', 'C']], hdr: 0,
+      map: { Date: 'DateDebut', Client: 'Client', Localisation: 'Localisation', 'Opérations': 'Operations' }, defType: 'Fait marquant', defClient: '', copyEnd: true, valType: {}, valClient: { ALGESSEC: 'CAMPUS ESSEC - 9516', ESSEC: 'CAMPUS ESSEC - 9516' }, valBat: { ALGESSEC: 'ALGESSEC' } };
+    const o = _conv(S, { clients: ['CAMPUS ESSEC - 9516'], existing: [] });
+    expect(o.ok.map((r) => r.Localisation)).toEqual(['ALGESSEC', 'ALGESSEC – Local CTA', 'Hall']);
+    expect(o.ok.every((r) => r.Client === 'CAMPUS ESSEC - 9516')).toBe(true);
+  });
+});

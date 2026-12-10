@@ -5,9 +5,9 @@ import { ic } from '../ui/icons.js';
 import { readWorkbook, loadXlsx } from '../core/xlsx-load.js';
 import { H_TYPES, H_FIELDS, HF, hnorm, toDate, toTime, autoType, headerRow, guessMap, convertHist } from '../core/import-hist.js';
 
-const S = { wb: null, file: '', sheet: '', hdr: 0, all: [], rows: [], cols: [], map: {}, defType: 'Fait marquant', defClient: '', copyEnd: true, valType: {}, valClient: {}, out: null, msg: '', sending: false, confirm: false };
+const S = { wb: null, file: '', sheet: '', hdr: 0, all: [], rows: [], cols: [], map: {}, defType: 'Fait marquant', defClient: '', copyEnd: true, valType: {}, valClient: {}, valBat: {}, out: null, msg: '', sending: false, confirm: false };
 const memKey = () => 'histo-map:' + S.cols.map(hnorm).join('|');
-const remember = () => ls.set(memKey(), { map: S.map, defType: S.defType, defClient: S.defClient, copyEnd: S.copyEnd, valType: S.valType, valClient: S.valClient });
+const remember = () => ls.set(memKey(), { map: S.map, defType: S.defType, defClient: S.defClient, copyEnd: S.copyEnd, valType: S.valType, valClient: S.valClient, valBat: S.valBat });
 const empty = (v) => v == null || (typeof v === 'string' && v.trim() === '');
 const sel = (opts, val, attrs = '') => `<select ${attrs}>${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
 
@@ -30,7 +30,7 @@ export async function importHist(ctx) {
     const names = {};
     S.cols = Array.from({ length: width }, (_, i) => { let n = String(hd[i] == null || hd[i] === '' ? 'Colonne ' + (i + 1) : hd[i]).trim(); if (names[n]) n += ' (' + (++names[n]) + ')'; else names[n] = 1; return n; });
     S.rows = S.all.slice(S.hdr + 1).map((r) => S.cols.map((_, i) => (r[i] == null ? null : r[i])));
-    Object.assign(S, ls.get(memKey(), null) || guessMap(S.cols));
+    Object.assign(S, { valBat: {} }, ls.get(memKey(), null) || guessMap(S.cols));
     if (!S.defClient && st.site) S.defClient = st.site;
     draw();
   }
@@ -56,7 +56,7 @@ export async function importHist(ctx) {
       if (tv.length || cv.length) {
         h += `<h4>Valeurs à faire correspondre</h4><table><tbody>
           ${tv.map((v) => `<tr><td>Type « ${esc(v)} » (${o.typeVals[v]})</td><td>${sel([['', `défaut (${S.defType})`], ...H_TYPES], S.valType[v] || '', `data-vt="${esc(v)}"`)}</td></tr>`).join('')}
-          ${cv.map((v) => `<tr><td>Client « ${esc(v)} » (${o.clientVals[v]})</td><td>${sel([['', '— garder tel quel (invisible dans les écrans) —'], ...st.clients], S.valClient[v] || '', `data-vc="${esc(v)}"`)}</td></tr>`).join('')}
+          ${cv.map((v) => `<tr><td>Client « ${esc(v)} » (${o.clientVals[v]})</td><td>${sel([['', '— garder tel quel (invisible dans les écrans) —'], ...st.clients], S.valClient[v] || '', `data-vc="${esc(v)}"`)}</td><td><input data-vb="${esc(v)}" value="${esc(S.valBat[v] || '')}" placeholder="Bâtiment (optionnel)" title="Ajouté à la localisation de ces lignes" style="min-height:32px;width:180px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--surf);color:var(--ink);font:inherit"></td></tr>`).join('')}
         </tbody></table>`;
       }
       const blocked = o.ok.filter((r) => !store.canWrite(r.Client).ok).length;
@@ -91,6 +91,7 @@ export async function importHist(ctx) {
     if (q('#iHdr')) q('#iHdr').onchange = (e) => { S.hdr = Math.max(0, (+e.target.value || 1) - 1); readSheet(false); };
     el.querySelectorAll('[data-col]').forEach((s) => (s.onchange = () => { S.map[S.cols[+s.dataset.col]] = s.value; remember(); draw(); }));
     el.querySelectorAll('[data-vt]').forEach((s) => (s.onchange = () => { S.valType[s.dataset.vt] = s.value; remember(); draw(); }));
+    el.querySelectorAll('[data-vb]').forEach((i) => (i.onchange = () => { S.valBat[i.dataset.vb] = i.value.trim(); remember(); draw(); }));
     el.querySelectorAll('[data-vc]').forEach((s) => (s.onchange = () => { S.valClient[s.dataset.vc] = s.value; remember(); draw(); }));
     if (q('#iType')) q('#iType').onchange = (e) => { S.defType = e.target.value; remember(); draw(); };
     if (q('#iClient')) q('#iClient').onchange = (e) => { S.defClient = e.target.value; remember(); draw(); };

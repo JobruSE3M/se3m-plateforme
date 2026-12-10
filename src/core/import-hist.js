@@ -83,7 +83,7 @@ export function guessMap(cols) {
   cols.forEach((c) => { const n = hnorm(c), hit = H_FIELDS.find((f) => !used.has(f[0]) && f[3].includes(n)); if (hit) { map[c] = hit[0]; used.add(hit[0]); } });
   const has = (a) => cols.some((c) => a.includes(hnorm(c)));
   const defType = has(['heure d appel', 'h appel', 'symptome']) ? 'Astreinte' : has(['nom de la societe', 'nature des travaux']) ? 'Sous-traitant' : 'Fait marquant';
-  return { map, defType, defClient: '', copyEnd: true, valType: {}, valClient: {} };
+  return { map, defType, defClient: '', copyEnd: true, valType: {}, valClient: {}, valBat: {} };
 }
 
 /* S = { cols, rows, hdr, map, defType, defClient, copyEnd, valType, valClient } ; sp = { clients, existing } */
@@ -115,6 +115,8 @@ export function convertHist(S, sp) {
       res.clientVals[rawC] = (res.clientVals[rawC] || 0) + 1;
       r.Client = S.valClient[rawC] || (cl && cl[hnorm(rawC)]) || rawC;
       if (clients && !clients.includes(r.Client)) res.warn.clientUnknown++;
+      const bat = S.valBat && String(S.valBat[rawC] || '').trim();
+      if (bat) { const loc = String(r.Localisation || '').trim(); r.Localisation = !loc ? bat : hnorm(loc).includes(hnorm(bat)) ? loc : `${bat} – ${loc}`; }
     }
     if (!r.DateFin && S.copyEnd) r.DateFin = r.DateDebut;
     if (r.Impact == null) r.Impact = 'Non';
