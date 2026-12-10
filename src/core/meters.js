@@ -91,14 +91,30 @@ export function coverage(X, m, period) {
   return { general: g, sub: s, unknown: Math.round((g - s) * 100) / 100, pct: Math.round((100 * s) / g * 10) / 10 };
 }
 /* Total d'une énergie pour un site : les généraux s'il y en a, sinon les compteurs non rattachés */
-export function energyTotal(X, site, energy, period) {
+export function energyTotal(X, site, energy, period, skip = null) {
   const list = X.meters.filter((m) => m.clientId === site && m.energyType === energy);
   const gens = list.filter((m) => m.isGeneral);
   const linked = new Set(gens.flatMap(linkedOf));
   const src = gens.length ? gens : list.filter((m) => !linked.has(m.id));
   let t = 0, any = false;
-  src.forEach((m) => { const c = chartConso(X, m, period); if (c != null) { t += c; any = true; } });
+  src.forEach((m) => { if (skip && skip.has(m.id + '|' + period)) return; const c = chartConso(X, m, period); if (c != null) { t += c; any = true; } });
   return any ? Math.round(t * 100) / 100 : null;
+}
+
+/* Consos aberrantes d'une liste de compteurs sur des mois donnés : négative (index qui recule) ou
+   > `factor` × médiane des consos positives du compteur (saut d'index, ligne décalée). Clé 'id|période'. */
+export function anomalies(X, list, periods, factor = 5) {
+  const out = new Map();
+  list.forEach((m) => {
+    const vals = periods.map((p) => ({ p, c: chartConso(X, m, p) })).filter((v) => v.c != null);
+    const pos = vals.map((v) => v.c).filter((c) => c > 0).sort((a, b) => a - b);
+    const med = pos.length >= 3 ? pos[Math.floor(pos.length / 2)] : null;
+    vals.forEach(({ p, c }) => {
+      if (c < 0) out.set(m.id + '|' + p, { m, p, c, kind: 'neg' });
+      else if (med && c > factor * med) out.set(m.id + '|' + p, { m, p, c, kind: 'spike', med });
+    });
+  });
+  return out;
 }
 
 /* ---------- contrôles de saisie ---------- */

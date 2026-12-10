@@ -102,3 +102,18 @@ describe('fiche compteur (4d) et import (4b) côté store', () => {
     await expect(s.importMeters('Autre', plan)).rejects.toThrow();
   });
 });
+
+import { anomalies } from '../src/core/meters.js';
+describe('anomalies de conso', () => {
+  it('écarte un index qui recule et un saut', () => {
+    const meters = [{ id: 'a', clientId: 'S', energyType: 'EAU FROIDE', unit: 'm³', isGeneral: false, isCalculated: false, linkedMeters: [] }];
+    const idx = { '2026-01-01': 100, '2026-02-01': 110, '2026-03-01': 120, '2026-04-01': 2000, '2026-05-01': 2010, '2026-06-01': 1500, '2026-07-01': 1510 };
+    const readings = Object.entries(idx).map(([period, indexValue]) => ({ meterId: 'a', period, indexValue }));
+    const X = energyIndex({ meters, readings, generalConsumptions: [] });
+    const P = Object.keys(idx);
+    const AN = anomalies(X, meters, P);
+    expect([...AN.keys()].sort()).toEqual(['a|2026-04-01', 'a|2026-06-01']);
+    expect(energyTotal(X, 'S', 'EAU FROIDE', '2026-04-01', AN)).toBe(null);
+    expect(energyTotal(X, 'S', 'EAU FROIDE', '2026-05-01', AN)).toBe(10);
+  });
+});

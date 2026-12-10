@@ -2,7 +2,7 @@
    tableau par compteur du mois choisi. Lecture seule : les chiffres viennent des relevés (GS_Readings) et des
    consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite. */
 import { esc, nf } from '../ui/dom.js';
-import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, anomalies, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ML = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -17,13 +17,13 @@ let bat = 'all';
 export const delta = (n, n1) => (n == null || n1 == null || n1 === 0 ? null : r1((100 * (n - n1)) / Math.abs(n1)));
 
 /* Série N / N-1 sur 12 mois glissants se terminant à `end` */
-export function series(X, site, en, endP) {
-  return lastPeriods(endP, 12).map((p) => ({ p, n: energyTotal(X, site, en, p), n1: energyTotal(X, site, en, addMonths(p, -12)) }));
+export function series(X, site, en, endP, skip = null) {
+  return lastPeriods(endP, 12).map((p) => ({ p, n: energyTotal(X, site, en, p, skip), n1: energyTotal(X, site, en, addMonths(p, -12), skip) }));
 }
 
 /* Dernier mois qui a une conso pour l'énergie (sinon le mois en cours) */
-export function lastFilled(X, site, en, from) {
-  for (let i = 0; i < 24; i++) { const p = addMonths(from, -i); if (energyTotal(X, site, en, p) != null) return p; }
+export function lastFilled(X, site, en, from, skip = null) {
+  for (let i = 0; i < 24; i++) { const p = addMonths(from, -i); if (energyTotal(X, site, en, p, skip) != null) return p; }
   return from;
 }
 
@@ -71,8 +71,10 @@ export async function conso(ctx) {
     if (!ens.includes(energy)) { energy = ens[0]; end = null; }
     const list = mine.filter((m) => m.energyType === energy);
     const unit = (list[0] && list[0].unit) || DEFAULT_UNIT[energy] || '';
-    if (!end) end = lastFilled(X, st.site, energy, periodOf(new Date()));
-    const S = series(X, st.site, energy, end);
+    const AN = anomalies(X, list, lastPeriods(periodOf(new Date()), 36));
+    if (!end) end = lastFilled(X, st.site, energy, periodOf(new Date()), AN);
+    const S = series(X, st.site, energy, end, AN);
+    const anList = [...AN.values()].sort((a, b) => b.p.localeCompare(a.p));
     const last = S[S.length - 1];
     const y0 = end.slice(0, 4) + '-01-01';
     const ytd = S.filter((s) => s.p >= y0);
@@ -81,7 +83,8 @@ export async function conso(ctx) {
     const gens = list.filter((m) => m.isGeneral && linkedOf(m).length);
     const cov = gens.map((g) => coverage(X, g, end)).filter((c) => c.pct != null);
     const covPct = cov.length ? r1((100 * cov.reduce((a, c) => a + c.sub, 0)) / cov.reduce((a, c) => a + c.general, 0)) : null;
-    const rows = list.map((m) => { const n = chartConso(X, m, end), n1 = chartConso(X, m, addMonths(end, -12)); return { m, n, n1, d: delta(n, n1) }; })
+    const cc = (m, p) => (AN.has(m.id + '|' + p) ? null : chartConso(X, m, p));
+    const rows = list.map((m) => { const n = cc(m, end), n1 = cc(m, addMonths(end, -12)); return { m, n, n1, d: delta(n, n1), bad: AN.get(m.id + '|' + end) }; })
       .sort((a, b) => (b.m.isGeneral - a.m.isGeneral) || ((b.n || 0) - (a.n || 0)));
     const fmt = (v) => (v == null ? '—' : `${nf(v)} ${esc(unit)}`);
 
@@ -92,6 +95,9 @@ export async function conso(ctx) {
       ${bats.length ? `<select id="cB" class="pill" style="min-height:34px" aria-label="Bâtiment"><option value="all">Tous les bâtiments</option>${bats.map((b) => `<option value="${esc(b)}"${b === bat ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="${NO_BAT}"${bat === NO_BAT ? ' selected' : ''}>Sans bâtiment (reste du site)</option></select>` : ''}
       <div style="flex-basis:100%;display:flex;gap:6px;overflow:auto">${ens.map((e) => `<button class="btn${e === energy ? ' pri' : ' ghost'}" data-en="${esc(e)}">${esc(ENERGY_LABEL[e] || e)}</button>`).join('')}</div>
     </div>
+    ${anList.length ? `<div class="card" style="margin-top:14px;border-left:3px solid var(--warn, #c98a00)"><b>${anList.length} conso${anList.length > 1 ? 's' : ''} incohérente${anList.length > 1 ? 's' : ''} écartée${anList.length > 1 ? 's' : ''} des totaux</b>
+      <div class="muted" style="font-size:12.5px;margin:4px 0 6px">Index qui recule ou saut &gt; 5 × la conso habituelle (souvent une ligne décalée à l'import). Corrige l'index dans Données › Historique › Compteurs.</div>
+      <div style="font-size:12.5px;display:grid;gap:2px">${anList.slice(0, 8).map((a) => `<div>${MC[mo(a.p)]} ${a.p.slice(0, 4)} · ${esc(a.m.name)} : <b>${nf(a.c)} ${esc(unit)}</b>${a.kind === 'neg' ? ' (index en baisse)' : ` (habituel ≈ ${nf(a.med)})`}</div>`).join('')}${anList.length > 8 ? `<div class="muted">… et ${anList.length - 8} autre(s)</div>` : ''}</div></div>` : ''}
     <div class="grid g3" style="margin-top:14px">
       <div class="card kpi"><small>${ML[mo(end)]} ${end.slice(0, 4)}</small><b>${fmt(last.n)}</b><span class="v">${varTag(delta(last.n, last.n1))} <span class="muted">vs ${ML[mo(end)]} ${Number(end.slice(0, 4)) - 1}</span></span></div>
       <div class="card kpi"><small>Cumul ${end.slice(0, 4)} (janv. → ${MC[mo(end)]})</small><b>${ytd.some((s) => s.n != null) ? fmt(r1(sumN)) : '—'}</b><span class="v">${ytdOk ? varTag(delta(sumN, sumN1)) : '<span class="muted">N-1 incomplet</span>'} <span class="muted">vs même période N-1</span></span></div>
@@ -103,7 +109,7 @@ export async function conso(ctx) {
     </div>
     <div class="card" style="margin-top:14px;padding:0;overflow:auto">
       <table><thead><tr><th>Compteur</th><th class="num">${MC[mo(end)]} ${end.slice(0, 4)}</th><th class="num">${MC[mo(end)]} ${Number(end.slice(0, 4)) - 1}</th><th class="num">Écart</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr><td>${r.m.isGeneral ? '<b>' + esc(r.m.name) + '</b>' : esc(r.m.name)}</td><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td><td class="num">${varTag(r.d)}</td></tr>`).join('')}</tbody></table>
+      <tbody>${rows.map((r) => `<tr><td>${r.m.isGeneral ? '<b>' + esc(r.m.name) + '</b>' : esc(r.m.name)}</td><td class="num">${r.bad ? `<span class="urg" title="Conso incohérente écartée">${nf(r.bad.c)} ?</span>` : fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td><td class="num">${varTag(r.d)}</td></tr>`).join('')}</tbody></table>
     </div>`;
     const box = el.querySelector('#cChart');
     if (box && !box.innerHTML) box.innerHTML = chart(S, unit, box.clientWidth || 720);
