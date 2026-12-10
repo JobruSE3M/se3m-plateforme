@@ -234,6 +234,14 @@ export function createStore(graph, email, writes = WRITES) {
     return m;
   }
 
+  /* Déplacer des compteurs vers un autre site : PATCH ClientId seul, ligne par ligne (les relevés suivent par MeterId) */
+  async function moveMeters(list, toSite, onProgress) {
+    if (st.realRole !== 'admin' || st.previewRs) throw new WriteError('Réservé aux administrateurs.');
+    guard(toSite);
+    list.forEach((m) => guard(m.clientId));
+    return runPool(list.map((m) => ({ key: m.name, run: async () => { await graph.updateItem(LISTS.meters.name, m.spId, { ClientId: toSite }); m.clientId = toSite; } })), 4, onProgress);
+  }
+
   /* Import d'historique compteurs (4b) : crée les compteurs manquants puis les relevés, ligne par ligne.
      Les valeurs différentes ne sont mises à jour que si elles sont dans plan.updates (choix explicite). Aucune suppression. */
   async function importMeters(site, plan, onProgress) {
@@ -284,7 +292,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

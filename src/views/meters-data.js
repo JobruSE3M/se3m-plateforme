@@ -42,6 +42,7 @@ export async function metersData(ctx) {
           <input id="kq" class="hsearch" type="search" placeholder="Rechercher un compteur" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
           ${bats.length ? sel([['all', 'Tous les bâtiments'], ...bats, [NO_BAT, 'Sans bâtiment']], bat, 'id="kb" class="pill" style="min-height:34px"') : ''}
           <span class="sp"></span>
+          ${isAdmin && list.length ? `<button class="btn" id="kMove" title="Changer le site des ${list.length} compteurs affichés">${ic('send')}Déplacer (${list.length})</button>` : ''}
           ${isAdmin ? `<button class="btn pri" id="kAdd"${w.ok ? '' : ` disabled title="${esc(w.why)}"`}>${ic('plus')}Compteur</button>` : ''}
         </div>
       </div>
@@ -61,6 +62,29 @@ export async function metersData(ctx) {
     if (el.querySelector('#kb')) el.querySelector('#kb').onchange = (e) => { bat = e.target.value; draw(); };
     if (el.querySelector('#kAdd')) el.querySelector('#kAdd').onclick = () => card(null);
     el.querySelectorAll('[data-k]').forEach((r) => (r.onclick = () => card(st.meters.find((m) => m.id === r.dataset.k))));
+    if (el.querySelector('#kMove')) el.querySelector('#kMove').onclick = () => moveCard(list);
+  }
+
+  /* Déplacer les compteurs filtrés vers un autre site (ClientId) */
+  function moveCard(list, msg = '') {
+    const targets = st.clients.filter((c) => c !== st.site);
+    openDrawer(`<h2 style="margin:0 0 4px">Déplacer ${list.length} compteur(s)</h2><p class="muted" style="margin:0 0 14px">De ${esc(st.site)} vers un autre site. Seul le site du compteur change ; ses relevés le suivent. Rien n'est supprimé.</p>
+      ${msg ? `<p class="ferr" style="font-size:12.5px">${esc(msg)}</p>` : ''}
+      <div class="f"><label for="k_to">Site de destination</label><select id="k_to"><option value="">— choisir —</option>${targets.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
+      <div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px">${list.map((m) => esc(m.name)).join('<br>')}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn pri" id="kGo">${ic('send')}Déplacer</button></div>`);
+    const D = document.querySelector('#drawer');
+    D.querySelector('#kGo').onclick = async () => {
+      const to = D.querySelector('#k_to').value;
+      if (!to) return moveCard(list, 'Choisis le site de destination.');
+      const w = store.canWrite(to); if (!w.ok) return moveCard(list, w.why);
+      const clash = list.filter((m) => st.meters.some((o) => o.clientId === to && hn(o.name) === hn(m.name)));
+      if (clash.length) return moveCard(list, `${clash.length} compteur(s) portent déjà le même nom sur ${to} (ex. ${clash[0].name}) : rien n'a été déplacé.`);
+      const b = D.querySelector('#kGo'); b.disabled = true; b.textContent = 'Déplacement…';
+      setSp('load');
+      try { const r = await store.moveMeters(list, to); setSp(r.ko.length ? 'err' : 'ok'); toast(`${r.ok} compteur(s) déplacé(s) vers ${to}${r.ko.length ? `, ${r.ko.length} erreur(s)` : ''}`); document.querySelector('#drawer').classList.remove('open'); draw(); }
+      catch (e) { setSp('err'); moveCard(list, e.message); }
+    };
   }
 
   /* Fiche : infos modifiables + historique des index */

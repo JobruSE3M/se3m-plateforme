@@ -19,7 +19,7 @@ export async function meterImport(ctx) {
   try { await Promise.all([store.load('meters'), store.load('readings')]); setSp('ok'); }
   catch (e) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Compteurs illisibles</b>${esc(e.message)}</div>`; return; }
   if (!isCurrent()) return;
-  if (!S.site) S.site = st.site || '';
+  S.site = st.site || ''; // toujours le site choisi en haut de l'écran
   const isAdmin = store.role === 'admin';
 
   function readSheet() {
@@ -34,7 +34,7 @@ export async function meterImport(ctx) {
       <label class="drop" id="mDrop" tabindex="0"><input type="file" id="mIn" accept=".xlsx,.xls,.xlsm,.csv" hidden>${ic('down')}<span><b>${esc(S.file || 'Glisse le fichier ici')}</b><small class="muted">${S.file ? 'clique pour en choisir un autre' : 'ou clique pour le choisir (.xlsx, .csv)'}</small></span></label>`;
     if (S.wb) {
       h += `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">Feuille ${sel(S.wb.SheetNames, S.sheet, 'id="mSheet" class="pill"')}
-        Site ${sel([['', '— choisir —'], ...st.clients], S.site, 'id="mSite" class="pill"')}
+        Site <b>${esc(S.site || '—')}</b> <small class="muted">(sélecteur du haut)</small>
         Préfixe bâtiment <input id="mPre" value="${esc(S.prefix)}" placeholder="ex. ALEGESSEC (optionnel)" title="Ajouté devant le nom des compteurs créés : sert au filtre Bâtiment" style="min-height:34px;width:200px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surf);color:var(--ink);font:inherit"></div>`;
       const d = S.det;
       if (d && d.error) h += `<p class="ferr">${esc(d.error)}</p>`;
@@ -69,7 +69,7 @@ export async function meterImport(ctx) {
       </tbody></table></div>
       ${!w.ok ? `<p class="ferr">${esc(w.why)}</p>` : ''}
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px">
-        ${S.confirm ? `<button class="btn" id="mNo">Annuler</button><button class="btn pri" id="mGo">Confirmer : ${P.newMeters.length} compteur(s), ${nf(P.creates.length)} relevé(s)${nUpd ? `, ${nUpd} remplacement(s)` : ''}</button>`
+        ${S.confirm ? `<button class="btn" id="mNo">Annuler</button><button class="btn pri" id="mGo">Confirmer : ${P.newMeters.length} compteur(s), ${nf(P.creates.length)} relevé(s) sur ${esc(S.site)}${nUpd ? `, ${nUpd} remplacement(s)` : ''}</button>`
           : `<button class="btn pri" id="mSend"${isAdmin && w.ok && total > 0 && !S.sending ? '' : ' disabled'} title="${isAdmin ? '' : 'Réservé aux administrateurs'}">${ic('up')}Importer dans SharePoint</button>`}
       </div>`;
     return h;
@@ -83,7 +83,6 @@ export async function meterImport(ctx) {
     dz.addEventListener('dragleave', () => dz.classList.remove('over'));
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) load(f); });
     if (q('#mSheet')) q('#mSheet').onchange = (e) => { S.sheet = e.target.value; readSheet(); };
-    if (q('#mSite')) q('#mSite').onchange = (e) => { S.site = e.target.value; S.edits = {}; S.confirm = false; draw(); };
     if (q('#mPre')) q('#mPre').onchange = (e) => { S.prefix = e.target.value.trim(); S.edits = {}; draw(); };
     if (q('#mOver')) q('#mOver').onchange = (e) => { S.overwrite = e.target.checked; draw(); };
     const ed = (k) => (S.edits[k] = S.edits[k] || {});
