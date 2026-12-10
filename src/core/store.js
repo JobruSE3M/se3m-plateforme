@@ -3,6 +3,7 @@ import { LISTS, WRITES } from '../config.js';
 import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
 import { roleOf, sitesFor } from './roles.js';
 import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
+import { meterFromSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
 
 export class WriteError extends Error {}
 
@@ -24,6 +25,9 @@ export function createStore(graph, email, writes = WRITES) {
       .sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || '')),
     planning: (it) => planningFromSP(it, () => ({ employees: [], cells: {} })),
     planningSst: (it) => planningFromSP(it, () => ({ ssts: [], cells: {} })),
+    meters: (it) => it.map((i) => meterFromSP(i.id, i.fields)),
+    readings: (it) => it.map((i) => readingFromSP(i.id, i.fields)).filter((r) => r.meterId && r.period),
+    generalConsumptions: (it) => it.map((i) => gcFromSP(i.id, i.fields)),
     devis: (it) => it.map((i) => devisFromSP(i.id, i.fields)).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
 
@@ -196,6 +200,32 @@ export function createStore(graph, email, writes = WRITES) {
     return { ...res, refused: items.length - allowed.length };
   }
 
+  /* ---------- Compteurs : un relevé = une ligne (création ou mise à jour), comme GSite ---------- */
+  async function upsertReading(meter, period, indexValue) {
+    guard(meter.clientId);
+    const p = normPeriod(period);
+    const list = st.readings || [];
+    const ex = list.find((r) => r.meterId === meter.id && r.period === p);
+    const r = { id: ex ? ex.id : readingId(meter.id, p), meterId: meter.id, period: p, indexValue: Number(indexValue), userId: st.email };
+    if (ex && ex.spId) { await graph.updateItem(LISTS.readings.name, ex.spId, { IndexValue: r.indexValue, UserId: r.userId }); Object.assign(ex, r); return ex; }
+    const res = await graph.createItem(LISTS.readings.name, readingToSP(r));
+    const saved = { ...r, spId: res.id };
+    st.readings = [...list, saved];
+    return saved;
+  }
+  async function upsertGeneralConsumption(meter, period, value) {
+    guard(meter.clientId);
+    const p = normPeriod(period);
+    const list = st.generalConsumptions || [];
+    const ex = list.find((g) => g.meterId === meter.id && g.period === p);
+    if (ex && ex.spId) { await graph.updateItem(LISTS.generalConsumptions.name, ex.spId, { ConsumptionValue: Number(value) }); ex.consumptionValue = Number(value); return ex; }
+    const f = { Title: gcId(meter.id, p), MeterId: meter.id, ClientId: meter.clientId, Period: p, ConsumptionValue: Number(value) };
+    const res = await graph.createItem(LISTS.generalConsumptions.name, f);
+    const saved = { spId: res.id, id: f.Title, meterId: meter.id, clientId: meter.clientId, period: p, consumptionValue: Number(value) };
+    st.generalConsumptions = [...list, saved];
+    return saved;
+  }
+
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
@@ -218,7 +248,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

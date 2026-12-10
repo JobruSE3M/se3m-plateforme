@@ -1,0 +1,118 @@
+/* Compteurs (lot 4) : même modèle et mêmes calculs que GSite (src/modules/api.js, energy-calc.js),
+   pour que les deux outils restent compatibles.
+   GS_Meters : Title (id), ClientId (= nom du site), Name, EnergyType, Unit, IsGeneral, IsDecreasing, IsCalculated, LinkedMeters (JSON)
+   GS_Readings : Title, MeterId, Period (1er du mois), IndexValue, UserId — un index par compteur et par mois
+   GS_GeneralConsumptions : Title, MeterId, ClientId, Period, ConsumptionValue */
+export const ENERGY_TYPES = ['ELECTRICITE', 'GAZ', 'CHALEUR/FROID', 'EAU FROIDE', 'EAU INCENDIE', 'ECS', 'FIOUL/GNR'];
+export const ENERGY_LABEL = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR' };
+export const DEFAULT_UNIT = { ELECTRICITE: 'kWh', GAZ: 'm³', 'CHALEUR/FROID': 'MWh', 'EAU FROIDE': 'm³', 'EAU INCENDIE': 'm³', ECS: 'm³', 'FIOUL/GNR': 'Litres' };
+
+const bool = (v) => v === true || v === 1 || /^(true|oui|yes|1)$/i.test(String(v ?? ''));
+const boolOpt = (v) => (v === undefined || v === null || v === '' ? null : bool(v));
+export function normPeriod(raw) {
+  if (!raw) return '';
+  const s = String(raw);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    // Graph renvoie une date UTC : « 2026-10-31T23:00:00Z » = 1er novembre à Paris
+    if (/T2[2-3]:00:00Z$/.test(s)) { const d = new Date(new Date(s).getTime() + 3 * 36e5); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`; }
+    return s.slice(0, 8) + '01';
+  }
+  const d = new Date(s);
+  return isNaN(d) ? s : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
+export function meterFromSP(id, f) {
+  let linked = [];
+  try { linked = JSON.parse(f.LinkedMeters || '[]'); } catch (e) { linked = []; }
+  return {
+    spId: id, id: f.Title || '', clientId: f.ClientId || '', name: f.Name || '', energyType: f.EnergyType || 'ELECTRICITE',
+    unit: f.Unit || 'kWh', isGeneral: bool(f.IsGeneral), isDecreasing: bool(f.IsDecreasing), isCalculated: boolOpt(f.IsCalculated),
+    linkedMeters: Array.isArray(linked) ? linked : [],
+  };
+}
+export function meterToSP(m) {
+  const f = { Title: m.id, ClientId: m.clientId || '', Name: m.name || '', EnergyType: m.energyType || 'ELECTRICITE', Unit: m.unit || 'kWh', IsGeneral: !!m.isGeneral, IsDecreasing: !!m.isDecreasing, IsCalculated: !!m.isGeneral && m.isCalculated !== false };
+  if (m.linkedMeters && m.linkedMeters.length) f.LinkedMeters = JSON.stringify(m.linkedMeters);
+  return f;
+}
+export const readingFromSP = (id, f) => ({ spId: id, id: f.Title || '', meterId: f.MeterId || '', period: normPeriod(f.Period), indexValue: Number(f.IndexValue), userId: f.UserId || '' });
+export const readingId = (meterId, period) => 'reading_' + String(meterId).replace(/[^a-zA-Z0-9_]/g, '_') + '_' + normPeriod(period).replace(/-/g, '');
+export const readingToSP = (r) => ({ Title: r.id || readingId(r.meterId, r.period), MeterId: r.meterId, Period: normPeriod(r.period), IndexValue: Number(r.indexValue), UserId: r.userId || '' });
+export const gcFromSP = (id, f) => ({ spId: id, id: f.Title || '', meterId: f.MeterId || '', clientId: f.ClientId || '', period: normPeriod(f.Period), consumptionValue: Number(f.ConsumptionValue) });
+export const gcId = (meterId, period) => 'gc_' + String(meterId).replace(/[^a-zA-Z0-9._-]/g, '_') + '_' + normPeriod(period).replace(/-/g, '');
+
+/* ---------- périodes ---------- */
+export const periodOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+export function addMonths(period, n) {
+  const [y, m] = period.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return periodOf(d);
+}
+export const prevPeriod = (p) => addMonths(p, -1);
+export const lastPeriods = (end, n) => Array.from({ length: n }, (_, i) => addMonths(end, i - n + 1));
+
+/* ---------- index de calcul ---------- */
+export function energyIndex({ meters, readings, generalConsumptions = [] }) {
+  const R = new Map(), G = new Map(), byId = new Map(meters.map((m) => [m.id, m]));
+  readings.forEach((r) => R.set(r.meterId + '|' + r.period, r));
+  generalConsumptions.forEach((g) => G.set(g.meterId + '|' + g.period, g));
+  return { meters, readings, R, G, byId };
+}
+export const indexOf = (X, meterId, period) => { const r = X.R.get(meterId + '|' + period); return r && !isNaN(r.indexValue) ? r.indexValue : null; };
+export function calcConso(curr, prev, decreasing) {
+  if (curr == null || prev == null || isNaN(curr) || isNaN(prev)) return null;
+  return Math.round((decreasing ? prev - curr : curr - prev) * 100) / 100;
+}
+/* Conso d'un compteur = index du mois − index du mois précédent (inverse si décroissant) */
+export const meterConso = (X, m, period) => calcConso(indexOf(X, m.id, period), indexOf(X, m.id, prevPeriod(period)), m.isDecreasing);
+export const linkedOf = (m) => (m && m.isGeneral ? [...new Set((m.linkedMeters || []).filter(Boolean))] : []);
+export function isCalculated(m) {
+  if (!m || !m.isGeneral) return false;
+  if (m.isCalculated === true) return true;
+  if (m.isCalculated === false) return false;
+  return linkedOf(m).length > 0;
+}
+export function sumLinked(X, m, period) {
+  let t = 0, any = false;
+  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = meterConso(X, s, period); if (c != null) { t += c; any = true; } });
+  return any ? Math.round(t * 100) / 100 : null;
+}
+/* Conso « affichée » d'un compteur : conso générale stockée > calculée (Σ liés) > index */
+export function chartConso(X, m, period) {
+  if (m.isGeneral) { const g = X.G.get(m.id + '|' + period); if (g && !isNaN(g.consumptionValue)) return Math.round(g.consumptionValue * 100) / 100; }
+  if (isCalculated(m)) return sumLinked(X, m, period);
+  return meterConso(X, m, period);
+}
+/* Part non sous-comptée d'un général relevé : général − Σ liés */
+export function coverage(X, m, period) {
+  const g = chartConso(X, m, period);
+  const s = linkedOf(m).length ? sumLinked(X, m, period) : null;
+  if (g == null || s == null || g <= 0 || isCalculated(m)) return { general: g, sub: s, unknown: null, pct: null };
+  return { general: g, sub: s, unknown: Math.round((g - s) * 100) / 100, pct: Math.round((100 * s) / g * 10) / 10 };
+}
+/* Total d'une énergie pour un site : les généraux s'il y en a, sinon les compteurs non rattachés */
+export function energyTotal(X, site, energy, period) {
+  const list = X.meters.filter((m) => m.clientId === site && m.energyType === energy);
+  const gens = list.filter((m) => m.isGeneral);
+  const linked = new Set(gens.flatMap(linkedOf));
+  const src = gens.length ? gens : list.filter((m) => !linked.has(m.id));
+  let t = 0, any = false;
+  src.forEach((m) => { const c = chartConso(X, m, period); if (c != null) { t += c; any = true; } });
+  return any ? Math.round(t * 100) / 100 : null;
+}
+
+/* ---------- contrôles de saisie ---------- */
+export const DRIFT_FACTOR = 2;
+export function checkIndex(X, m, period, value, factor = DRIFT_FACTOR) {
+  if (value == null || value === '' || isNaN(value)) return null;
+  const prev = indexOf(X, m.id, prevPeriod(period));
+  if (prev == null) return { state: 'first', conso: null };
+  const conso = calcConso(Number(value), prev, m.isDecreasing);
+  if (conso < 0) return { state: 'incoherent', conso, prev };
+  const hist = lastPeriods(prevPeriod(period), 12).map((p) => meterConso(X, m, p)).filter((c) => c != null && c >= 0);
+  if (hist.length >= 3) {
+    const avg = hist.reduce((a, b) => a + b, 0) / hist.length;
+    if (avg > 0 && conso > factor * avg) return { state: 'drift', conso, prev, avg: Math.round(avg * 100) / 100 };
+  }
+  return { state: 'ok', conso, prev };
+}

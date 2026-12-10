@@ -1,6 +1,28 @@
 /* Jeu de données de DÉMONSTRATION (fictif) pour ?demo=1 : aucune donnée réelle. */
 const d = new Date();
 const iso = (x) => x.toISOString().slice(0, 10);
+/* Compteurs fictifs : 14 mois de relevés jusqu'au mois dernier (le mois en cours reste à relever) */
+const DM = (id, name, energyType, unit, o = {}) => ({ Title: id, ClientId: 'Site Démo A', Name: name, EnergyType: energyType, Unit: unit, IsGeneral: false, IsDecreasing: false, ...o });
+const DEMO_METERS = [
+  DM('demo_elec_gen', 'TGBT général', 'ELECTRICITE', 'kWh', { IsGeneral: true, IsCalculated: false, LinkedMeters: JSON.stringify(['demo_elec_cta', 'demo_elec_ecl']) }),
+  DM('demo_elec_cta', 'Départ CTA', 'ELECTRICITE', 'kWh'),
+  DM('demo_elec_ecl', 'Éclairage parking', 'ELECTRICITE', 'kWh'),
+  DM('demo_eau_gen', 'Eau froide général', 'EAU FROIDE', 'm³', { IsGeneral: true, IsCalculated: false }),
+  DM('demo_gaz', 'Gaz chaufferie', 'GAZ', 'm³'),
+];
+const DEMO_READINGS = [];
+{
+  const base = { demo_elec_gen: [120000, 9000], demo_elec_cta: [40000, 3500], demo_elec_ecl: [8000, 1200], demo_eau_gen: [3000, 140], demo_gaz: [52000, 2600] };
+  Object.entries(base).forEach(([id, [start, step]]) => {
+    let v = start;
+    for (let k = 14; k >= 1; k--) {
+      const p = new Date(d.getFullYear(), d.getMonth() - k, 1);
+      const winter = [0, 1, 2, 10, 11].includes(p.getMonth());
+      v += Math.round(step * (id === 'demo_gaz' ? (winter ? 1.8 : 0.3) : 1) * (0.9 + ((k * 7) % 5) / 20));
+      DEMO_READINGS.push({ Title: `reading_${id}_${iso(p).slice(0, 7).replace('-', '')}01`, MeterId: id, Period: iso(new Date(Date.UTC(p.getFullYear(), p.getMonth(), 1))), IndexValue: v });
+    }
+  });
+}
 const ago = (n) => iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n));
 const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
@@ -29,7 +51,7 @@ export const DEMO_LISTS = {
   ],
   GS_Planning: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ employees: ['Agent démo 1', 'Agent démo 2', 'Agent démo 3'], cells: { ['0_' + dayKey]: '2', ['1_' + dayKey]: '5', ['2_' + dayKey]: '20' } }) }],
   GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F', ['1_' + lateKey]: 'R', ['0_' + k3]: 'F', ['1_' + k5]: 'F' } }) }],
-  GS_Meters: [], GS_Readings: [], GS_Devis: [
+  GS_Meters: DEMO_METERS, GS_Readings: DEMO_READINGS, GS_GeneralConsumptions: [], GS_Devis: [
     { Title: 'dv1', Numero: 'DEV-0101', Objet: 'Remplacement de 12 BAES hall B', Statut: 'Accepté', Client: 'Client démo', DateDevis: ago(20), MontantHT: 1840, Site: 'Site Démo A', Typedevis: '' },
     { Title: 'dv2', Numero: 'DEV-0102', Objet: 'Relamping LED parking niveau -1', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(15), MontantHT: 6200, Site: 'Site Démo A', Typedevis: '' },
     { Title: 'dv3', Numero: 'DEV-0103', Objet: 'Remplacement pompe double ECS', Statut: 'Facturé', Client: 'Client démo', DateDevis: ago(40), MontantHT: 3150, Site: 'Site Démo A', Typedevis: 'Fonctionnement' },

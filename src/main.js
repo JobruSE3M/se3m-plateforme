@@ -15,6 +15,8 @@ import { coherence } from './views/coherence.js';
 import { history } from './views/history.js';
 import { gmao } from './views/gmao.js';
 import { importHist } from './views/import.js';
+import { ronde } from './views/ronde.js';
+import { conso } from './views/conso.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -63,7 +65,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'site:admin': withGraph(admin), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'site:admin': withGraph(admin), placeholder },
   });
 }
 

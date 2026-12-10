@@ -23,6 +23,7 @@ export const LISTS = {
   planningSst: { name: 'GS_PlanningSst', lot: 1, label: 'Planning sous-traitants' },
   meters: { name: 'GS_Meters', lot: 4, label: 'Parc compteurs' },
   readings: { name: 'GS_Readings', lot: 4, label: 'Relevés compteurs' },
+  generalConsumptions: { name: 'GS_GeneralConsumptions', lot: 4, label: 'Consos des généraux' },
   devis: { name: 'GS_Devis', lot: 3, label: 'Devis (Sellsy)' },
   gmaoCorr: { name: 'GS_Gmao_Corr', lot: 3, label: 'DI correctif (NouvelAtrium)' },
   gmaoPrev: { name: 'GS_Gmao_Prev', lot: 3, label: 'Préventif O.E.P. (NouvelAtrium)' },
