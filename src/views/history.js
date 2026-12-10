@@ -2,6 +2,7 @@
    Puces par type, recherche, année, colonnes selon le type, fiche + modification dans le tiroir, export Excel (CSV). */
 import { esc, frDate, toast as toastFn } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
+import { meterGrid } from './meter-grid.js';
 import { readOnly } from '../core/roles.js';
 import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, DEVIS_TYPES, devisState, suggestDevisType } from '../core/lists.js';
 
@@ -79,6 +80,7 @@ export async function history(ctx) {
 
   function draw() {
     if (chip === 'dv') return drawDevis();
+    if (chip === 'cp') return drawMeters();
     const all = mine();
     const years = [...new Set(all.map((e) => e.dateDebut.slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
@@ -94,7 +96,8 @@ export async function history(ctx) {
           ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants']]
             .map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l} <b>${cnt(k)}</b></button>`).join('')}
           <button class="btn${chip === 'dv' ? ' pri' : ' ghost'}" data-c="dv" style="min-height:32px;padding:0 10px;white-space:nowrap">Devis${st.devis && st.devis.length ? ` <b>${devisOf().length}</b>` : ''}</button>
-          ${['DI correctif', 'Préventif', 'Compteurs'].map((l) => `<button class="btn ghost" disabled title="Arrive avec le lot 3b / 4" style="min-height:32px;padding:0 10px;white-space:nowrap;opacity:.5">${l}</button>`).join('')}
+          <button class="btn${chip === 'cp' ? ' pri' : ' ghost'}" data-c="cp" style="min-height:32px;padding:0 10px;white-space:nowrap">Compteurs</button>
+          ${['DI correctif', 'Préventif'].map((l) => `<button class="btn ghost" disabled title="Arrive avec le lot 3b / 4" style="min-height:32px;padding:0 10px;white-space:nowrap;opacity:.5">${l}</button>`).join('')}
         </div>
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
         <input id="hq" class="hsearch" type="search" placeholder="Rechercher (localisation, texte, société…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
@@ -131,6 +134,14 @@ export async function history(ctx) {
       };
     });
     el.querySelectorAll('[data-id]').forEach((r) => (r.onclick = () => openCard(all.find((e) => String(e.spId) === r.dataset.id))));
+  }
+
+  /* Puce Compteurs : tableau compteurs × mois modifiable */
+  function drawMeters() {
+    const chipsHtml = `<div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}</button>`).join('')}</div>`;
+    return meterGrid({ store, st, el, setSp, toast, isAdmin: store.role === 'admin' && !ro, chipsHtml, onRedraw: draw }).then(() => {
+      el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { chip = b.dataset.c; draw(); }));
+    });
   }
 
   /* Puce Devis : indicateurs, Type devis modifiable dans la cellule (+ suggestion), barre d'enregistrement */
@@ -173,7 +184,7 @@ export async function history(ctx) {
     <div class="card" style="padding:0">
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">
-          ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === 'dv' ? ` <b>${all.length}</b>` : ''}</button>`).join('')}
+          ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === 'dv' ? ` <b>${all.length}</b>` : ''}</button>`).join('')}
         </div>
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
           <input id="hq" class="hsearch" type="search" placeholder="Rechercher (n°, objet, statut…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">

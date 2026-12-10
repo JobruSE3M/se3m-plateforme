@@ -407,3 +407,14 @@ td.locc{padding:4px 8px}.locin{width:100%;min-width:140px;min-height:32px;border
 .sy-prop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .sy-list{display:flex;flex-direction:column;gap:8px}.sy-li.sub{border-left:2px dashed var(--ec);padding-left:8px}
 @media (max-width:760px){.sy-wrap{grid-template-columns:1fr}.sy-tray{position:static;max-height:none;order:2}.sy-board{min-height:0}}
+/* Historique › Compteurs : grille d'index */
+.mg-wrap{overflow:auto;max-height:calc(100vh - 260px)}
+table.mg{border-collapse:separate;border-spacing:0}
+table.mg thead th{position:sticky;top:0;background:var(--surf);z-index:2;line-height:1.15}
+table.mg .mg-n{position:sticky;left:0;background:var(--surf);z-index:1;min-width:240px;max-width:320px;white-space:normal}
+table.mg thead .mg-n{z-index:3}
+table.mg td{padding:3px 4px}
+.mg-c{width:96px;text-align:right;min-height:30px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums;padding:0 6px}
+.mg-c:hover{border-color:var(--line)}.mg-c:focus{border-color:var(--pri);background:var(--surf);outline:none}
+.mg-c.chg{background:var(--sel);border-color:var(--pri)}.mg-c.bad{color:var(--danger);border-color:var(--danger)}
+@media (max-width:760px){table.mg .mg-n{min-width:150px}.mg-c{width:84px}}
