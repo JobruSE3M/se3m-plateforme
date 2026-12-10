@@ -124,7 +124,8 @@ export async function history(ctx) {
         const v = i.value.trim();
         if (!e || v === (e.localisation || '')) return;
         i.disabled = true; setSp('load');
-        try { await store.updateEntry(e, { localisation: v }); setSp('ok'); i.classList.add('saved'); toast('Localisation enregistrée'); }
+        const was = String(e.localisation || '').trim();
+        try { await store.updateEntry(e, { localisation: v }); setSp('ok'); const nb = el.querySelector('#hnl b'); if (nb && !was !== !v) nb.textContent = String(Math.max(0, Number(nb.textContent) + (v ? -1 : 1))); i.classList.add('saved'); toast('Localisation enregistrée'); }
         catch (x) { setSp('err'); i.value = e.localisation || ''; toast(x.message || 'Échec de l\'enregistrement'); }
         i.disabled = false;
       };
