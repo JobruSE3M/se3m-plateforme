@@ -11,6 +11,7 @@ const wk = (() => {
 })();
 const sstKey = `${mon.getFullYear()}_S${wk}`;
 const lateKey = `${mon.getFullYear()}_S${wk - 2}`;
+const k3 = `${mon.getFullYear()}_S${wk - 3}`, k5 = `${mon.getFullYear()}_S${wk - 5}`;
 
 export const DEMO_EMAIL = 'demo@se3m.fr';
 export const DEMO_LISTS = {
@@ -22,10 +23,12 @@ export const DEMO_LISTS = {
     { Title: 'demo2', DateDebut: ago(3), Client: 'Site Démo A', EntryType: 'Information', Localisation: 'Hall', Operations: 'Contrôle des BAES', Impact: 'Non' },
     { Title: 'demo3', DateDebut: ago(6), Client: 'Site Démo A', EntryType: 'Astreinte', Localisation: 'Chaufferie', Operations: 'Défaut brûleur', HeureAppel: '22:10', HeureArrivee: '22:55', HeureDepart: '23:40', Intervenant: 'Technicien démo', LotTechnique: 'CVC' },
     { Title: 'demo4', DateDebut: ago(9), Client: 'Site Démo A', EntryType: 'Fait marquant', Localisation: 'TGBT', Operations: 'Déclenchement disjoncteur général', Actions: 'Faire passer le bureau de contrôle', Impact: 'Oui' },
+    { Title: 'demo6', DateDebut: ago(22), Client: 'Site Démo A', EntryType: 'Fait marquant', Localisation: 'Hall', Operations: 'Visite d\'entretien des ascenseurs', Impact: 'Non' },
+    { Title: 'demo7', DateDebut: ago(40), Client: 'Site Démo A', EntryType: 'Information', Localisation: 'Hall', Operations: 'Début du suivi', Impact: 'Non' },
     { Title: 'demo5', DateDebut: ago(2), Client: 'Site Démo B', EntryType: 'Sous-traitant', Societe: 'Société démo', Lot: 'Ascenseurs', Operations: 'Visite d\'entretien', Impact: 'Non' },
   ],
   GS_Planning: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ employees: ['Agent démo 1', 'Agent démo 2', 'Agent démo 3'], cells: { ['0_' + dayKey]: '2', ['1_' + dayKey]: '5', ['2_' + dayKey]: '20' } }) }],
-  GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F', ['1_' + lateKey]: 'R' } }) }],
+  GS_PlanningSst: [{ Title: 'Site Démo A', DataJSON: JSON.stringify({ ssts: ['Ascenseurs - Société démo', 'Portes auto - Société démo'], cells: { ['0_' + sstKey]: 'P', ['1_' + sstKey]: 'F', ['1_' + lateKey]: 'R', ['0_' + k3]: 'F', ['1_' + k5]: 'F' } }) }],
   GS_Meters: [], GS_Readings: [], GS_Devis: [], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
 };
 export const DEMO_COLUMNS = {

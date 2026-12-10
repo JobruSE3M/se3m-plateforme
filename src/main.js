@@ -11,6 +11,7 @@ import { admin } from './views/admin.js';
 import { placeholder } from './views/placeholder.js';
 import { newEvent } from './views/new-event.js';
 import { planning, planningSst } from './views/planning.js';
+import { coherence } from './views/coherence.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -59,7 +60,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:admin': withGraph(admin), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'data:coh': coherence, 'site:admin': withGraph(admin), placeholder },
   });
 }
 

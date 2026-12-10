@@ -106,6 +106,18 @@ export function createStore(graph, email, writes = WRITES) {
     return saved;
   }
 
+  /* Correction d'un événement existant : seulement les champs donnés (ex. reclasser en Sous-traitant) */
+  async function updateEntry(e, patch) {
+    guard(e.client);
+    if (!e.spId) throw new WriteError('Événement sans identifiant SharePoint.');
+    const map = { type: 'EntryType', societe: 'Societe', lot: 'Lot' };
+    const fields = {};
+    Object.entries(patch).forEach(([k, v]) => { if (map[k]) fields[map[k]] = v; });
+    await graph.updateItem(LISTS.entries.name, e.spId, fields);
+    Object.assign(e, patch);
+    return e;
+  }
+
   /* Planning (kind = 'planning' | 'planningSst') : relit la ligne du site, applique seulement
      les changements (par nom de personne, pas par index), puis met à jour cette seule ligne. */
   async function savePlanning(kind, site, changes) {
@@ -128,7 +140,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, savePlanning, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, savePlanning, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

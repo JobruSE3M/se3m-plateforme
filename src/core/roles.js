@@ -22,6 +22,7 @@ export const APPS = [
   },
   {
     id: 'data', label: 'Données', icon: 'database', views: [
+      { id: 'coh', label: 'Cohérence SST', icon: 'check' },
       { id: 'hist', label: 'Historique des données', icon: 'list', lot: 3 },
       { id: 'gmao', label: 'Envoi GMAO', icon: 'up', lot: 3 },
       { id: 'import', label: 'Import historique', icon: 'down', lot: 3 },
@@ -31,8 +32,8 @@ export const APPS = [
 
 const RIGHTS = {
   admin: null, // tout
-  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'data:hist'],
-  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist'],
+  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'data:hist', 'data:coh'],
+  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'rep:list', 'rep:edit', 'data:hist', 'data:coh'],
 };
 
 export const ROLE_LABEL = { admin: 'Admin', user: 'Technicien', rs: 'Responsable de site' };

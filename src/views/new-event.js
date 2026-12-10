@@ -9,6 +9,9 @@ let draft = null;
 let proof = null; // fichier de preuve déposé (mail, PDF, photo), envoyé à l'enregistrement
 const fresh = (type = 'Fait marquant') => ({ type, dateDebut: today(), dateFin: today(), localisation: '', impact: 'Non', avisRecu: 'Non', lienAvis: '' });
 
+/* Pré-remplissage depuis un autre écran (ex. Cohérence SST › Saisir le passage) */
+export function prefillEvent(v) { draft = { ...fresh(v.type || 'Sous-traitant'), dateFin: v.dateDebut || today(), ...v }; proof = null; }
+
 export function newEvent(ctx) {
   const { store, st, el, toast } = ctx;
   if (!draft) draft = fresh();
