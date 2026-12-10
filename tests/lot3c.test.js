@@ -81,3 +81,13 @@ describe('bâtiment par valeur client', () => {
     expect(o.ok.every((r) => r.Client === 'CAMPUS ESSEC - 9516')).toBe(true);
   });
 });
+
+describe('colonne Secteur / Bâtiment', () => {
+  it('colle le secteur devant la localisation de la ligne', () => {
+    const S = { cols: ["Date d'appel", 'Localisation', 'Symptôme', 'Secteur'], rows: [['2021-01-23', 'Hazay', 'Pb serrurerie L107', 'ALEGESSEC'], ['2021-01-24', '', 'Fuite', 'ALEGESSEC'], ['2021-01-25', 'Hall', 'Porte', '']], hdr: 0,
+      map: { "Date d'appel": 'DateDebut', Localisation: 'Localisation', 'Symptôme': 'Operations', Secteur: '_Batiment' }, defType: 'Astreinte', defClient: 'CAMPUS ESSEC - 9516', copyEnd: true, valType: {}, valClient: {}, valBat: {} };
+    const o = _conv(S, { clients: ['CAMPUS ESSEC - 9516'], existing: [] });
+    expect(o.ok.map((r) => r.Localisation)).toEqual(['ALEGESSEC – Hazay', 'ALEGESSEC', 'Hall']);
+    expect(o.ok.some((r) => '_Batiment' in r)).toBe(false);
+  });
+});

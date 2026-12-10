@@ -20,9 +20,12 @@ export const H_FIELDS = [ // [nom SharePoint, libellé, sorte, alias]
   ['Societe', 'Société', 'text', ['societe', 'nom de la societe', 'entreprise', 'sous traitant']],
   ['Lot', 'Lot (sous-traitant)', 'text', ['lot st', 'lot', 'lot sous traitant']],
   ['UserId', 'Utilisateur (auteur)', 'text', ['utilisateur', 'userid', 'auteur']],
+  ['_Batiment', 'Bâtiment / secteur (devant la localisation)', 'text', ['secteur', 'batiment', 'bat', 'zone', 'immeuble', 'site batiment']],
 ];
 export const HF = Object.fromEntries(H_FIELDS.map((f) => [f[0], f]));
-const OUT = ['Title', ...H_FIELDS.map((f) => f[0])];
+const OUT = ['Title', ...H_FIELDS.map((f) => f[0]).filter((k) => !k.startsWith('_'))];
+/* Ajoute un bâtiment devant la localisation (sauf s'il y est déjà) */
+export const withBat = (bat, loc) => { bat = String(bat || '').trim(); loc = String(loc || '').trim(); return !bat ? loc : !loc ? bat : hnorm(loc).includes(hnorm(bat)) ? loc : `${bat} – ${loc}`; };
 export const hnorm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const pad = (n) => String(n).padStart(2, '0');
 const empty = (v) => v == null || (typeof v === 'string' && v.trim() === '');
@@ -107,6 +110,7 @@ export function convertHist(S, sp) {
       else if (kind === 'impact') r[name] = toImpact(vals[0]);
       else r[name] = vals.map((v) => (v instanceof Date ? toDate(v) : String(v).trim())).join('\n');
     });
+    if (r._Batiment) r.Localisation = withBat(r._Batiment, r.Localisation);
     const rawT = r.EntryType;
     if (rawT != null) { res.typeVals[rawT] = (res.typeVals[rawT] || 0) + 1; r.EntryType = S.valType[rawT] || autoType(rawT) || S.defType; }
     else r.EntryType = S.defType;
@@ -116,7 +120,7 @@ export function convertHist(S, sp) {
       r.Client = S.valClient[rawC] || (cl && cl[hnorm(rawC)]) || rawC;
       if (clients && !clients.includes(r.Client)) res.warn.clientUnknown++;
       const bat = S.valBat && String(S.valBat[rawC] || '').trim();
-      if (bat) { const loc = String(r.Localisation || '').trim(); r.Localisation = !loc ? bat : hnorm(loc).includes(hnorm(bat)) ? loc : `${bat} – ${loc}`; }
+      if (bat) r.Localisation = withBat(bat, r.Localisation);
     }
     if (!r.DateFin && S.copyEnd) r.DateFin = r.DateDebut;
     if (r.Impact == null) r.Impact = 'Non';
