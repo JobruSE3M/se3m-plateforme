@@ -1,0 +1,131 @@
+/* Données › Compteurs (lot 4d) : parc du site, fiche compteur (nom, énergie, unité, général / sous-compteurs,
+   décroissant), historique des index avec correction et ajout. Écritures ligne par ligne, jamais de suppression. */
+import { esc, nf } from '../ui/dom.js';
+import { ic } from '../ui/icons.js';
+import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, indexOf, chartConso, linkedOf, lastPeriods, periodOf, prevPeriod, checkIndex } from '../core/meters.js';
+import { meterIdFor, hn } from '../core/meter-import.js';
+
+const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
+const UNITS = ['kWh', 'MWh', 'kVArh', 'm³', 'Litres', 'h'];
+let bat = 'all', energy = 'all', q = '';
+const F = { input: 'min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surf);color:var(--ink);font:inherit;width:100%' };
+const sel = (opts, val, attrs = '') => `<select ${attrs}>${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+const num = (s) => { const t = String(s == null ? '' : s).replace(/[\s  ]/g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+
+export async function metersData(ctx) {
+  const { store, st, el, setSp, isCurrent, openDrawer, toast } = ctx;
+  if (!st.site) { el.innerHTML = '<div class="card empty"><b>Aucun site attribué</b></div>'; return; }
+  el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div></div>';
+  setSp('load');
+  try { await Promise.all([store.load('meters'), store.load('readings'), store.load('generalConsumptions').catch(() => [])]); setSp('ok'); }
+  catch (e) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Compteurs illisibles</b>${esc(e.message)}</div>`; return; }
+  if (!isCurrent()) return;
+  const isAdmin = store.role === 'admin';
+  const X = () => energyIndex({ meters: st.meters, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
+  const lastOf = (x, m) => { const ps = (x.byMeter && x.byMeter.get(m.id)) || st.readings.filter((r) => r.meterId === m.id).map((r) => r.period).sort(); return ps.length ? ps[ps.length - 1] : null; };
+
+  function draw() {
+    const x = X();
+    const siteM = st.meters.filter((m) => m.clientId === st.site);
+    const bats = batsOf(siteM);
+    if (bat !== 'all' && bat !== NO_BAT && !bats.includes(bat)) bat = 'all';
+    const ens = ENERGY_TYPES.filter((e) => siteM.some((m) => m.energyType === e));
+    const ql = hn(q);
+    const list = siteM.filter((m) => inBat(m, bat) && (energy === 'all' || m.energyType === energy) && (!ql || hn(m.name).includes(ql)))
+      .sort((a, b) => (a.energyType || '').localeCompare(b.energyType || '') || (b.isGeneral - a.isGeneral) || a.name.localeCompare(b.name, 'fr'));
+    const w = store.canWrite(st.site);
+    el.innerHTML = `<div class="card" style="padding:0">
+      <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div style="display:flex;gap:6px;overflow:auto;max-width:100%">${[['all', 'Toutes'], ...ens.map((e) => [e, ENERGY_LABEL[e] || e])].map(([k, l]) => `<button class="btn${k === energy ? ' pri' : ' ghost'}" data-en="${esc(k)}" style="min-height:32px;padding:0 10px;white-space:nowrap">${esc(l)} <b>${k === 'all' ? siteM.length : siteM.filter((m) => m.energyType === k).length}</b></button>`).join('')}</div>
+        <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
+          <input id="kq" class="hsearch" type="search" placeholder="Rechercher un compteur" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
+          ${bats.length ? sel([['all', 'Tous les bâtiments'], ...bats, [NO_BAT, 'Sans bâtiment']], bat, 'id="kb" class="pill" style="min-height:34px"') : ''}
+          <span class="sp"></span>
+          ${isAdmin ? `<button class="btn pri" id="kAdd"${w.ok ? '' : ` disabled title="${esc(w.why)}"`}>${ic('plus')}Compteur</button>` : ''}
+        </div>
+      </div>
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${list.length} compteur${list.length > 1 ? 's' : ''} · ${esc(st.site)}</p>
+      ${list.length ? `<div class="htab" style="overflow:auto"><table><thead><tr><th>Compteur</th><th>Énergie</th><th>Unité</th><th>Rôle</th><th class="num">Dernier index</th><th class="num">Conso du mois</th><th class="num">Relevés</th></tr></thead><tbody>
+      ${list.map((m) => { const lp = lastOf(x, m); const n = st.readings.filter((r) => r.meterId === m.id).length; const c = lp ? chartConso(x, m, lp) : null; return `<tr class="ck" data-k="${esc(m.id)}">
+        <td>${m.isGeneral ? `<b>${esc(m.name)}</b>` : esc(m.name)}</td><td>${esc(ENERGY_LABEL[m.energyType] || m.energyType)}</td><td>${esc(m.unit)}</td>
+        <td>${m.isGeneral ? `<span class="tag okk">Général${linkedOf(m).length ? ` · ${linkedOf(m).length} sous-cpt` : ''}</span>` : ''}${m.isDecreasing ? ' <span class="tag neu">Décroissant</span>' : ''}</td>
+        <td class="num">${lp ? `${nf(indexOf(x, m.id, lp) ?? '')} <span class="muted">${ml(lp)}</span>` : '<span class="muted">—</span>'}</td>
+        <td class="num">${c == null ? '<span class="muted">—</span>' : nf(c)}</td><td class="num">${n}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      <div class="hcards">${list.map((m) => { const lp = lastOf(x, m); return `<div class="hcard ck" data-k="${esc(m.id)}"><div><span class="tag ${m.isGeneral ? 'okk' : 'neu'}">${esc(ENERGY_LABEL[m.energyType] || m.energyType)}${m.isGeneral ? ' · général' : ''}</span><span class="sp"></span><small class="muted">${lp ? ml(lp) : ''}</small></div><b>${esc(m.name)}</b><small class="muted">${lp ? `${nf(indexOf(x, m.id, lp) ?? '')} ${esc(m.unit)}` : 'aucun relevé'}</small></div>`; }).join('')}</div>` : `<div class="empty">${ic('zap', 26)}<b>Aucun compteur</b>${siteM.length ? 'Rien pour ce filtre.' : 'Importe un historique (Données › Import compteurs) ou ajoute un compteur.'}</div>`}
+    </div>`;
+    el.querySelectorAll('[data-en]').forEach((b) => (b.onclick = () => { energy = b.dataset.en; draw(); }));
+    const kq = el.querySelector('#kq');
+    kq.oninput = () => { q = kq.value; const pos = kq.selectionStart; draw(); const n = el.querySelector('#kq'); n.focus(); n.setSelectionRange(pos, pos); };
+    if (el.querySelector('#kb')) el.querySelector('#kb').onchange = (e) => { bat = e.target.value; draw(); };
+    if (el.querySelector('#kAdd')) el.querySelector('#kAdd').onclick = () => card(null);
+    el.querySelectorAll('[data-k]').forEach((r) => (r.onclick = () => card(st.meters.find((m) => m.id === r.dataset.k))));
+  }
+
+  /* Fiche : infos modifiables + historique des index */
+  function card(m, msg = '') {
+    const isNew = !m;
+    const base = m || { id: '', clientId: st.site, name: bat !== 'all' && bat !== NO_BAT ? `${bat} – ` : '', energyType: energy !== 'all' ? energy : 'ELECTRICITE', unit: DEFAULT_UNIT[energy !== 'all' ? energy : 'ELECTRICITE'], isGeneral: false, isDecreasing: false, isCalculated: false, linkedMeters: [] };
+    const w = store.canWrite(base.clientId);
+    const can = isAdmin && w.ok;
+    const x = X();
+    const peers = st.meters.filter((o) => o.clientId === base.clientId && o.id !== base.id && o.energyType === base.energyType && !o.isGeneral);
+    const linked = new Set(linkedOf(base));
+    const ps = isNew ? [] : st.readings.filter((r) => r.meterId === base.id).map((r) => r.period).sort().reverse();
+    const cur = periodOf(new Date());
+    openDrawer(`<h2 style="margin:0 0 4px">${isNew ? 'Nouveau compteur' : esc(base.name)}</h2><p class="muted" style="margin:0 0 14px">${esc(base.clientId)}${isNew ? '' : ` · ${ps.length} relevé(s)`}</p>
+      ${msg ? `<p class="${/^Erreur/.test(msg) ? 'ferr' : 'muted'}" style="font-size:12.5px">${esc(msg)}</p>` : ''}
+      <div class="f"><label for="k_name"><span class="req">*</span>Nom</label><input id="k_name" value="${esc(base.name)}" ${can ? '' : 'disabled'}></div>
+      <div style="display:flex;gap:10px"><div class="f" style="flex:2"><label for="k_en">Énergie</label>${sel(ENERGY_TYPES.map((e) => [e, ENERGY_LABEL[e] || e]), base.energyType, `id="k_en"${can ? '' : ' disabled'}`)}</div>
+        <div class="f" style="flex:1"><label for="k_un">Unité</label>${sel(UNITS.includes(base.unit) ? UNITS : [base.unit, ...UNITS], base.unit, `id="k_un"${can ? '' : ' disabled'}`)}</div></div>
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="k_dec"${base.isDecreasing ? ' checked' : ''}${can ? '' : ' disabled'}> Index décroissant (cuve, jauge…)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="k_gen"${base.isGeneral ? ' checked' : ''}${can ? '' : ' disabled'}> Compteur général</label>
+      <div id="k_genbox" style="${base.isGeneral ? '' : 'display:none;'}margin:4px 0 8px 24px">
+        <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="k_calc"${base.isGeneral && base.isCalculated !== false ? ' checked' : ''}${can ? '' : ' disabled'}> Calculé = somme des sous-compteurs (pas de relevé)</label>
+        <small class="muted">Sous-compteurs (${ENERGY_LABEL[base.energyType] || base.energyType}) :</small>
+        <div style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px">${peers.length ? peers.map((o) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-ln="${esc(o.id)}"${linked.has(o.id) ? ' checked' : ''}${can ? '' : ' disabled'}> ${esc(o.name)}</label>`).join('') : '<span class="muted" style="font-size:12.5px">Aucun autre compteur de cette énergie.</span>'}</div>
+      </div>
+      ${can ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin:12px 0 4px"><button class="btn pri" id="kSave">${ic('check')}${isNew ? 'Créer le compteur' : 'Enregistrer la fiche'}</button></div>` : `<p class="muted" style="font-size:12px">${esc(isAdmin ? w.why : 'Modification réservée aux administrateurs.')}</p>`}
+      ${isNew ? '' : `<h3 style="margin:18px 0 6px">Index</h3>
+      ${can ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input type="month" id="k_np" value="${cur.slice(0, 7)}" style="${F.input};width:auto"><input id="k_nv" inputmode="decimal" placeholder="Index" style="${F.input};width:140px"><button class="btn" id="kAddR">${ic('plus')}Ajouter / remplacer</button></div>` : ''}
+      <div style="overflow:auto;max-height:360px"><table><thead><tr><th>Mois</th><th class="num">Index</th><th class="num">Conso</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
+      ${ps.map((p) => { const v = indexOf(x, base.id, p); const c = chartConso(x, base, p); return `<tr><td style="white-space:nowrap">${ml(p)}</td><td class="num">${can ? `<input data-rp="${p}" value="${v ?? ''}" inputmode="decimal" style="width:104px;text-align:right;min-height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--surf);color:var(--ink);font:inherit">` : nf(v)}</td><td class="num">${c == null ? '—' : `<span class="${c < 0 ? 'ferr' : ''}">${nf(c)}</span>`}</td>${can ? `<td><button class="btn ghost icon" data-rs="${p}" title="Enregistrer cet index" aria-label="Enregistrer cet index" style="min-height:30px">${ic('check')}</button></td>` : ''}</tr>`; }).join('') || '<tr><td colspan="4" class="muted">Aucun relevé.</td></tr>'}
+      </tbody></table></div>`}`);
+    const D = document.querySelector('#drawer');
+    const g = D.querySelector('#k_gen');
+    if (g) g.onchange = () => { D.querySelector('#k_genbox').style.display = g.checked ? '' : 'none'; };
+    const en = D.querySelector('#k_en');
+    if (en && isNew) en.onchange = () => { D.querySelector('#k_un').value = DEFAULT_UNIT[en.value] || 'kWh'; };
+    const sv = D.querySelector('#kSave');
+    if (sv) sv.onclick = async () => {
+      const name = D.querySelector('#k_name').value.trim();
+      if (!name) return card(m, 'Erreur : le nom est obligatoire.');
+      const dupe = st.meters.find((o) => o.clientId === base.clientId && o.id !== base.id && hn(o.name) === hn(name));
+      if (dupe) return card(m, 'Erreur : un compteur porte déjà ce nom sur ce site.');
+      const patch = { name, energyType: D.querySelector('#k_en').value, unit: D.querySelector('#k_un').value, isDecreasing: D.querySelector('#k_dec').checked, isGeneral: g.checked,
+        isCalculated: g.checked && D.querySelector('#k_calc').checked, linkedMeters: g.checked ? [...D.querySelectorAll('[data-ln]:checked')].map((i) => i.dataset.ln) : [] };
+      if (isNew) patch.id = meterIdFor(base.clientId, name, new Set(st.meters.map((o) => o.id)));
+      sv.disabled = true; setSp('load');
+      try { const saved = await store.saveMeter(base, patch); setSp('ok'); toast(isNew ? 'Compteur créé' : 'Fiche enregistrée'); draw(); card(saved, isNew ? 'Compteur créé. Tu peux saisir ses index.' : 'Fiche enregistrée.'); }
+      catch (e) { setSp('err'); card(m, 'Erreur : ' + e.message); }
+    };
+    const saveR = async (p, raw) => {
+      const v = num(raw);
+      if (v == null) return card(base, 'Erreur : index illisible.');
+      const chk = checkIndex(X(), base, p, v);
+      if (chk.state === 'incoherent' && !confirmIncoh(p)) return;
+      setSp('load');
+      try { await store.upsertReading(base, p, v); setSp('ok'); toast(`Index ${ml(p)} enregistré`); draw(); card(base, `Index ${ml(p)} enregistré${chk.state === 'incoherent' ? ' (incohérent, confirmé)' : chk.state === 'drift' ? ' (dérive signalée)' : ''}.`); }
+      catch (e) { setSp('err'); card(base, 'Erreur : ' + e.message); }
+    };
+    // Confirmation d'un index incohérent : 2e clic sur le même bouton
+    const pend = new Set();
+    const confirmIncoh = (p) => { if (pend.has(p)) return true; pend.add(p); const t = D.querySelector('h3'); if (t) t.insertAdjacentHTML('afterend', `<p class="ferr" style="font-size:12.5px">Index ${ml(p)} plus bas que le précédent : reclique pour confirmer (remise à zéro, changement de compteur).</p>`); return false; };
+    D.querySelectorAll('[data-rs]').forEach((b) => (b.onclick = () => saveR(b.dataset.rs, D.querySelector(`[data-rp="${b.dataset.rs}"]`).value)));
+    const ar = D.querySelector('#kAddR');
+    if (ar) ar.onclick = () => { const mo = D.querySelector('#k_np').value; if (!mo) return; saveR(mo + '-01', D.querySelector('#k_nv').value); };
+  }
+
+  draw();
+}

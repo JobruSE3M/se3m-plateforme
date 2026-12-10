@@ -25,6 +25,7 @@ export const APPS = [
       { id: 'hist', label: 'Historique des données', icon: 'list' },
       { id: 'coh', label: 'Cohérence SST', icon: 'check' },
       { id: 'gmao', label: 'Envoi GMAO', icon: 'up' },
+      { id: 'meters', label: 'Compteurs', icon: 'zap' },
       { id: 'import', label: 'Import historique', icon: 'down' },
       { id: 'mimport', label: 'Import compteurs', icon: 'zap' },
     ],

@@ -213,6 +213,27 @@ export function createStore(graph, email, writes = WRITES) {
     st.readings = [...list, saved];
     return saved;
   }
+  /* Fiche compteur (4d) : création ou mise à jour d'UNE ligne GS_Meters (champs modifiés seulement). Pas de suppression. */
+  async function saveMeter(m, patch) {
+    guard(m.clientId);
+    const next = { ...m, ...patch };
+    const all = meterToSP(next);
+    if (!m.spId) {
+      const taken = new Set((st.meters || []).map((x) => x.id));
+      if (!next.id || taken.has(next.id)) throw new WriteError('Identifiant de compteur déjà utilisé.');
+      const res = await graph.createItem(LISTS.meters.name, all);
+      const saved = { ...next, spId: res.id };
+      st.meters = [...(st.meters || []), saved];
+      return saved;
+    }
+    const before = meterToSP(m), fields = {};
+    Object.keys(all).forEach((k) => { if (k !== 'Title' && JSON.stringify(all[k]) !== JSON.stringify(before[k])) fields[k] = all[k]; });
+    if ((m.linkedMeters || []).length && !(next.linkedMeters || []).length) fields.LinkedMeters = '[]';
+    if (Object.keys(fields).length) await graph.updateItem(LISTS.meters.name, m.spId, fields);
+    Object.assign(m, patch);
+    return m;
+  }
+
   /* Import d'historique compteurs (4b) : crée les compteurs manquants puis les relevés, ligne par ligne.
      Les valeurs différentes ne sont mises à jour que si elles sont dans plan.updates (choix explicite). Aucune suppression. */
   async function importMeters(site, plan, onProgress) {
@@ -263,7 +284,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
   };
 }

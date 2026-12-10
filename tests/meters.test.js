@@ -74,3 +74,31 @@ describe('conso (4f)', () => {
   });
   it('dernier mois rempli', () => { expect(lastFilled(X, 'S', 'EAU FROIDE', '2026-12-01')).toBe('2026-02-01'); });
 });
+
+describe('fiche compteur (4d) et import (4b) côté store', () => {
+  const mk = async () => {
+    const fake = createFakeGraphFetch({ lists: { GS_Users: [{ Title: 'joe@se3m.fr', Role: 'admin' }], GS_Access: [], GS_Clients: [{ Title: 'S' }], GS_Entries: [], GS_Meters: [{ Title: 'A', ClientId: 'S', Name: 'Cpt A', EnergyType: 'EAU FROIDE', Unit: 'm³' }], GS_Readings: [] } });
+    const g = createGraph({ getToken: async () => 'tk', fetchImpl: fake.fetchImpl, writesEnabled: true, sleep: async () => {}, siteHost: 'se3m.sharepoint.com', sitePath: '/sites/GestionDeSite' });
+    const s = createStore(g, 'joe@se3m.fr', { enabled: true, sites: ['S'] });
+    await s.boot(); await s.load('meters'); await s.load('readings');
+    return { s, fake };
+  };
+  it('PATCH seulement des champs modifiés, création d\'un compteur', async () => {
+    const { s, fake } = await mk();
+    const m = s.st.meters[0];
+    await s.saveMeter(m, { unit: 'Litres' });
+    await s.saveMeter({ id: '', clientId: 'S', name: 'B' }, { id: 'meter_s_b', name: 'B', energyType: 'GAZ', unit: 'm³' });
+    const w = fake.calls.filter((c) => c.method !== 'GET');
+    expect(w.map((c) => c.method)).toEqual(['PATCH', 'POST']);
+    expect(typeof w[0].body === 'string' ? JSON.parse(w[0].body) : w[0].body).toEqual({ Unit: 'Litres' });
+    expect(s.st.meters).toHaveLength(2);
+  });
+  it('importMeters : compteurs puis relevés, aucune suppression', async () => {
+    const { s, fake } = await mk();
+    const plan = { newMeters: [{ id: 'meter_s_c', clientId: 'S', name: 'C', energyType: 'GAZ', unit: 'm³' }], creates: [{ meterId: 'meter_s_c', period: '2026-01-01', indexValue: 5, id: 'r1' }, { meterId: 'A', period: '2026-01-01', indexValue: 7, id: 'r2' }], updates: [] };
+    const r = await s.importMeters('S', plan);
+    expect([r.meters, r.readings, r.ko.length]).toEqual([1, 2, 0]);
+    expect(fake.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await expect(s.importMeters('Autre', plan)).rejects.toThrow();
+  });
+});
