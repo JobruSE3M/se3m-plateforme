@@ -49,6 +49,7 @@ let year = 'all';
 let q = '';
 let editing = null;
 let onlyTodo = false;
+let noLoc = false; // filtre « Sans localisation »
 const dvPending = new Map(); // spId -> type choisi (non enregistré)
 const eur = (n) => Math.round(n).toLocaleString('fr-FR') + ' €'; // copie de l'événement en cours de modification
 
@@ -68,6 +69,7 @@ export async function history(ctx) {
   const match = (e) => {
     if (TYPE_KEY[chip] && e.type !== TYPE_KEY[chip]) return false;
     if (year !== 'all' && !e.dateDebut.startsWith(year)) return false;
+    if (noLoc && String(e.localisation || '').trim()) return false;
     if (!q) return true;
     const t = [e.localisation, e.operations, e.actions, e.commentaire, e.societe, e.lot, e.intervenant, e.cri, e.type].join(' ').toLowerCase();
     return q.toLowerCase().split(/\s+/).every((w) => t.includes(w));
@@ -82,7 +84,9 @@ export async function history(ctx) {
     if (year !== 'all' && !years.includes(year)) year = 'all';
     const rows = all.filter(match);
     const cnt = (k) => all.filter((e) => (!TYPE_KEY[k] || e.type === TYPE_KEY[k]) && (year === 'all' || e.dateDebut.startsWith(year))).length;
-    const cols = COLS[chip].map((k) => C[k]);
+    const canLoc = store.canWrite(st.site).ok && !ro;
+    const nNoLoc = all.filter((e) => (!TYPE_KEY[chip] || e.type === TYPE_KEY[chip]) && (year === 'all' || e.dateDebut.startsWith(year)) && !String(e.localisation || '').trim()).length;
+    const cols = COLS[chip].map((k) => (k === 'loc' && canLoc ? ['Localisation', (e) => `<input class="locin" data-loc="${esc(e.spId)}" value="${esc(e.localisation)}" placeholder="Ajouter…" aria-label="Localisation">`, 'locc'] : C[k]));
     el.innerHTML = `
     <div class="card" style="padding:0">
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -95,6 +99,7 @@ export async function history(ctx) {
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
         <input id="hq" class="hsearch" type="search" placeholder="Rechercher (localisation, texte, société…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
         <select id="hy" class="pill" style="min-height:34px"><option value="all">Toutes les années</option>${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select>
+        <button class="btn${noLoc ? ' pri' : ' ghost'}" id="hnl" title="Événements sans localisation" style="min-height:34px">Sans localisation <b>${nNoLoc}</b></button>
         <button class="btn" id="hx" title="Export Excel (CSV)">${ic('down')}Exporter</button></div>
       </div>
       <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} événement${rows.length > 1 ? 's' : ''} · ${esc(st.site)}</p>
@@ -109,7 +114,21 @@ export async function history(ctx) {
     const hq = el.querySelector('#hq');
     hq.oninput = () => { q = hq.value; const pos = hq.selectionStart; draw(); const n = el.querySelector('#hq'); n.focus(); n.setSelectionRange(pos, pos); };
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
-    el.querySelector('#hx').onclick = () => exportCsv(rows, cols);
+    el.querySelector('#hx').onclick = () => exportCsv(rows, COLS[chip].map((k) => C[k]));
+    el.querySelector('#hnl').onclick = () => { noLoc = !noLoc; draw(); };
+    el.querySelectorAll('[data-loc]').forEach((i) => {
+      i.onclick = (ev) => ev.stopPropagation();
+      i.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); i.blur(); } if (ev.key === 'Escape') { const e = all.find((x) => String(x.spId) === i.dataset.loc); i.value = e.localisation || ''; i.blur(); } };
+      i.onchange = async () => {
+        const e = all.find((x) => String(x.spId) === i.dataset.loc);
+        const v = i.value.trim();
+        if (!e || v === (e.localisation || '')) return;
+        i.disabled = true; setSp('load');
+        try { await store.updateEntry(e, { localisation: v }); setSp('ok'); i.classList.add('saved'); toast('Localisation enregistrée'); }
+        catch (x) { setSp('err'); i.value = e.localisation || ''; toast(x.message || 'Échec de l\'enregistrement'); }
+        i.disabled = false;
+      };
+    });
     el.querySelectorAll('[data-id]').forEach((r) => (r.onclick = () => openCard(all.find((e) => String(e.spId) === r.dataset.id))));
   }
 

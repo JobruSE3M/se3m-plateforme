@@ -112,7 +112,7 @@ export function createStore(graph, email, writes = WRITES) {
   async function updateEntry(e, patch) {
     guard(e.client);
     if (!e.spId) throw new WriteError('Événement sans identifiant SharePoint.');
-    const map = { type: 'EntryType', societe: 'Societe', lot: 'Lot' };
+    const map = { type: 'EntryType', societe: 'Societe', lot: 'Lot', localisation: 'Localisation' };
     const fields = {};
     Object.entries(patch).forEach(([k, v]) => { if (map[k]) fields[map[k]] = v; });
     await graph.updateItem(LISTS.entries.name, e.spId, fields);
