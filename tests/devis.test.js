@@ -55,3 +55,13 @@ describe('devisFromSP : liste GS_Devis créée depuis Excel (champs relus par no
     expect(d).toMatchObject({ numero: 'DEV-1', client: 'AFUL', date: '2023-04-03', ht: 400, ttc: 480, site: 'CPG - BELAIR - 7929' });
   });
 });
+
+describe('store.refresh : relit les listes chargées et signale un changement', () => {
+  it('rend false sans changement', async () => {
+    const fake = createFakeGraphFetch();
+    const graph = createGraph({ getToken: async () => 't', fetchImpl: fake.fetchImpl, siteHost: 'x', sitePath: '/sites/x', base: 'https://graph.microsoft.com/v1.0', writesEnabled: true });
+    const store = createStore(graph, 'a@b.fr', { enabled: true, sites: [] });
+    await store.load('devis').catch(() => null);
+    expect(await store.refresh()).toBe(false);
+  });
+});

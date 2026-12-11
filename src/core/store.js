@@ -63,6 +63,26 @@ export function createStore(graph, email, writes = WRITES) {
   async function prefetch(keys) {
     for (const k of keys) { if (!cache.has(k)) { try { await load(k); } catch (e) { /* relu à l'ouverture de l'écran */ } } }
   }
+  /* Rafraîchissement automatique (demande Joe 11/12) : relit en fond toutes les listes déjà chargées, l'une après l'autre,
+     pour voir sans F5 ce qui a changé (dans l'app ou directement dans SharePoint). Rend true si quelque chose a changé. */
+  let refreshing = false;
+  async function refresh() {
+    if (refreshing) return false;
+    refreshing = true;
+    let changed = false;
+    try {
+      for (const k of [...cache.keys()]) {
+        const before = JSON.stringify(st[k]);
+        try { await load(k, { force: true }); } catch (e) { continue; }
+        if (JSON.stringify(st[k]) !== before) changed = true;
+      }
+      if (changed) {
+        st.realRole = roleOf(st.email, st.users);
+        st.sites = sitesFor(st.email, st.realRole, st.clients, st.access);
+      }
+    } finally { refreshing = false; }
+    return changed;
+  }
   async function boot() {
     await Promise.all([load('users'), load('access'), load('clients')]);
     st.realRole = roleOf(st.email, st.users);
@@ -340,7 +360,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, prefetch, canWrite, saveStock, adjustStock, deleteStock, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };

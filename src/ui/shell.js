@@ -170,6 +170,22 @@ export function createShell({ store, views, demo, onLogout }) {
     });
   }
 
+  /* Données toujours à jour sans F5 : relecture en fond au retour sur l'onglet (après 1 min d'absence) et toutes les 5 min.
+     L'écran n'est redessiné que s'il est en lecture seule et que personne n'est en train de saisir. */
+  const LIVE = new Set(['home:dash', 'site:conso', 'data:hist', 'data:coh', 'rep:list']);
+  let lastRefresh = Date.now();
+  async function autoRefresh() {
+    if (document.hidden || !store.refresh) return;
+    lastRefresh = Date.now();
+    const changed = await store.refresh();
+    if (!changed) return;
+    siteOptions();
+    const busy = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (LIVE.has(route()) && !busy && !$('#drawer').classList.contains('open')) render();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastRefresh > 60000) autoRefresh(); });
+  setInterval(autoRefresh, 5 * 60000);
+
   siteOptions();
   applyTheme();
   go(cur.app, cur.v);
