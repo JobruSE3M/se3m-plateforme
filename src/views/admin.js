@@ -1,10 +1,11 @@
-/* Administration (lot 1, lecture seule) : état de la connexion SharePoint, utilisateurs et rôles, accès. */
+/* Administration : état des listes SharePoint + gestion des sites, comptes et accès (admin-edit.js). */
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { LISTS } from '../config.js';
-import { ROLE_LABEL } from '../core/roles.js';
+import { adminEdit } from './admin-edit.js';
 
 export async function admin({ store, st, el, setSp, isCurrent, graph }) {
+  if (store.role !== 'admin') { el.innerHTML = '<div class="card empty"><b>Réservé aux administrateurs</b></div>'; return; }
   el.innerHTML = `<div class="card"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>`;
   setSp('load');
   const [overview, cols] = await Promise.all([
@@ -39,14 +40,10 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
   if (st.entryCols && st.entryCols.LienAvis === 'hyperlink') {
     roleMsg += `<div class="msg warn">${ic('alert')}<div>La colonne <b>LienAvis</b> de GS_Entries est de type « Lien hypertexte » : Microsoft Graph ne sait pas l'écrire. Change son type en <b>Une ligne de texte</b> (Paramètres de la colonne) pour que l'app puisse enregistrer le lien.</div></div>`;
   }
-  const users = st.users.slice().sort((a, b) => a.email.localeCompare(b.email));
   el.innerHTML = `
   ${roleMsg}
-  <div class="note">${ic('lock')}Version lecture seule : rien n'est écrit dans SharePoint pour l'instant.</div>
+  <div id="adm"></div>
   <div class="card" style="padding:0;margin-bottom:14px"><h3 style="padding:16px 16px 4px">Listes SharePoint<span class="sp"></span><small class="muted" style="font-weight:400">site GestionDeSite</small></h3>
-   <div style="overflow:auto"><table><thead><tr><th>Liste</th><th>État</th><th>Lignes lues</th><th>Dernière modification</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-  <div class="card" style="padding:0"><h3 style="padding:16px 16px 4px">Utilisateurs et rôles<span class="sp"></span><small class="muted" style="font-weight:400">${users.length} compte${users.length > 1 ? 's' : ''} · GS_Users</small></h3>
-   <div style="overflow:auto"><table><thead><tr><th>Compte</th><th>Rôle</th><th>Sites</th></tr></thead><tbody>
-   ${users.map((u) => { const s = u.role === 'admin' ? 'Tous' : (st.access[u.email] || []).join(', ') || '—'; return `<tr><td>${esc(u.email)}</td><td>${esc(ROLE_LABEL[u.role])}</td><td>${esc(s)}</td></tr>`; }).join('') || '<tr><td colspan="3" class="muted">Aucun utilisateur dans GS_Users.</td></tr>'}
-   </tbody></table></div></div>`;
+   <div style="overflow:auto"><table><thead><tr><th>Liste</th><th>État</th><th>Lignes lues</th><th>Dernière modification</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  adminEdit({ store, st, graph, box: el.querySelector('#adm'), isCurrent });
 }
