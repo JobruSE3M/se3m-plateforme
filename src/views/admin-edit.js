@@ -77,7 +77,7 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
 </td>
        <td>${modSummary(u)}</td>
        <td class="num">${u.role !== 'admin' && open !== u.email ? `<button class="btn" data-a="edit" data-v="${esc(u.email)}">Modifier les accès</button>` : ''}</td></tr>
-       ${open === u.email ? `<tr class="mod"><td colspan="5"><b>Sites</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;margin-top:8px">${st.clients.map((c) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-site="${esc(c)}"${mine.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div>
+       ${open === u.email ? `<tr class="mod"><td colspan="5"><div style="display:flex;gap:14px;align-items:center"><b>Sites</b><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-a="allSites"${st.clients.length && st.clients.every((c) => mine.includes(c)) ? ' checked' : ''}><b>Tous les sites</b></label></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;margin-top:8px">${st.clients.map((c) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-site="${esc(c)}"${mine.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div>
        ${modGrid(u)}<div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" data-a="saveAcc" data-v="${esc(u.email)}">Enregistrer les accès</button><button class="btn" data-a="close">Annuler</button></div></td></tr>` : ''}`; }).join('') || '<tr><td colspan="5" class="muted">Aucun compte.</td></tr>'}
      </tbody></table></div></div>`;
   }
@@ -99,6 +99,7 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
       if (st.users.some((u) => u.email === m)) return toast('Ce compte existe déjà');
       return run(async () => { await graph.createItem(LISTS.users.name, { Title: m, Role: ROLE_SP[r] }); open = r === 'admin' ? null : m; }, 'Compte ajouté : ' + m);
     }
+    if (a === 'allSites') { box.querySelectorAll('[data-site]').forEach((x) => { x.checked = b.checked; }); return; }
     if (a === 'edit') { open = v; return draw(); }
     if (a === 'close') { open = null; return draw(); }
     if (a === 'saveAcc') {
