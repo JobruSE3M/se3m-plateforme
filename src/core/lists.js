@@ -17,6 +17,7 @@ export function userFromSP(id, f) {
 export function normRole(r) {
   const s = String(r || '').trim().toLowerCase();
   if (s === 'admin') return 'admin';
+  if (s === 'ra' || /^responsable d.?affaires?/.test(s)) return 'ra';
   if (s === 'rs' || s.startsWith('responsable')) return 'rs';
   return 'user';
 }

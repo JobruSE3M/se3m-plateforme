@@ -149,7 +149,7 @@ export function createShell({ store, views, demo, onLogout }) {
     renderMenus();
     const { a, v } = viewMeta(cur.app, cur.v);
     $('#crA').textContent = a ? a.label : '';
-    $('#crB').textContent = v ? (store.role === 'rs' && v.labelRs ? v.labelRs : v.label) : '';
+    $('#crB').textContent = v ? ((store.role === 'rs' || store.role === 'ra') && v.labelRs ? v.labelRs : v.label) : '';
     document.title = (v ? v.label + ' · ' : '') + 'SE3M';
     const el = $('#view');
     el.className = 'view';

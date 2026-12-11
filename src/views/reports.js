@@ -18,7 +18,7 @@ export async function reports(ctx) {
     if (!isCurrent()) return;
     const bats = buildingsOf(st.site, st.meters || [], st.entries || []);
     const { list, others } = proposeReports(st.site, configs.map((c) => c.t), bats);
-    const ro = store.role === 'rs';
+    const ro = store.role === 'rs' || store.role === 'ra';
     const open = (o) => { st.repOpen = o; go('rep', 'edit'); };
     const mod = new Map(configs.map((c) => [c.t, c.m]));
     const all = [...list, ...others.map((n) => ({ type: '', label: '', bat: null, name: n, exists: true }))];

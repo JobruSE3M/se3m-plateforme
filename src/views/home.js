@@ -15,7 +15,7 @@ export async function home({ store, st, el, setSp, isCurrent }) {
    <div class="quick">${[
     can(role, 'site:new') && `<button class="btn pri" data-go="site:new">${ic('plus')}Nouvel événement</button>`,
     can(role, 'site:ronde') && `<button class="btn" data-go="site:ronde">${ic('zap')}Ronde compteurs</button>`,
-    can(role, 'rep:edit') && `<button class="btn" data-go="rep:edit">${ic('pen')}${role === 'rs' ? 'Consulter le rapport' : 'Rapport en cours'}</button>`,
+    can(role, 'rep:edit') && `<button class="btn" data-go="rep:edit">${ic('pen')}${(role === 'rs' || role === 'ra') ? 'Consulter le rapport' : 'Rapport en cours'}</button>`,
     can(role, 'data:hist') && `<button class="btn" data-go="data:hist">${ic('list')}Historique</button>`,
   ].filter(Boolean).join('')}</div></div>`;
 

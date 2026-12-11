@@ -22,7 +22,8 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
   let roleMsg = '';
   if (roleCol && roleCol.choice) {
     const ch = roleCol.choice.choices || [];
-    if (!ch.some((c) => /^rs$/i.test(c))) roleMsg = `<div class="msg warn">${ic('alert')}<div>La colonne <b>Role</b> de GS_Users est un choix (${ch.map(esc).join(', ')}). Ajoute le choix <b>RS</b> dans SharePoint pour pouvoir donner le rôle Responsable de site.</div></div>`;
+    const miss = ['RS', 'RA'].filter((x) => !ch.some((c) => c.toUpperCase() === x));
+    if (miss.length) roleMsg = `<div class="msg warn">${ic('alert')}<div>La colonne <b>Role</b> de GS_Users est un choix (${ch.map(esc).join(', ')}). Ajoute le choix <b>${miss.join('</b> et <b>')}</b> dans SharePoint pour pouvoir donner ${miss.length > 1 ? 'ces rôles' : 'ce rôle'}.</div></div>`;
   } else if (!roleCol) {
     roleMsg = `<div class="msg warn">${ic('alert')}<div>Colonne <b>Role</b> introuvable dans GS_Users.</div></div>`;
   }

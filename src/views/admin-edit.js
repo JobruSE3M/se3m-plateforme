@@ -5,7 +5,7 @@ import { ic } from '../ui/icons.js';
 import { LISTS } from '../config.js';
 import { ROLE_LABEL, sitesFor } from '../core/roles.js';
 
-const ROLE_SP = { admin: 'admin', user: 'user', rs: 'RS' };
+const ROLE_SP = { admin: 'admin', user: 'user', rs: 'RS', ra: 'RA' };
 const codeOf = (s) => (/(\d{3,6})\s*$/.exec(String(s || '').trim()) || [])[1] || '';
 
 export async function adminEdit({ store, st, graph, box, isCurrent }) {

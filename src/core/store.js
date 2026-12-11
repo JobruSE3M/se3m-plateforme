@@ -70,7 +70,7 @@ export function createStore(graph, email, writes = WRITES) {
   function canWrite(site, kind = 'entry') {
     if (!writes.enabled) return { ok: false, why: "L'enregistrement dans SharePoint n'est pas encore ouvert." };
     if (writes.sites && writes.sites.length && !writes.sites.includes(site)) return { ok: false, why: `L'enregistrement n'est ouvert que pour : ${writes.sites.join(', ')}.` };
-    if (kind !== 'planning' && (st.realRole === 'rs' || (st.realRole === 'admin' && st.previewRs))) return { ok: false, why: 'Vue Responsable de site : lecture seule.' };
+    if (kind !== 'planning' && (st.realRole === 'rs' || st.realRole === 'ra' || (st.realRole === 'admin' && st.previewRs))) return { ok: false, why: 'Vue Responsable de site : lecture seule.' };
     return { ok: true };
   }
   function guard(site, kind) {

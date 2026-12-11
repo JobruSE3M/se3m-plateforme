@@ -13,7 +13,7 @@ export function editor(ctx) {
   st.repOpen = null;
   resetReports();
   el.className = 'view flush';
-  if (window.SE3M_HOST) { window.SE3M_HOST.site = st.site; window.SE3M_HOST.role = st.previewRs ? 'rs' : (store && store.role) || 'user'; }
+  if (window.SE3M_HOST) { window.SE3M_HOST.site = st.site; const r = (store && store.role) || 'user'; window.SE3M_HOST.role = st.previewRs || r === 'ra' ? 'rs' : r; }
   if (!window.SE3M_HOST) { el.className = 'view'; el.innerHTML = '<div class="card empty"><b>Éditeur indisponible en démo</b>Il lit les rapports enregistrés dans SharePoint (GS_StudioConfigs) : ouvre la plateforme sans ?demo=1.</div>'; return; }
   el.innerHTML = `<iframe id="studio" title="Éditeur de rapport${o.cfg ? ' : ' + esc(o.cfg) : ''}" src="${import.meta.env.BASE_URL}editor/index.html${q.toString() ? '?' + q : ''}" style="width:100%;height:100%;border:0;display:block"></iframe>`;
   const f = el.querySelector('#studio');
