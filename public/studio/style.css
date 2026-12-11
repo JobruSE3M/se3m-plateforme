@@ -251,3 +251,18 @@ body.preview #plan{display:block!important}body.preview #plan .pa{display:none}
 @media print{#plan,#stage .pbar{display:none!important}#stage{display:block!important;overflow:visible!important}}
 #stage,#plan{min-width:0}#plan{overflow:hidden!important}#plan .pl{max-width:100%}
 #crumb{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:8px}#crumb #crumbSite{grid-column:1/3;font-size:11px;color:var(--mut,#6b7480);line-height:1.1}
+/* ---- Téléphone (≤ 760 px) : lecture + commentaires, une page à la fois, pas de défilement horizontal ---- */
+@media (max-width:760px){
+  #app{grid-template-columns:1fr!important;grid-template-areas:"bar" "stage" "plan"!important;grid-template-rows:auto 1fr auto;height:100vh}
+  #rail,#left,#right{display:none!important}
+  #bar{flex-wrap:wrap;gap:6px;padding:8px 10px}
+  #bar #seg,#bar #pill,#bar #undo,#bar #redo,#bar .sep,#bar #save,#bar #spBtn{display:none!important}
+  #crumb{max-width:none;flex:1 1 auto}
+  #stage{padding:10px 8px}
+  #stage .pbar button{display:none}
+  #plan{padding:8px 10px!important}
+  #plan .pa{display:none!important}
+  #plan .ph h2{font-size:12.5px}
+  #plan .prow{width:132px}
+  #plan .pth{display:none}
+}

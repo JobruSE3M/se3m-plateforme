@@ -402,7 +402,8 @@
       cfg.report.site = { col: 'Ensemble immobilier', codes: [site.code] };
       cfg.pages = [{ blocks: [T(0, 'Tableau de bord – {{client}} – {{mois}}'), k1, k2, c1, c2, cm] }, { blocks: [T(0, 'Détail – {{client}} – {{mois}}'), t1, t2] }];
       S.cfg = cfg; S.pageIdx = 0; S.sel = null; freeze(); Studio.setHL(null);
-      renderAll(); histReset(); loadComments(); toast('Rapport créé pour ' + site.label + ' : ajuste puis Enregistrer');
+      renderAll(); histReset();
+    if (matchMedia('(max-width:760px)').matches) { setMode(true); document.body.classList.add('mob'); }  // téléphone : lecture + commentaires loadComments(); toast('Rapport créé pour ' + site.label + ' : ajuste puis Enregistrer');
     } catch (e) { busy(); toast(e.message, true); }
   }
 
