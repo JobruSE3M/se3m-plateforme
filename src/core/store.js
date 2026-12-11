@@ -11,7 +11,8 @@ export function createStore(graph, email, writes = WRITES) {
   const st = {
     email: String(email || '').toLowerCase(),
     realRole: 'user',
-    previewRs: false,
+    previewRs: false, // admin en aperçu d'un autre rôle (previewRole : rs | ra | user)
+    previewRole: 'rs',
     users: [], access: {}, modules: {}, clients: [], sites: [], entries: [], planning: {}, planningSst: {},
     status: {}, // clé de liste -> { state: 'load' | 'ok' | 'err', n, ms, error }
   };
@@ -99,7 +100,7 @@ export function createStore(graph, email, writes = WRITES) {
     return st;
   }
 
-  const role = () => (st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole);
+  const role = () => (st.realRole === 'admin' && st.previewRs ? st.previewRole || 'rs' : st.realRole);
   /* droits propres au compte (GS_Access.ModulesJSON) ; aperçu RS de l'admin = droits RS par défaut */
   const rights = () => (st.previewRs ? null : st.modules[st.email] || null);
 

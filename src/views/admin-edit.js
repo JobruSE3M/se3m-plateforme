@@ -9,7 +9,8 @@ const ROLE_SP = { admin: 'admin', user: 'user', rs: 'RS', ra: 'RA' };
 const codeOf = (s) => (/(\d{3,6})\s*$/.exec(String(s || '').trim()) || [])[1] || '';
 
 export async function adminEdit({ store, st, graph, box, isCurrent }) {
-  let accessItems = [], clientItems = [], gmaoSites = null, open = null, hasModCol = false;
+  let accessItems = [], clientItems = [], gmaoSites = null, open = null, hasModCol = false, qS = '', qU = '';
+  const hit = (q, ...t) => !q || t.join(' ').toLowerCase().includes(q.toLowerCase());
 
   async function reload() {
     let accCols;
@@ -60,9 +61,10 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
     const nAcc = (c) => Object.values(st.access).filter((l) => l.includes(c)).length;
     box.innerHTML = `
     <div class="card" style="padding:0;margin-bottom:14px"><h3 style="padding:16px 16px 4px">Sites<span class="sp"></span><small class="muted" style="font-weight:400">${st.clients.length} site${st.clients.length > 1 ? 's' : ''} · GS_Clients</small></h3>
+     <div style="padding:4px 16px 0"><input id="qSite" class="hsearch" type="search" placeholder="Rechercher un site…" value="${esc(qS)}" style="width:100%;max-width:420px"></div>
      <div class="f" style="display:flex;flex-direction:row;gap:8px;padding:8px 16px 12px;flex-wrap:wrap;align-items:center"><input id="newSite" placeholder="Nom du site, ex. CAMPUS ESSEC - 9516" style="flex:1;min-width:220px"><button class="btn pri" data-a="addSite">${ic('plus')}Ajouter le site</button></div>
      <div style="overflow:auto;max-height:340px"><table><thead><tr><th>Site</th><th class="num">Comptes avec accès</th><th></th></tr></thead><tbody>
-     ${st.clients.map((c) => `<tr><td>${esc(c)}</td><td class="num">${nf(nAcc(c))}</td><td class="num"><button class="btn" data-a="delSite" data-v="${esc(c)}" title="Supprimer le site de GS_Clients">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aucun site.</td></tr>'}
+     ${st.clients.filter((c) => hit(qS, c)).map((c) => `<tr><td>${esc(c)}</td><td class="num">${nf(nAcc(c))}</td><td class="num"><button class="btn" data-a="delSite" data-v="${esc(c)}" title="Supprimer le site de GS_Clients">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aucun site.</td></tr>'}
      </tbody></table></div>
      <div style="padding:12px 16px;border-top:1px solid var(--line)">
       ${gmaoSites === null ? `<button class="btn" data-a="scan">${ic('search')}Chercher les sites des DI / O.E.P. absents de GS_Clients</button>`
@@ -70,25 +72,39 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
           : '<span class="muted">Tous les sites des DI et O.E.P. existent dans GS_Clients.</span>'}
      </div></div>
     <div class="card" style="padding:0"><h3 style="padding:16px 16px 4px">Comptes et accès<span class="sp"></span><small class="muted" style="font-weight:400">GS_Users · GS_Access</small></h3>
+     <div style="padding:4px 16px 0"><input id="qUser" class="hsearch" type="search" placeholder="Rechercher un compte, un rôle, un site…" value="${esc(qU)}" style="width:100%;max-width:420px"></div>
      <div class="f" style="display:flex;flex-direction:row;gap:8px;padding:8px 16px 12px;flex-wrap:wrap;align-items:center"><input id="newMail" type="email" placeholder="prenom.nom@se3m.fr" style="flex:1;min-width:220px"><select id="newRole">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}"${k === 'rs' ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><button class="btn pri" data-a="addUser">${ic('plus')}Ajouter le compte</button></div>
      <div style="overflow:auto"><table><thead><tr><th>Compte</th><th>Rôle</th><th>Sites</th><th>Écrans</th><th></th></tr></thead><tbody>
-     ${users.map((u) => { const mine = st.access[u.email] || []; return `<tr><td>${esc(u.email)}</td>
+     ${users.filter((u) => hit(qU, u.email, ROLE_LABEL[u.role] || '', (st.access[u.email] || []).join(' '))).map((u) => { const mine = st.access[u.email] || []; return `<tr><td>${esc(u.email)}</td>
        <td><select class="locin" data-role="${esc(u.email)}">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
        <td>${u.role === 'admin' ? '<span class="muted">Tous (admin)</span>' : esc(mine.join(', ')) || '<span class="muted">Aucun</span>'}
 </td>
        <td>${modSummary(u)}</td>
-       <td class="num">${u.role !== 'admin' && open !== u.email ? `<button class="btn" data-a="edit" data-v="${esc(u.email)}">Modifier les accès</button>` : ''}</td></tr>
+       <td class="num">${u.role !== 'admin' && open !== u.email ? `<button class="btn" data-a="edit" data-v="${esc(u.email)}">Modifier les accès</button>` : ''}${u.email !== st.email ? ` <button class="btn" data-a="delUser" data-v="${esc(u.email)}" title="Supprimer le compte (GS_Users + ses accès GS_Access)">Supprimer</button>` : ''}</td></tr>
        ${open === u.email ? `<tr class="mod"><td colspan="5"><div style="display:flex;gap:14px;align-items:center"><b>Sites</b><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-a="allSites"${st.clients.length && st.clients.every((c) => mine.includes(c)) ? ' checked' : ''}><b>Tous les sites</b></label></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;margin-top:8px">${st.clients.map((c) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-site="${esc(c)}"${mine.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div>
        ${modGrid(u)}<div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" data-a="saveAcc" data-v="${esc(u.email)}">Enregistrer les accès</button><button class="btn" data-a="close">Annuler</button></div></td></tr>` : ''}`; }).join('') || '<tr><td colspan="5" class="muted">Aucun compte.</td></tr>'}
      </tbody></table></div></div>`;
   }
 
+  box.addEventListener('input', (e) => {
+    const id = e.target.id; if (id !== 'qSite' && id !== 'qUser') return;
+    if (id === 'qSite') qS = e.target.value; else qU = e.target.value;
+    const pos = e.target.selectionStart; draw();
+    const n = box.querySelector('#' + id); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+  });
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (a === 'addSite') { const t = box.querySelector('#newSite').value.trim(); if (!t) return toast('Saisis le nom du site'); if (st.clients.some((c) => c.toLowerCase() === t.toLowerCase())) return toast('Ce site existe déjà'); return run(() => graph.createItem(LISTS.clients.name, { Title: t }), 'Site ajouté : ' + t); }
     if (a === 'addGm') return run(async () => { await graph.createItem(LISTS.clients.name, { Title: v }); gmaoSites = gmaoSites.filter(([x]) => x !== v); }, 'Site ajouté : ' + v);
     if (a === 'scan') { b.disabled = true; b.textContent = 'Lecture des DI et O.E.P.…'; await loadGmao(); return draw(); }
+    if (a === 'delUser') {
+      const u = st.users.find((x) => x.email === v); if (!u) return toast('Compte introuvable');
+      if (!window.confirm(`Supprimer le compte « ${v} » ?\n\nIl ne pourra plus ouvrir la plateforme. Sa ligne GS_Users et ses accès GS_Access vont dans la corbeille SharePoint.`)) return;
+      const acc = accessItems.filter((i) => String(i.fields.Title || '').trim().toLowerCase() === v);
+      if (open === v) open = null;
+      return run(async () => { await graph.deleteItem(LISTS.users.name, u.spId, { confirmed: true }); for (const i of acc) await graph.deleteItem(LISTS.access.name, i.id, { confirmed: true }); }, 'Compte supprimé : ' + v);
+    }
     if (a === 'delSite') {
       const it = clientItems.find((i) => String(i.fields.Title || '').trim() === v); if (!it) return toast('Site introuvable');
       if (!window.confirm(`Supprimer « ${v} » de GS_Clients ?\n\nLe site disparaît de la plateforme (ses événements, devis et DI restent dans SharePoint). La ligne va dans la corbeille SharePoint.`)) return;

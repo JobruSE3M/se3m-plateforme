@@ -444,3 +444,6 @@ tr.stk-low td:first-child{box-shadow:inset 3px 0 0 var(--danger)}.hcard.stk-low{
 .ra-k.bad{background:var(--danger-bg)}.ra-k.bad b{color:var(--danger)}
 .ra-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 @media (max-width:760px){.ra-grid{grid-template-columns:1fr}.ra-ks{grid-template-columns:repeat(2,1fr)}}
+
+.rail .foot .viewas{width:100%;min-height:32px;font-size:12.5px}
+.rail.min .foot .viewas{display:none}

@@ -28,6 +28,7 @@ export function createShell({ store, views, demo, onLogout }) {
   <div class="apps" id="apps"></div>
   <nav class="nav" id="nav" aria-label="Écrans"></nav>
   <div class="foot"><button class="btn rolebtn" id="adminBtn" data-go="site:admin" title="Administration" aria-label="Administration" hidden></button>
+   <select class="pill viewas" id="viewAs" title="Voir l'appli comme un autre rôle (pendant le développement)" aria-label="Voir comme" hidden></select>
    <div class="me"><span class="av">${esc(initials(st.email))}</span><div><b>${esc(st.email.split('@')[0])}</b><br><small id="url"></small></div>
    <button class="btn ghost icon" id="logout" title="Se déconnecter" aria-label="Se déconnecter">${ic('logout')}</button></div></div>
  </aside>
@@ -70,12 +71,24 @@ export function createShell({ store, views, demo, onLogout }) {
     const admin = st.realRole === 'admin';
     // bouton Administration fixe en bas du menu, au-dessus du nom (remplace « Vue RS », demande Joe 11/12)
     const ab = $('#adminBtn');
-    ab.hidden = !admin;
+    ab.hidden = !admin || st.previewRs;
+    const va = $('#viewAs');
+    va.hidden = !admin;
+    va.innerHTML = [['admin', 'Vue admin'], ['rs', 'Voir comme : Responsable de site'], ['ra', "Voir comme : Responsable d'affaires"], ['user', 'Voir comme : Technicien']]
+      .map(([k, l]) => `<option value="${k}"${(st.previewRs ? st.previewRole : 'admin') === k ? ' selected' : ''}>${l}</option>`).join('');
     ab.className = 'btn rolebtn' + (route() === 'site:admin' ? ' pri' : '');
     ab.innerHTML = `${ic('sliders')}<span class="lbl">Administration</span>`;
     $('#rsBanner').hidden = !st.previewRs;
+    $('#rsBanner').innerHTML = `${ic('eye')}Aperçu « ${esc(ROLE_LABEL[store.role] || '')} » : l'appli telle que ce rôle la voit (droits par défaut du rôle).`;
     $('#url').textContent = ROLE_LABEL[store.role] + (st.previewRs ? ' (aperçu)' : '');
   }
+
+  $('#viewAs').onchange = (e) => {
+    const v = e.target.value;
+    st.previewRs = v !== 'admin'; st.previewRole = st.previewRs ? v : 'rs';
+    if (!can(store.role, route(), store.rights)) go('home', 'dash'); else render();
+    toast(st.previewRs ? 'Aperçu : ' + ROLE_LABEL[store.role] : 'Retour à la vue admin');
+  };
 
   /* ---------- menus ---------- */
   function renderMenus() {
