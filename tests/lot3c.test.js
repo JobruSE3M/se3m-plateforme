@@ -16,6 +16,9 @@ describe('Envoi GMAO', () => {
     const { rows } = toSpRows('di', [{ id: 7, 'Catégorie de motif': 'X', 'Créé le': { __d: 46000.5 }, 'Temps observé (intervention, hh:mm)': { __h: 1.5 } }]);
     expect(rows[0].Title).toBe('7');
     expect(rows[0].TempsObserveIntervention).toBe(1.5);
+    const r2 = toSpRows('di', [{ id: 8, "Durée d'intervention effective (hh:mm)": 0.0625, 'Temps alloué (différé, en heures)': 1 }]).rows[0];
+    expect(r2.DureeInterventionEffective).toBe(1.5); /* export NouvelAtrium au format durée lu sans format : fraction de jour */
+    expect(r2.TempsAlloueDiffere).toBe(1);
     expect(rows[0].CreeLe).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   });
   it('création / mise à jour des seuls champs changés / identique ; Type devis jamais écrasé', () => {

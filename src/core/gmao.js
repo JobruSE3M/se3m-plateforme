@@ -137,7 +137,7 @@ export function toSpRows(kind, records) {
       if (name === 'Title') { f.Title = typeof v === 'number' ? String(Math.trunc(v)) : String(v).trim(); return; }
       if (isEmpty(v)) { f[name] = null; return; }
       if (typ === 'date') f[name] = toUtc(v);
-      else if (typ === 'number') f[name] = isDur(src) ? toHours(v) : (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : toHours(v));
+      else if (typ === 'number') f[name] = isDur(src) ? (typeof v === 'number' && /hh:mm/.test(src) ? Math.round(v * 24 * 1e4) / 1e4 : toHours(v)) : (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : toHours(v));
       else {
         let x = v;
         if (x && typeof x === 'object' && '__d' in x) { const iso = toUtc(x); x = iso ? new Date(iso) : ''; }

@@ -20,5 +20,5 @@ export async function readWorkbook(file) {
     if (txt.includes('�')) txt = new TextDecoder('windows-1252').decode(buf);
     return X.read(txt.replace(/^﻿/, ''), { type: 'string', raw: true, FS: (txt.split('\n')[0].match(/;/g) || []).length ? ';' : ',' });
   }
-  return X.read(buf, { type: 'array', cellDates: false });
+  return X.read(buf, { type: 'array', cellDates: false, cellNF: true }); /* cellNF : garde le format des cellules (durées, dates) */
 }
