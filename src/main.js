@@ -5,6 +5,7 @@ import { SP, WRITES } from './config.js';
 import { createGraph } from './core/graph.js';
 import { createStore } from './core/store.js';
 import { createShell } from './ui/shell.js';
+import { can } from './core/roles.js';
 import { applyTheme } from './ui/theme.js';
 import { esc } from './ui/dom.js';
 import { ic } from './ui/icons.js';
@@ -74,6 +75,8 @@ async function start() {
     store, demo, onLogout: logout,
     views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), 'rep:list': withGraph(reports), 'rep:edit': editor, placeholder },
   });
+  // précharge les listes de l'Historique en arrière-plan, après le premier affichage
+  if (can(store.role, 'data:hist', store.rights)) setTimeout(() => store.prefetch(['entries', 'devis', 'gmaoCorr', 'gmaoPrev', 'meters', 'readings']), 1500);
 }
 
 start();

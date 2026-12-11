@@ -87,7 +87,12 @@ export async function history(ctx) {
     di: { key: 'gmaoCorr', date: (f) => String(f.CreeLe || '').slice(0, 10), cols: [['Créé le', (f) => frDate(String(f.CreeLe || '').slice(0, 10)), 'num'], ['N°', (f) => esc(f.Title)], ['Catégorie', (f) => esc(f.CategorieMotif)], ['Motif', (f) => esc(f.Motif), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Durée (h)', (f) => esc(f.DureeInterventionEffective ?? ''), 'num']], txt: (f) => [f.Title, f.CategorieMotif, f.Motif, f.Localisation, f.Etat, f.Description] },
     pv: { key: 'gmaoPrev', date: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return m ? `${m[2]}-S${m[1].padStart(2, '0')}` : String(f.DateRealisation || '').slice(0, 10); }, cols: [['Semaine', (f) => esc(f.Semaine), 'num'], ['Gamme', (f) => esc(f.NomGamme), 'ell'], ['Équipement', (f) => esc(f.LibelleEquipement || f.CodeEquipement), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Temps réel (h)', (f) => esc(f.TempsReel ?? ''), 'num'], ['Réalisé le', (f) => frDate(String(f.DateRealisation || '').slice(0, 10)), 'num']], txt: (f) => [f.Title, f.NomGamme, f.LibelleEquipement, f.CodeEquipement, f.Localisation, f.Etat, f.Mainteneurs] },
   };
-  const siteMatch = (v) => { const s = String(v || '').trim(); if (!s) return false; const c = (/(\d{3,6})\s*$/.exec(st.site) || [])[1]; if (c) return new RegExp('\\b' + c + '\\s*$').test(s); return s.toLowerCase() === String(st.site).toLowerCase(); };
+  // regex du code site compilée une fois par site (au lieu d'une par ligne : des milliers de lignes de préventif)
+  let smKey = null, smRe = null;
+  const siteMatch = (v) => { const s = String(v || '').trim(); if (!s) return false; if (smKey !== st.site) { smKey = st.site; const c = (/(\d{3,6})\s*$/.exec(st.site) || [])[1]; smRe = c ? new RegExp('\\b' + c + '\\s*$') : null; } return smRe ? smRe.test(s) : s.toLowerCase() === String(st.site).toLowerCase(); };
+  // lignes du site, triées : gardées tant que la liste et le site ne changent pas (passage d'un onglet à l'autre instantané)
+  const memo = {};
+  const siteRows = (G) => { const src = st[G.key], m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).sort((a, b) => G.date(b).localeCompare(G.date(a))); memo[G.key] = { src, site: st.site, rows }; return rows; };
   async function drawGmao() {
     const G = GM[chip];
     if (!st[G.key]) {
@@ -96,7 +101,7 @@ export async function history(ctx) {
       try { await store.load(G.key); setSp('ok'); } catch (x) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Liste illisible</b>${esc(x.message)}</div>`; return; }
       if (!isCurrent()) return;
     }
-    const all = st[G.key].filter((f) => siteMatch(f.EnsembleImmobilier)).sort((a, b) => G.date(b).localeCompare(G.date(a)));
+    const all = siteRows(G);
     const years = [...new Set(all.map((f) => G.date(f).slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
     const ws = q.toLowerCase().split(/\s+/).filter(Boolean);

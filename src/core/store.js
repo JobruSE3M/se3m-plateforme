@@ -57,6 +57,11 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   /* Socle : utilisateurs, accès, sites -> rôle + sites visibles */
+  /* Préchargement en arrière-plan (demande Joe 11/12) : les grosses listes se chargent une fois, l'une après l'autre,
+     pour que le passage d'un type de données à l'autre soit instantané. Erreurs ignorées (l'écran les montrera). */
+  async function prefetch(keys) {
+    for (const k of keys) { if (!cache.has(k)) { try { await load(k); } catch (e) { /* relu à l'ouverture de l'écran */ } } }
+  }
   async function boot() {
     await Promise.all([load('users'), load('access'), load('clients')]);
     st.realRole = roleOf(st.email, st.users);
@@ -304,7 +309,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, prefetch, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };
