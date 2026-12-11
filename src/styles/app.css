@@ -224,7 +224,7 @@ body.full .rail,body.full .bar{display:none}body.full .fsx{display:inline-flex}
 @media (max-width:760px){
  body{font-size:14.5px}
  .shell{grid-template-columns:1fr}.rail{display:none}
- .bar{padding:10px 14px;gap:6px}.bar #tgl,.bar .search,.bar .pill:not(select),#mob,#roleM .lbl{display:none}
+ .bar{padding:10px 14px;gap:6px}.bar #tgl,.bar .search,.bar .pill:not(select),#mob{display:none}
  .bar .crumb strong{font-size:17px}
  select.pill{max-width:150px}
  .view{padding:14px 14px 96px}
@@ -330,7 +330,7 @@ svg.mini{width:72px;height:22px;display:block}svg.mini rect{fill:var(--line2)}sv
 .pill .d.off{background:var(--faint)}.pill .d.err{background:var(--danger)}.pill .d.load{background:var(--warn)}
 .rail .foot .me .btn{margin-left:auto}
 .rail.min .foot .me .btn{display:none}
-@media (min-width:761px){#roleM{display:none!important}}
+
 .tag.neu::before{background:var(--faint)}
 @media (max-width:760px){.banner{padding:6px 14px}}
 [hidden]{display:none!important}

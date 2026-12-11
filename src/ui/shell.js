@@ -27,7 +27,7 @@ export function createShell({ store, views, demo, onLogout }) {
   <div class="top"><img src="${import.meta.env.BASE_URL}symbole.png" alt="SE3M"><div><b>SE3M</b><small>Plateforme d'exploitation</small></div></div>
   <div class="apps" id="apps"></div>
   <nav class="nav" id="nav" aria-label="Écrans"></nav>
-  <div class="foot"><button class="btn rolebtn" id="role" data-role hidden></button>
+  <div class="foot"><button class="btn rolebtn" id="adminBtn" data-go="site:admin" title="Administration" aria-label="Administration" hidden></button>
    <div class="me"><span class="av">${esc(initials(st.email))}</span><div><b>${esc(st.email.split('@')[0])}</b><br><small id="url"></small></div>
    <button class="btn ghost icon" id="logout" title="Se déconnecter" aria-label="Se déconnecter">${ic('logout')}</button></div></div>
  </aside>
@@ -40,7 +40,6 @@ export function createShell({ store, views, demo, onLogout }) {
    <span class="sp"></span>
    <input class="search" id="q" type="search" placeholder="Rechercher un événement…" aria-label="Recherche">
    <select class="pill" id="site" aria-label="Site actif"></select>
-   <button class="btn" id="roleM" data-role hidden></button>
    <button class="btn icon" id="theme"></button>
    <span class="pill" id="spPill" title="Connexion Microsoft unique pour toute l'app"><span class="d"></span><span class="lbl">SharePoint</span></span>
   </div>
@@ -69,21 +68,13 @@ export function createShell({ store, views, demo, onLogout }) {
   /* ---------- rôles ---------- */
   function applyRole() {
     const admin = st.realRole === 'admin';
-    $$('[data-role]').forEach((b) => {
-      b.hidden = !admin;
-      b.innerHTML = st.previewRs ? `${ic('back')}<span class="lbl">Vue admin</span>` : `${ic('eye')}<span class="lbl">Vue RS</span>`;
-      b.title = st.previewRs ? 'Revenir à la vue admin' : "Voir l'appli comme un responsable de site";
-      b.setAttribute('aria-label', b.title);
-    });
+    // bouton Administration fixe en bas du menu, au-dessus du nom (remplace « Vue RS », demande Joe 11/12)
+    const ab = $('#adminBtn');
+    ab.hidden = !admin;
+    ab.className = 'btn rolebtn' + (route() === 'site:admin' ? ' pri' : '');
+    ab.innerHTML = `${ic('sliders')}<span class="lbl">Administration</span>`;
     $('#rsBanner').hidden = !st.previewRs;
     $('#url').textContent = ROLE_LABEL[store.role] + (st.previewRs ? ' (aperçu)' : '');
-  }
-  $$('[data-role]').forEach((b) => { b.onclick = toggleRole; });
-  function toggleRole() {
-    st.previewRs = !st.previewRs;
-    if (!can(store.role, route(), store.rights)) go('home', 'dash');
-    else render();
-    toast(st.previewRs ? 'Vue Responsable de site' : 'Retour à la vue admin');
   }
 
   /* ---------- menus ---------- */
@@ -91,7 +82,7 @@ export function createShell({ store, views, demo, onLogout }) {
     const menu = menuFor(store.role, store.rights);
     $('#apps').innerHTML = menu.map((a) => `<button data-app="${a.id}" class="${a.id === cur.app ? 'on' : ''}" title="${esc(a.label)}"><span class="ic">${ic(a.icon)}</span><span class="lbl">${esc(a.label)}</span></button>`).join('');
     const act = menu.find((a) => a.id === cur.app);
-    $('#nav').innerHTML = act && act.id !== 'home' ? `<h6>${esc(act.label)}</h6>` + act.views.map((v) => `<button data-go="${act.id}:${v.id}" class="${v.id === cur.v ? 'on' : ''}" title="${esc(v.label)}"><span class="e">${ic(v.icon)}</span><span class="lbl">${esc(v.label)}</span></button>`).join('') : '';
+    $('#nav').innerHTML = act && act.id !== 'home' ? `<h6>${esc(act.label)}</h6>` + act.views.filter((v) => `${act.id}:${v.id}` !== 'site:admin').map((v) => `<button data-go="${act.id}:${v.id}" class="${v.id === cur.v ? 'on' : ''}" title="${esc(v.label)}"><span class="e">${ic(v.icon)}</span><span class="lbl">${esc(v.label)}</span></button>`).join('') : '';
     // barre d'onglets mobile
     const tabs = [['home:dash', 'home', 'Accueil'], ['site:plan', 'cal', 'Planning'], ['site:new', 'plus', 'Nouveau', 'fab'], ['site:ronde', 'zap', 'Ronde']]
       .filter(([r]) => can(store.role, r, store.rights));
