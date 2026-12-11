@@ -1,7 +1,7 @@
 /* Nouvel événement : 4 types, tous les champs du type, correctif Impact, une création dans GS_Entries. */
 import { esc } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, SST_CODES, sstWeekKey } from '../core/lists.js';
+import { EVENT_TYPES, EVENT_FIELDS, LOC_REQUIRED, hhmmDiff, validateEntry, SST_CODES, sstWeekKey } from '../core/lists.js';
 
 const TYPE_IC = { 'Fait marquant': 'alert', Information: 'info', Astreinte: 'phone', 'Sous-traitant': 'key' };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -72,7 +72,7 @@ export function newEvent(ctx) {
      ${w.ok ? '' : `<div class="note">${ic('lock')}${esc(w.why)} Tu peux remplir le formulaire, l'enregistrement sera refusé.</div>`}
      <div class="card">
       <div class="row2"><div class="f"><label><span class="req">*</span>Site</label><input value="${esc(st.site || '')}" disabled title="Change le site dans la barre du haut"></div>
-       <div class="f"><label for="f_localisation">Localisation</label><input id="f_localisation" value="${esc(draft.localisation)}" placeholder="ex. Bâtiment M, Local GE"></div></div>
+       <div class="f"><label for="f_localisation">${LOC_REQUIRED.includes(draft.type) ? '<span class="req">*</span>' : ''}Localisation</label><input id="f_localisation" value="${esc(draft.localisation)}" placeholder="ex. Bâtiment M, Local GE">${err.localisation ? `<small class="ferr">${esc(err.localisation)}</small>` : ''}</div></div>
       <div class="f"><label><span class="req">*</span>Type d'événement</label></div>
       <div class="types" role="radiogroup">${EVENT_TYPES.map((t) => `<button type="button" role="radio" aria-checked="${t === draft.type}" data-t="${t}" class="${t === draft.type ? 'on' : ''}">${ic(TYPE_IC[t], 22)}${t}</button>`).join('')}</div>
       <div class="row2">${field(['dateDebut', 'Date de début', 1, 'date'], err)}${field(['dateFin', 'Date de fin', 0, 'date'], err)}</div>

@@ -183,12 +183,15 @@ export function weeksOfYear(year) {
 }
 
 /* Champs du formulaire par type d'événement : [clé, libellé, obligatoire, type] (ta = grand texte) */
+/* [clé, libellé, obligatoire (1/0), type]. Obligatoires = ce qu'il faut pour les pages du rapport mensuel (règle Joe 11/12) */
 export const EVENT_FIELDS = {
-  'Fait marquant': [['operations', 'Opérations réalisées', 1, 'ta'], ['actions', 'Actions à prévoir', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['cri', 'N° CRI', 0, 'text'], ['impact', 'Impact énergétique', 0, 'oui-non']],
+  'Fait marquant': [['operations', 'Opérations réalisées', 1, 'ta'], ['actions', 'Actions à prévoir', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['cri', 'N° CRI', 0, 'text'], ['impact', 'Impact énergétique', 1, 'oui-non']],
   Information: [['operations', 'Opérations réalisées', 1, 'ta'], ['actions', 'Actions à prévoir', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta']],
-  Astreinte: [['operations', 'Symptôme', 1, 'ta'], ['actions', 'Compte-rendu', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['heureAppel', "Heure d'appel", 0, 'time'], ['heureArrivee', "Heure d'arrivée", 0, 'time'], ['heureDepart', 'Heure de départ', 0, 'time'], ['intervenant', 'Intervenant', 0, 'text'], ['lotTechnique', 'Lot technique', 0, 'text']],
-  'Sous-traitant': [['operations', 'Nature des travaux', 1, 'ta'], ['actions', 'Descriptif des actions', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['societe', 'Société', 0, 'text'], ['lot', 'Lot', 0, 'text'], ['heureArrivee', "Heure d'arrivée", 0, 'time'], ['heureDepart', 'Heure de départ', 0, 'time']],
+  Astreinte: [['operations', 'Symptôme', 1, 'ta'], ['actions', 'Compte-rendu', 1, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['heureAppel', "Heure d'appel", 1, 'time'], ['heureArrivee', "Heure d'arrivée", 1, 'time'], ['heureDepart', 'Heure de départ', 1, 'time'], ['intervenant', 'Intervenant', 1, 'text'], ['lotTechnique', 'Lot technique', 1, 'text']],
+  'Sous-traitant': [['operations', 'Nature des travaux', 1, 'ta'], ['actions', 'Descriptif des actions', 0, 'ta'], ['commentaire', 'Commentaire', 0, 'ta'], ['societe', 'Société', 1, 'text'], ['lot', 'Lot', 1, 'text'], ['heureArrivee', "Heure d'arrivée", 0, 'time'], ['heureDepart', 'Heure de départ', 0, 'time']],
 };
+/* Localisation obligatoire pour ces types (pages FM et astreintes du rapport) */
+export const LOC_REQUIRED = ['Fait marquant', 'Astreinte'];
 
 /* « HH:MM » -> minutes ; écart b - a en « 1 h 05 » (passage de minuit géré) */
 export function hhmmDiff(a, b) {
@@ -201,13 +204,16 @@ export function hhmmDiff(a, b) {
 }
 
 /* Contrôle d'un événement avant enregistrement : { champ: message } */
-export function validateEntry(e) {
+/* strict = formulaire Nouvel événement ; non strict (fiche de l'Historique) : seul le champ principal est exigé,
+   pour pouvoir corriger d'anciennes lignes incomplètes */
+export function validateEntry(e, strict = true) {
   const err = {};
   if (!e.client) err.client = 'Choisis un site dans la barre du haut.';
   if (!EVENT_TYPES.includes(e.type)) err.type = "Choisis un type d'événement.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.dateDebut || '')) err.dateDebut = 'Indique la date de début.';
   if (e.dateFin && e.dateFin < e.dateDebut) err.dateFin = 'La date de fin est avant la date de début.';
-  (EVENT_FIELDS[e.type] || []).forEach(([k, l, req]) => { if (req && !String(e[k] || '').trim()) err[k] = `${l} : champ obligatoire.`; });
+  (EVENT_FIELDS[e.type] || []).forEach(([k, l, req]) => { if (req && (strict || k === 'operations') && !String(e[k] || '').trim()) err[k] = `${l} : champ obligatoire.`; });
+  if (strict && LOC_REQUIRED.includes(e.type) && !String(e.localisation || '').trim()) err.localisation = 'Localisation : champ obligatoire.';
   if (e.lienAvis && !isHttpsLink(e.lienAvis)) err.lienAvis = 'Colle un lien qui commence par https:// (lien de partage Dropbox ou SharePoint).';
   return err;
 }

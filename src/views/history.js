@@ -265,7 +265,7 @@ export async function history(ctx) {
     D.querySelector('#hCancel').onclick = () => openCard(e);
     D.querySelector('#hSave').onclick = async () => {
       readF();
-      const er = validateEntry(v);
+      const er = validateEntry(v, false);
       if (Object.keys(er).length) { openCard(e, true, er); toast('Champ obligatoire manquant'); return; }
       const b = D.querySelector('#hSave');
       b.disabled = true; b.textContent = 'Enregistrement…';

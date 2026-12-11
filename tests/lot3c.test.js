@@ -105,3 +105,18 @@ describe('compléter la localisation des lignes déjà importées', () => {
     expect(o.locDiff).toBe(1);
   });
 });
+
+import { validateEntry } from '../src/core/lists.js';
+describe('champs obligatoires par type', () => {
+  const base = { client: 'S', dateDebut: '2026-12-01', operations: 'x' };
+  it('astreinte : heures, intervenant, lot, compte-rendu, localisation', () => {
+    const e = validateEntry({ ...base, type: 'Astreinte' });
+    expect(Object.keys(e).sort()).toEqual(['actions', 'heureAppel', 'heureArrivee', 'heureDepart', 'intervenant', 'localisation', 'lotTechnique'].sort());
+  });
+  it('SST : société et lot ; FM : localisation', () => {
+    expect(Object.keys(validateEntry({ ...base, type: 'Sous-traitant' })).sort()).toEqual(['lot', 'societe']);
+    expect(Object.keys(validateEntry({ ...base, type: 'Fait marquant', impact: 'Non' }))).toEqual(['localisation']);
+    expect(validateEntry({ ...base, type: 'Information' })).toEqual({});
+  });
+  it("fiche de l'Historique : non strict", () => expect(validateEntry({ ...base, type: 'Astreinte' }, false)).toEqual({}));
+});
