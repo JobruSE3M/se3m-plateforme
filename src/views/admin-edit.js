@@ -17,6 +17,7 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
     hasModCol = accCols.some((c) => c.name === 'ModulesJSON');
     await Promise.all(['users', 'access', 'clients'].map((k) => store.load(k, { force: true })));
     st.sites = sitesFor(st.email, st.realRole, st.clients, st.access);
+    window.dispatchEvent(new Event('se3m-sites'));
   }
   async function loadGmao() {
     const acc = new Map();

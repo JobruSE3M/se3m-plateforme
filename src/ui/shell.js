@@ -56,11 +56,14 @@ export function createShell({ store, views, demo, onLogout }) {
   function siteOptions() {
     const s = $('#site');
     if (!st.sites.length) { s.innerHTML = '<option value="">Aucun site</option>'; s.disabled = true; return; }
+    s.disabled = false;
     let a = ls.get('site', '');
     if (!st.sites.includes(a)) a = st.sites[0];
     st.site = a;
     s.innerHTML = st.sites.map((x) => `<option${x === a ? ' selected' : ''}>${esc(x)}</option>`).join('');
   }
+  // liste des sites rafraîchie quand l'Administration ajoute / supprime un site ou change des accès
+  window.addEventListener('se3m-sites', siteOptions);
   $('#site').onchange = (e) => { st.site = e.target.value; ls.set('site', st.site); render(); };
 
   /* ---------- rôles ---------- */
