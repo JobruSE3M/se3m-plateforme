@@ -41,7 +41,7 @@ describe('Tâches RA → RS', () => {
     await expect(rs.raUpdate(t2, { status: 'Validée' })).rejects.toThrow();
 
     const rs2 = createStore(g, 'rs2@se3m.fr', W); await rs2.boot(); await rs2.load('tasks');
-    await expect(rs2.rsUpdate(rs2.st.tasks[0], { status: 'En cours' })).rejects.toThrow(/pas assignée/);
+    await expect(rs2.rsUpdate(rs2.st.tasks[0], { status: 'En cours' })).rejects.toThrow(/pas assigné/);
 
     await ra.load('tasks', { force: true });
     const t3 = await ra.raUpdate(ra.st.tasks[0], { status: 'À reprendre', note: 'manque la photo' });
