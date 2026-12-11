@@ -49,18 +49,14 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
   <div id="adm"></div>
   <div class="card" style="padding:0;margin-bottom:14px"><h3 style="padding:16px 16px 4px">Listes SharePoint<span class="sp"></span><small class="muted" style="font-weight:400">site GestionDeSite</small></h3>
    <div style="overflow:auto"><table><thead><tr><th>Liste</th><th>État</th><th>Lignes lues</th><th>Dernière modification</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
-  // GS_Stock absente : bouton de création (clic de l'admin uniquement)
+  // GS_Stock absente : l'app n'a pas le droit de créer une liste (Sites.Manage.All) -> marche à suivre
   if (!byName[LISTS.stock.name]) {
+    const TYPE = (c) => (c.number ? 'Nombre' : c.dateTime ? 'Date et heure (avec l\'heure)' : c.text && c.text.allowMultipleLines ? 'Plusieurs lignes de texte' : 'Une ligne de texte');
     const mk = document.createElement('div');
     mk.className = 'msg warn';
-    mk.innerHTML = `${ic('alert')}<div style="flex:1">La liste <b>GS_Stock</b> n'existe pas encore : la rubrique Stock reste vide. Elle sera créée sur le site GestionDeSite avec ses colonnes (Client, Référence, Catégorie, Emplacement, Quantité, Seuil mini…).</div><button class="btn pri" id="mkStock">${ic('plus')}Créer la liste GS_Stock</button>`;
+    mk.innerHTML = `${ic('alert')}<div style="flex:1">La liste <b>GS_Stock</b> n'existe pas encore : la rubrique Stock reste vide. Crée dans SharePoint (site GestionDeSite) une liste vide nommée <b>GS_Stock</b>, garde la colonne Titre (= article) et ajoute ces colonnes, noms exacts sans accent :
+      <table style="margin-top:6px;background:transparent"><tbody>${STOCK_COLUMNS.map((c) => `<tr><td style="padding:2px 12px 2px 0"><b>${esc(c.name)}</b></td><td style="padding:2px 0">${TYPE(c)}</td></tr>`).join('')}</tbody></table></div>`;
     el.prepend(mk);
-    mk.querySelector('#mkStock').onclick = async (e) => {
-      if (!window.confirm('Créer la liste GS_Stock sur le site SharePoint GestionDeSite ?')) return;
-      e.target.disabled = true;
-      try { await graph.createList(LISTS.stock.name, STOCK_COLUMNS); mk.className = 'msg inf'; mk.innerHTML = `${ic('check')}<div>Liste GS_Stock créée. La rubrique Stock est prête.</div>`; }
-      catch (err) { e.target.disabled = false; mk.querySelector('div').insertAdjacentHTML('beforeend', `<br><b>Erreur :</b> ${esc(err.message)}`); }
-    };
   }
   adminEdit({ store, st, graph, box: el.querySelector('#adm'), isCurrent });
 }
