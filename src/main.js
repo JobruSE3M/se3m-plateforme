@@ -1,3 +1,5 @@
+import { reports } from './views/reports.js';
+import { editor } from './views/editor.js';
 import './styles/app.css';
 import { SP, WRITES } from './config.js';
 import { createGraph } from './core/graph.js';
@@ -54,6 +56,8 @@ async function start() {
     graph = createGraph({ getToken: auth.getToken, ...SP, base: SP.graphBase, writesEnabled: WRITES.enabled });
     email = account.username;
     logout = () => auth.logout();
+    // Studio intégré (Reporting › Éditeur, même origine) : il réutilise ce compte et ce jeton, pas de seconde connexion
+    window.SE3M_HOST = { account: { username: account.username, name: account.name }, token: auth.getToken };
   }
 
   const store = createStore(graph, email, demo ? { enabled: true, sites: [], gmao: true } : WRITES);
@@ -68,7 +72,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), 'rep:list': withGraph(reports), 'rep:edit': editor, placeholder },
   });
 }
 

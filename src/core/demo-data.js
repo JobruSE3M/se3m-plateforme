@@ -51,6 +51,7 @@ export const DEMO_LISTS = {
   GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }],
   GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }],
   GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
+  GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
   GS_Entries: [
     { Title: 'demo1', DateDebut: ago(1), Client: 'Site Démo A', EntryType: 'Fait marquant', Localisation: 'Local CTA', Operations: 'Remplacement courroie CTA 2', Actions: 'Commander un jeu de courroies de rechange', Impact: 'Non' },
     { Title: 'demo2', DateDebut: ago(3), Client: 'Site Démo A', EntryType: 'Information', Localisation: 'Hall', Operations: 'Contrôle des BAES', Impact: 'Non' },
@@ -68,7 +69,7 @@ export const DEMO_LISTS = {
     { Title: 'dv3', Numero: 'DEV-0103', Objet: 'Remplacement pompe double ECS', Statut: 'Facturé', Client: 'Client démo', DateDevis: ago(40), MontantHT: 3150, Site: 'Site Démo A', Typedevis: 'Fonctionnement' },
     { Title: 'dv4', Numero: 'DEV-0104', Objet: 'Pose de pics anti-pigeons terrasse', Statut: 'Refusé', Client: 'Client démo', DateDevis: ago(60), MontantHT: 980, Site: 'Site Démo A', Typedevis: 'Confort' },
     { Title: 'dv5', Numero: 'DEV-0105', Objet: 'Réparation fuite réseau EF local CTA', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(5), MontantHT: 740, Site: 'Site Démo A', Typedevis: '' },
-  ], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioConfigs: [], GS_StudioComments: [],
+  ], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioComments: [],
 };
 import { GMAO_TYPES } from './gmao.js';
 const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));
