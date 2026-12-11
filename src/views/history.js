@@ -153,8 +153,8 @@ export async function history(ctx) {
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">
           ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants']]
-            .map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l} <b>${cnt(k)}</b></button>`).join('')}
-          <button class="btn${chip === 'dv' ? ' pri' : ' ghost'}" data-c="dv" style="min-height:32px;padding:0 10px;white-space:nowrap">Devis${st.devis && st.devis.length ? ` <b>${devisOf().length}</b>` : ''}</button>
+            .map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === chip ? ` <b>${cnt(k)}</b>` : ''}</button>`).join('')}
+          <button class="btn${chip === 'dv' ? ' pri' : ' ghost'}" data-c="dv" style="min-height:32px;padding:0 10px;white-space:nowrap">Devis${chip === 'dv' && st.devis && st.devis.length ? ` <b>${devisOf().length}</b>` : ''}</button>
           <button class="btn${chip === 'cp' ? ' pri' : ' ghost'}" data-c="cp" style="min-height:32px;padding:0 10px;white-space:nowrap">Compteurs</button>
           ${[['di', 'DI correctif'], ['pv', 'Préventif']].map(([k, l]) => `<button class="btn ghost" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}</button>`).join('')}
         </div>
