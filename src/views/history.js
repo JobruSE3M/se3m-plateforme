@@ -255,7 +255,7 @@ export async function history(ctx) {
       </div>
       <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} devis · ${esc(st.site)}${can ? '' : ' · ' + esc(ro ? 'lecture seule' : w.why)}${CFCLEAR(f)}. Les devis P2 restent sans type (non affichés dans les rapports).</p>
       ${rows0.length ? `<div style="overflow:auto"><table><thead><tr><th class="num">Date</th><th>Numéro</th><th>Objet</th><th>Statut</th><th class="num">Montant HT</th><th>Type devis</th></tr>${cfRow(rows0, dvG, f, 'dv')}</thead><tbody>
-        ${rows.map((d) => `<tr class="${dvPending.has(d.spId) ? 'new' : ''}"><td class="num">${frDate(d.date)}</td><td>${esc(d.numero)}</td><td class="ell" title="${esc(d.objet)}">${esc(d.objet)}</td><td>${stTag(d)}</td><td class="num">${eur(d.ht)}</td><td>${cellType(d)}</td></tr>`).join('')}
+        ${rows.map((d) => `<tr class="${dvPending.has(d.spId) ? 'new' : ''}"><td class="num">${frDate(d.date)}</td><td>${esc(d.numero)}</td><td style="white-space:normal;min-width:280px">${esc(d.objet)}</td><td>${stTag(d)}</td><td class="num">${eur(d.ht)}</td><td>${cellType(d)}</td></tr>`).join('')}
       </tbody></table></div>` : `<div class="empty">${ic('list', 26)}<b>Aucun devis</b>${all.length ? 'Rien pour ce filtre.' : "Aucun devis pour ce site dans GS_Devis (champ Site). Passe par Envoi GMAO pour charger l'export Sellsy."}</div>`}
     </div>
     ${dvPending.size ? `<div class="savebar"><b>${dvPending.size} modification${dvPending.size > 1 ? 's' : ''}</b><span class="sp"></span><button class="btn" id="dvUndo">Annuler</button><button class="btn pri" id="dvSave">${ic('check')}Enregistrer dans SharePoint</button></div>` : ''}`;
