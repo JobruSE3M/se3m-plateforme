@@ -30,7 +30,7 @@ export const LISTS = {
   studioConfigs: { name: 'GS_StudioConfigs', lot: 5, label: 'Configs de rapports' },
   studioComments: { name: 'GS_StudioComments', lot: 5, label: 'Commentaires RS' },
   stock: { name: 'GS_Stock', lot: 6, label: 'Stock par site' },
-  tasks: { name: 'GS_Taches', lot: 6, label: 'Tâches RA → RS' },
+  tasks: { name: 'GS_Taches', lot: 6, label: 'Suivi RA → RS' },
 };
 
 /* Colonnes de GS_Taches (créée à la main par Joe) : Title = intitulé de la tâche */

@@ -160,19 +160,19 @@ export function createStore(graph, email, writes = WRITES) {
   }
   /* RA / admin : création et modification (titre, site, RS, échéance, priorité, détail) */
   async function saveTask(t) {
-    if (!canAssignTasks(role())) throw new WriteError('Seul un responsable d\'affaires ou un admin crée et modifie les tâches.');
-    if (!String(t.title || '').trim()) throw new WriteError('Saisis l\'intitulé de la tâche.');
+    if (!canAssignTasks(role())) throw new WriteError('Seul un responsable d\'affaires ou un admin crée et modifie les suivis.');
+    if (!String(t.title || '').trim()) throw new WriteError('Saisis l\'intitulé du suivi.');
     if (!t.to) throw new WriteError('Choisis le responsable de site.');
     guard(t.site, 'task');
     const f = { Title: t.title.trim(), Client: t.site, AssigneA: t.to, Echeance: t.due || '', Priorite: t.prio || 'Normale', Detail: t.detail || '' };
-    if (t.spId) return patchTask(t, f, 'tâche modifiée');
-    const all = { ...f, CreePar: st.email, StatutRS: 'À faire', StatutRA: 'Vu', Suivi: logLine(st.email, 'tâche créée'), MajLe: new Date().toISOString() };
+    if (t.spId) return patchTask(t, f, 'suivi modifié');
+    const all = { ...f, CreePar: st.email, StatutRS: 'À faire', StatutRA: 'Vu', Suivi: logLine(st.email, 'suivi créé'), MajLe: new Date().toISOString() };
     const r = await graph.createItem(LISTS.tasks.name, all);
     return putTask(taskFromSP(r.id, all));
   }
   /* RS assigné : son statut ou un commentaire -> le RA voit « À voir » */
   async function rsUpdate(t, { status, note } = {}) {
-    if (t.to !== st.email && role() !== 'admin') throw new WriteError('Cette tâche ne t\'est pas assignée.');
+    if (t.to !== st.email && role() !== 'admin') throw new WriteError('Ce suivi ne t\'est pas assigné.');
     guard(t.site, 'task');
     const f = { StatutRA: 'À voir' };
     if (status) f.StatutRS = status;

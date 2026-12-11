@@ -53,12 +53,12 @@ export async function raHome({ store, st, el, setSp, isCurrent, go }) {
    <div class="stat"><small>Devis en attente client</small><b>${has.devis ? T('devis') : '—'}</b>${T('devisHt') ? `<em>${eur(T('devisHt'))} HT</em>` : ''}</div>
    <div class="stat"><small>Passages SST en retard</small><b>${T('late')}</b></div>
    <div class="stat"><small>Articles sous le seuil</small><b>${has.stock ? T('low') : '—'}</b></div>
-   ${has.tasks ? `<div class="stat" data-go="site:tasks"><small>Tâches à voir</small><b>${T('tSee')}</b>${T('tLate') ? `<em class="dn">${T('tLate')} en retard</em>` : ''}</div>` : ''}
+   ${has.tasks ? `<div class="stat" data-go="site:tasks"><small>Suivis à voir</small><b>${T('tSee')}</b>${T('tLate') ? `<em class="dn">${T('tLate')} en retard</em>` : ''}</div>` : ''}
   </div>
   <div class="ra-grid">${rows.map((r) => `<div class="card ra-site${r.alerts ? ' warn' : ''}">
     <h3 style="margin:0">${esc(r.site)}<span class="sp"></span>${r.alerts ? `<span class="tag urg">${r.alerts} point${r.alerts > 1 ? 's' : ''} à suivre</span>` : '<span class="tag okk">RAS</span>'}</h3>
     <div class="ra-ks">
-     ${cell(r.di, 'DI ouvertes', r.urg, has.di)}${cell(r.devis, 'devis en attente', false, has.devis)}${cell(r.late, 'SST en retard', true)}${cell(r.low, 'sous le seuil', true, has.stock)}${cell(r.tSee + (r.tLate ? ` <small class="urg">+${r.tLate} ret.</small>` : ''), 'tâches à voir', r.tSee || r.tLate, has.tasks)}
+     ${cell(r.di, 'DI ouvertes', r.urg, has.di)}${cell(r.devis, 'devis en attente', false, has.devis)}${cell(r.late, 'SST en retard', true)}${cell(r.low, 'sous le seuil', true, has.stock)}${cell(r.tSee + (r.tLate ? ` <small class="urg">+${r.tLate} ret.</small>` : ''), 'suivis à voir', r.tSee || r.tLate, has.tasks)}
     </div>
     <p class="muted" style="margin:8px 0 0;font-size:12.5px">${r.fm} fait${r.fm > 1 ? 's' : ''} marquant${r.fm > 1 ? 's' : ''} ce mois${r.devisHt ? ` · ${eur(r.devisHt)} HT de devis en attente` : ''}${r.last ? ` · dernière saisie le ${r.last.slice(8, 10)}/${r.last.slice(5, 7)}` : ' · aucune saisie'}</p>
     <div class="ra-act">

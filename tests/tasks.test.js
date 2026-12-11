@@ -37,7 +37,7 @@ describe('Tâches RA → RS', () => {
     await expect(rs.saveTask({ title: 'x', site: 'A', to: 'rs@se3m.fr' })).rejects.toThrow(/responsable d'affaires/);
     const t2 = await rs.rsUpdate(rs.st.tasks[0], { status: 'Fait', note: 'fait ce matin' });
     expect(t2).toMatchObject({ rs: 'Fait', ra: 'À voir' });
-    expect(t2.log).toMatch(/tâche créée[\s\S]*rs : statut RS → Fait · fait ce matin/);
+    expect(t2.log).toMatch(/suivi créé[\s\S]*rs : statut RS → Fait · fait ce matin/);
     await expect(rs.raUpdate(t2, { status: 'Validée' })).rejects.toThrow();
 
     const rs2 = createStore(g, 'rs2@se3m.fr', W); await rs2.boot(); await rs2.load('tasks');

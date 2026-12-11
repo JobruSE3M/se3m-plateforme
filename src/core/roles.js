@@ -13,7 +13,7 @@ export const APPS = [
       { id: 'conso', label: 'Consommations', icon: 'trend' },
       { id: 'syno', label: 'Synoptique', icon: 'tree' },
       { id: 'stock', label: 'Stock', icon: 'wrench' },
-      { id: 'tasks', label: 'Tâches', icon: 'check' },
+      { id: 'tasks', label: 'Suivi', icon: 'check' },
       { id: 'admin', label: 'Administration', icon: 'sliders' },
     ],
   },

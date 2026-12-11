@@ -51,7 +51,7 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
    <div style="overflow:auto"><table><thead><tr><th>Liste</th><th>État</th><th>Lignes lues</th><th>Dernière modification</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
   // Listes absentes : l'app n'a pas le droit de créer une liste (Sites.Manage.All) -> marche à suivre
   const TYPE = (c) => (c.number ? 'Nombre' : c.dateTime ? 'Date et heure (avec l\'heure)' : c.text && c.text.allowMultipleLines ? 'Plusieurs lignes de texte' : 'Une ligne de texte');
-  [[LISTS.stock.name, STOCK_COLUMNS, 'Stock', 'article'], [LISTS.tasks.name, TASK_COLUMNS, 'Tâches', 'intitulé de la tâche']].forEach(([name, cols, rub, title]) => {
+  [[LISTS.stock.name, STOCK_COLUMNS, 'Stock', 'article'], [LISTS.tasks.name, TASK_COLUMNS, 'Suivi', 'intitulé du suivi']].forEach(([name, cols, rub, title]) => {
     if (byName[name]) return;
     const mk = document.createElement('div');
     mk.className = 'msg warn';
