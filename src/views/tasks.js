@@ -35,8 +35,8 @@ export async function tasks(ctx) {
   /* périmètre : RA/admin = tâches de ses sites ; RS = ses tâches */
   const scope = () => (st.tasks || []).filter((t) => st.sites.includes(t.site) && (boss || t.to === st.email));
   const STATES = boss
-    ? [['voir', 'À voir', (t) => t.ra === 'À voir'], ['open', 'Ouverts', taskOpen], ['late', 'En retard', (t) => taskLate(t, today)], ['done', 'Validés', (t) => t.ra === 'Validée'], ['all', 'Tous', () => true]]
-    : [['open', 'À traiter', (t) => taskOpen(t) && t.rs !== 'Fait'], ['late', 'En retard', (t) => taskLate(t, today)], ['done', 'Faits', (t) => t.rs === 'Fait'], ['all', 'Tous', () => true]];
+    ? [['voir', 'À voir', (t) => t.ra === 'À voir'], ['open', 'Ouverts', taskOpen], ['late', 'En retard', (t) => taskLate(t, today)], ['done', 'Terminés', (t) => !taskOpen(t)], ['all', 'Tous', () => true]]
+    : [['open', 'À traiter', (t) => taskOpen(t) && t.rs !== 'Fait'], ['late', 'En retard', (t) => taskLate(t, today)], ['done', 'Terminés', (t) => t.rs === 'Fait' || !taskOpen(t)], ['all', 'Tous', () => true]];
 
   function draw() {
     const all = scope();
