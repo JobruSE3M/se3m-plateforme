@@ -3,6 +3,7 @@
 import { esc, frDate, toast as toastFn } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { meterGrid } from './meter-grid.js';
+import { cfApply, cfRow, cfBind, cfActive } from '../ui/colfilter.js';
 import { readOnly } from '../core/roles.js';
 import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, DEVIS_TYPES, devisState, suggestDevisType } from '../core/lists.js';
 
@@ -46,6 +47,9 @@ const COLS = {
 };
 
 let chip = 'all';
+const CF = {}; /* filtres par colonne, par puce */
+const cfOf = (k) => (CF[k] = CF[k] || {});
+const CFCLEAR = (f) => (cfActive(f) ? ' · <a href="#" data-cfclear style="color:var(--pri)">Effacer les filtres de colonnes</a>' : '');
 let year = 'all';
 let q = '';
 let editing = null;
@@ -96,7 +100,9 @@ export async function history(ctx) {
     const years = [...new Set(all.map((f) => G.date(f).slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
     const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const rows = all.filter((f) => (year === 'all' || G.date(f).startsWith(year)) && (!ws.length || ws.every((w) => G.txt(f).join(' ').toLowerCase().includes(w))));
+    let rows = all.filter((x) => (year === 'all' || G.date(x).startsWith(year)) && (!ws.length || ws.every((w) => G.txt(x).join(' ').toLowerCase().includes(w))));
+    const f = cfOf(chip), getters = G.cols.map((c) => c[1]), rows0 = rows;
+    rows = cfApply(rows0, getters, f);
     const shown = rows.slice(0, 500);
     el.innerHTML = `
     <div class="card" style="padding:0">
@@ -110,8 +116,8 @@ export async function history(ctx) {
           <button class="btn" id="hx">${ic('down')}Exporter</button>
         </div>
       </div>
-      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} ligne${rows.length > 1 ? 's' : ''}${rows.length > 500 ? ' (500 premières affichées, tout dans l\'export)' : ''} · ${esc(st.site)} · export NouvelAtrium (Données › Envoi GMAO), lecture seule.</p>
-      ${shown.length ? `<div style="overflow:auto"><table><thead><tr>${G.cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${shown.map((f) => `<tr>${G.cols.map((c) => `<td class="${c[2] || ''}">${c[1](f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} ligne${rows.length > 1 ? 's' : ''}${rows.length > 500 ? ' (500 premières affichées, tout dans l\'export)' : ''} · ${esc(st.site)} · export NouvelAtrium (Données › Envoi GMAO), lecture seule${CFCLEAR(f)}.</p>
+      ${rows0.length ? `<div style="overflow:auto"><table><thead><tr>${G.cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr>${cfRow(rows0, getters, f, chip)}</thead><tbody>${shown.map((f) => `<tr>${G.cols.map((c) => `<td class="${c[2] || ''}">${c[1](f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
         : `<div class="empty">${ic('list', 26)}<b>Aucune ligne</b>${all.length ? 'Rien pour ce filtre.' : "Aucune ligne de ce site dans l'export NouvelAtrium. Vérifie que le nom du site finit par le même code que l'« Ensemble immobilier » (ex. … - 9516), puis passe par Données › Envoi GMAO."}</div>`}
     </div>`;
     el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { chip = b.dataset.c; draw(); }));
@@ -119,6 +125,7 @@ export async function history(ctx) {
     hq.oninput = () => { q = hq.value; const pos = hq.selectionStart; draw(); const n = el.querySelector('#hq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
     el.querySelector('#hx').onclick = () => exportCsv(rows, G.cols);
+    cfBind(el, f, draw);
   }
 
   const devisOf = () => (st.devis || []).filter((d) => d.site === st.site);
@@ -130,10 +137,11 @@ export async function history(ctx) {
     const all = mine();
     const years = [...new Set(all.map((e) => e.dateDebut.slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
-    const rows = all.filter(match);
+    const rows0 = all.filter(match);
     const cnt = (k) => all.filter((e) => (!TYPE_KEY[k] || e.type === TYPE_KEY[k]) && (year === 'all' || e.dateDebut.startsWith(year))).length;
     const canLoc = store.canWrite(st.site).ok && !ro;
     const nNoLoc = all.filter((e) => (!TYPE_KEY[chip] || e.type === TYPE_KEY[chip]) && (year === 'all' || e.dateDebut.startsWith(year)) && !String(e.localisation || '').trim()).length;
+    const f = cfOf(chip), colsF = COLS[chip].map((k) => C[k]), rows = cfApply(rows0, colsF.map((c) => c[1]), f);
     const cols = COLS[chip].map((k) => (k === 'loc' && canLoc ? ['Localisation', (e) => `<input class="locin" data-loc="${esc(e.spId)}" value="${esc(e.localisation)}" placeholder="Ajouter…" aria-label="Localisation">`, 'locc'] : C[k]));
     el.innerHTML = `
     <div class="card" style="padding:0">
@@ -151,8 +159,8 @@ export async function history(ctx) {
         <button class="btn${noLoc ? ' pri' : ' ghost'}" id="hnl" title="Événements sans localisation" style="min-height:34px">Sans localisation <b>${nNoLoc}</b></button>
         <button class="btn" id="hx" title="Export Excel (CSV)">${ic('down')}Exporter</button></div>
       </div>
-      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} événement${rows.length > 1 ? 's' : ''} · ${esc(st.site)}</p>
-      ${rows.length ? `<div class="htab" style="overflow:auto"><table><thead><tr>${cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} événement${rows.length > 1 ? 's' : ''} · ${esc(st.site)}${CFCLEAR(f)}</p>
+      ${rows0.length ? `<div class="htab" style="overflow:auto"><table><thead><tr>${cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr>${cfRow(rows0, colsF.map((c) => c[1]), f, chip)}</thead><tbody>
         ${rows.map((e) => `<tr class="ck" data-id="${esc(e.spId)}">${cols.map((c) => `<td class="${c[2] || ''}">${c[1](e) || '<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div>
       <div class="hcards">${rows.map((e) => `<div class="hcard ck" data-id="${esc(e.spId)}"><div><span class="tag ${TCLS[e.type] || ''}">${esc(e.type)}</span><span class="sp"></span><small class="muted">${frDate(e.dateDebut)}</small></div><b>${esc(e.operations || '—')}</b><small class="muted">${esc([e.localisation, e.societe].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>`
@@ -165,6 +173,7 @@ export async function history(ctx) {
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
     el.querySelector('#hx').onclick = () => exportCsv(rows, COLS[chip].map((k) => C[k]));
     el.querySelector('#hnl').onclick = () => { noLoc = !noLoc; draw(); };
+    cfBind(el, f, draw);
     el.querySelectorAll('[data-loc]').forEach((i) => {
       i.onclick = (ev) => ev.stopPropagation();
       i.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); i.blur(); } if (ev.key === 'Escape') { const e = all.find((x) => String(x.spId) === i.dataset.loc); i.value = e.localisation || ''; i.blur(); } };
@@ -210,7 +219,9 @@ export async function history(ctx) {
     const rate = decided.length ? Math.round((100 * decided.filter((d) => devisState(d.statut) !== 'ref').length) / decided.length) : null;
     const todo = inYear.filter((d) => !typeOf(d) && suggestDevisType(d.objet).type !== '');
     const ql = q.toLowerCase();
-    const rows = inYear.filter((d) => (!onlyTodo || todo.includes(d)) && (!ql || [d.numero, d.objet, d.statut, typeOf(d)].join(' ').toLowerCase().includes(ql)));
+    const rows0 = inYear.filter((d) => (!onlyTodo || todo.includes(d)) && (!ql || [d.numero, d.objet, d.statut, typeOf(d)].join(' ').toLowerCase().includes(ql)));
+    const f = cfOf('dv'), dvG = [(d) => frDate(d.date), (d) => d.numero, (d) => d.objet, (d) => d.statut, (d) => eur(d.ht), (d) => typeOf(d)];
+    const rows = cfApply(rows0, dvG, f);
     const w = store.canWrite(st.site);
     const can = w.ok && !ro;
     const stTag = (d) => { const k = devisState(d.statut); return `<span class="tag ${k === 'fac' || k === 'acc' ? 'okk' : k === 'ref' ? 'neu' : 'wip'}">${esc(d.statut || '—')}</span>`; };
@@ -239,8 +250,8 @@ export async function history(ctx) {
           <button class="btn" id="hx">${ic('down')}Exporter</button>
         </div>
       </div>
-      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} devis · ${esc(st.site)}${can ? '' : ' · ' + esc(ro ? 'lecture seule' : w.why)}. Les devis P2 restent sans type (non affichés dans les rapports).</p>
-      ${rows.length ? `<div style="overflow:auto"><table><thead><tr><th class="num">Date</th><th>Numéro</th><th>Objet</th><th>Statut</th><th class="num">Montant HT</th><th>Type devis</th></tr></thead><tbody>
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} devis · ${esc(st.site)}${can ? '' : ' · ' + esc(ro ? 'lecture seule' : w.why)}${CFCLEAR(f)}. Les devis P2 restent sans type (non affichés dans les rapports).</p>
+      ${rows0.length ? `<div style="overflow:auto"><table><thead><tr><th class="num">Date</th><th>Numéro</th><th>Objet</th><th>Statut</th><th class="num">Montant HT</th><th>Type devis</th></tr>${cfRow(rows0, dvG, f, 'dv')}</thead><tbody>
         ${rows.map((d) => `<tr class="${dvPending.has(d.spId) ? 'new' : ''}"><td class="num">${frDate(d.date)}</td><td>${esc(d.numero)}</td><td class="ell" title="${esc(d.objet)}">${esc(d.objet)}</td><td>${stTag(d)}</td><td class="num">${eur(d.ht)}</td><td>${cellType(d)}</td></tr>`).join('')}
       </tbody></table></div>` : `<div class="empty">${ic('list', 26)}<b>Aucun devis</b>${all.length ? 'Rien pour ce filtre.' : "Aucun devis pour ce site dans GS_Devis (champ Site). Passe par Envoi GMAO pour charger l'export Sellsy."}</div>`}
     </div>
@@ -253,6 +264,7 @@ export async function history(ctx) {
     el.querySelector('#onlyTodo').onchange = (e) => { onlyTodo = e.target.checked; draw(); };
     const tdo = el.querySelector('[data-todo]'); if (tdo) tdo.onclick = () => { onlyTodo = true; draw(); };
     const find = (id) => all.find((d) => String(d.spId) === id);
+    cfBind(el, f, draw);
     const set = (d, t) => { if ((t || '') === (d.type || '')) dvPending.delete(d.spId); else dvPending.set(d.spId, t); draw(); };
     el.querySelectorAll('[data-dv]').forEach((x) => (x.onchange = () => set(find(x.dataset.dv), x.value)));
     el.querySelectorAll('[data-sg]').forEach((x) => (x.onclick = () => { const d = find(x.dataset.sg); set(d, suggestDevisType(d.objet).type); }));

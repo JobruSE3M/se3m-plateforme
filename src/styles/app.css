@@ -423,3 +423,8 @@ table.mg td{padding:3px 4px}
 .rep .th{height:112px;border-radius:8px;background:var(--surf2);border:1px solid var(--line);margin-bottom:12px;position:relative;overflow:hidden}
 .rep .th i{position:absolute;border-radius:3px}
 .rep.todo{border-style:dashed}
+/* filtres par colonne (Historique) */
+tr.cf th{padding:4px 6px;background:var(--surf);position:static}
+tr.cf input{width:100%;min-width:70px;min-height:28px;font:inherit;font-size:12px;font-weight:400;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink)}
+tr.cf input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px var(--sel)}
+tr.cf input:not(:placeholder-shown){border-color:var(--pri);background:var(--sel)}
