@@ -1,7 +1,7 @@
 /* État de l'app et chargement des listes (lecture seule au lot 1). */
 import { LISTS, WRITES } from '../config.js';
-import { userFromSP, accessFromSP, modulesFromSP, stockFromSP, stockToSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
-import { roleOf, sitesFor, parseModules, canWriteKind } from './roles.js';
+import { userFromSP, accessFromSP, modulesFromSP, stockFromSP, stockToSP, taskFromSP, logLine, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
+import { roleOf, sitesFor, parseModules, canWriteKind, canAssignTasks } from './roles.js';
 import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
 import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
 
@@ -31,6 +31,7 @@ export function createStore(graph, email, writes = WRITES) {
     generalConsumptions: (it) => it.map((i) => gcFromSP(i.id, i.fields)),
     gmaoCorr: (it) => it.map((i) => ({ spId: i.id, ...i.fields })),
     gmaoPrev: (it) => it.map((i) => ({ spId: i.id, ...i.fields })),
+    tasks: (it) => it.map((i) => taskFromSP(i.id, i.fields)).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title, 'fr')),
     stock: (it) => it.map((i) => stockFromSP(i.id, i.fields)).sort((a, b) => a.article.localeCompare(b.article, 'fr')),
     devis: (it) => it.map((i) => devisFromSP(i.id, i.fields)).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
@@ -145,6 +146,52 @@ export function createStore(graph, email, writes = WRITES) {
     guard(s.site, 'stock');
     await graph.deleteItem(LISTS.stock.name, s.spId, { confirmed });
     st.stock = (st.stock || []).filter((x) => x.spId !== s.spId);
+  }
+
+  /* ---------- tâches (GS_Taches) ---------- */
+  const putTask = (row) => { st.tasks = [...(st.tasks || []).filter((x) => x.spId !== row.spId), row]; return row; };
+  /* relit la ligne avant d'écrire (suivi = journal ajouté, jamais écrasé) */
+  async function patchTask(t, fields, note) {
+    const cur = await graph.getItem(LISTS.tasks.name, t.spId);
+    const f = { ...fields, MajLe: new Date().toISOString() };
+    if (note) f.Suivi = [cur.fields.Suivi || '', logLine(st.email, note)].filter(Boolean).join('\n');
+    await graph.updateItem(LISTS.tasks.name, t.spId, f);
+    return putTask(taskFromSP(t.spId, { ...cur.fields, ...f }));
+  }
+  /* RA / admin : création et modification (titre, site, RS, échéance, priorité, détail) */
+  async function saveTask(t) {
+    if (!canAssignTasks(role())) throw new WriteError('Seul un responsable d\'affaires ou un admin crée et modifie les tâches.');
+    if (!String(t.title || '').trim()) throw new WriteError('Saisis l\'intitulé de la tâche.');
+    if (!t.to) throw new WriteError('Choisis le responsable de site.');
+    guard(t.site, 'task');
+    const f = { Title: t.title.trim(), Client: t.site, AssigneA: t.to, Echeance: t.due || '', Priorite: t.prio || 'Normale', Detail: t.detail || '' };
+    if (t.spId) return patchTask(t, f, 'tâche modifiée');
+    const all = { ...f, CreePar: st.email, StatutRS: 'À faire', StatutRA: 'Vu', Suivi: logLine(st.email, 'tâche créée'), MajLe: new Date().toISOString() };
+    const r = await graph.createItem(LISTS.tasks.name, all);
+    return putTask(taskFromSP(r.id, all));
+  }
+  /* RS assigné : son statut ou un commentaire -> le RA voit « À voir » */
+  async function rsUpdate(t, { status, note } = {}) {
+    if (t.to !== st.email && role() !== 'admin') throw new WriteError('Cette tâche ne t\'est pas assignée.');
+    guard(t.site, 'task');
+    const f = { StatutRA: 'À voir' };
+    if (status) f.StatutRS = status;
+    return patchTask(t, f, [status && `statut RS → ${status}`, note].filter(Boolean).join(' · '));
+  }
+  /* RA : son statut (À reprendre renvoie la tâche au RS) ou un commentaire */
+  async function raUpdate(t, { status, note } = {}) {
+    if (!canAssignTasks(role())) throw new WriteError('Réservé au responsable d\'affaires.');
+    guard(t.site, 'task');
+    const f = {};
+    if (status) f.StatutRA = status;
+    if (status === 'À reprendre') f.StatutRS = 'À faire';
+    return patchTask(t, f, [status && status !== 'Vu' && `statut RA → ${status}`, note].filter(Boolean).join(' · '));
+  }
+  async function deleteTask(t, { confirmed = false } = {}) {
+    if (!canAssignTasks(role())) throw new WriteError('Réservé au responsable d\'affaires.');
+    guard(t.site, 'task');
+    await graph.deleteItem(LISTS.tasks.name, t.spId, { confirmed });
+    st.tasks = (st.tasks || []).filter((x) => x.spId !== t.spId);
   }
 
   /* Preuve de passage : rangée dans Documents › Preuves passage SST › <site> › <année> */
@@ -361,7 +408,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };

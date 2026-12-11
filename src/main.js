@@ -24,6 +24,7 @@ import { meterImport } from './views/meter-import.js';
 import { metersData } from './views/meters-data.js';
 import { synoptic } from './views/synoptic.js';
 import { stock } from './views/stock.js';
+import { tasks } from './views/tasks.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 
@@ -40,7 +41,8 @@ async function start() {
     const { DEMO_LISTS, DEMO_COLUMNS, DEMO_EMAIL } = await import('./core/demo-data.js');
     const fake = createFakeGraphFetch({ lists: DEMO_LISTS, columns: DEMO_COLUMNS, pageSize: 50 });
     graph = createGraph({ getToken: async () => 'demo', fetchImpl: fake.fetchImpl, ...SP, base: SP.graphBase, writesEnabled: true });
-    email = new URLSearchParams(location.search).get('as') === 'ra' ? 'ra.demo@se3m.fr' : DEMO_EMAIL; // ?demo=1&as=ra : aperçu RA
+    const as = new URLSearchParams(location.search).get('as');
+    email = ['ra', 'rs', 'tech'].includes(as) ? as + '.demo@se3m.fr' : DEMO_EMAIL; // ?demo=1&as=ra|rs|tech : aperçu d'un rôle
   } else {
     const auth = await import('./core/auth.js');
     let account = null;
@@ -74,7 +76,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'site:stock': stock, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), 'rep:list': withGraph(reports), 'rep:edit': editor, placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'site:stock': stock, 'site:tasks': tasks, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), 'rep:list': withGraph(reports), 'rep:edit': editor, placeholder },
   });
   // précharge les listes de l'Historique en arrière-plan, après le premier affichage
   if (can(store.role, 'data:hist', store.rights)) setTimeout(() => store.prefetch(['entries', 'devis', 'gmaoCorr', 'gmaoPrev', 'meters', 'readings']), 1500);

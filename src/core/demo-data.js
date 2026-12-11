@@ -48,7 +48,14 @@ const k3 = `${mon.getFullYear()}_S${wk - 3}`, k5 = `${mon.getFullYear()}_S${wk -
 
 export const DEMO_EMAIL = 'demo@se3m.fr';
 export const DEMO_LISTS = {
-  GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }, { Title: 'ra.demo@se3m.fr', Role: 'RA' }],
+  GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }, { Title: 'ra.demo@se3m.fr', Role: 'RA' }, { Title: 'rsb.demo@se3m.fr', Role: 'RS' }],
+  GS_Taches: [
+    { Title: 'Relancer le SST ascenseurs pour le PV de visite', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(2), Priorite: 'Haute', StatutRS: 'En cours', StatutRA: 'À voir', Detail: 'Le PV de novembre manque pour le RM.', Suivi: '01/12/2026 09:10 · ra.demo : tâche créée\n10/12/2026 17:32 · rs.demo : statut RS → En cours · SST relancé par mail' },
+    { Title: 'Faire chiffrer le remplacement des BAES hall B', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(-7), Priorite: 'Normale', StatutRS: 'À faire', StatutRA: 'Vu', Suivi: '09/12/2026 11:00 · ra.demo : tâche créée' },
+    { Title: 'Vérifier le registre de sécurité avant la commission', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(-3), Priorite: 'Urgente', StatutRS: 'Fait', StatutRA: 'À voir', Suivi: '05/12/2026 08:45 · ra.demo : tâche créée\n11/12/2026 10:02 · rs.demo : statut RS → Fait · registre à jour, signé' },
+    { Title: 'Envoyer le planning des congés de fin d\'année', Client: 'Site Démo B', AssigneA: 'rsb.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(5), Priorite: 'Normale', StatutRS: 'À faire', StatutRA: 'Vu', Suivi: '28/11/2026 14:00 · ra.demo : tâche créée' },
+    { Title: 'Mettre à jour la liste des clés', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(20), Priorite: 'Normale', StatutRS: 'Fait', StatutRA: 'Validée', Suivi: '15/11/2026 10:00 · ra.demo : tâche créée' },
+  ],
   GS_Stock: [
     { Title: 'Filtre plissé G4 592×592', Client: 'Site Démo A', Reference: 'G4-592', Categorie: 'CVC – Filtres', Emplacement: 'Local CTA SS1', Quantite: 12, SeuilMini: 4, Unite: 'pièce', Fournisseur: 'Camfil' },
     { Title: 'Courroie SPA 1250', Client: 'Site Démo A', Reference: 'SPA1250', Categorie: 'CVC – Courroies et poulies', Emplacement: 'Local CTA SS1', Quantite: 1, SeuilMini: 2, Unite: 'pièce' },
@@ -56,7 +63,7 @@ export const DEMO_LISTS = {
     { Title: 'Sel adoucisseur 25 kg', Client: 'Site Démo A', Categorie: "Traitement d'eau", Emplacement: 'Chaufferie', Quantite: 3, SeuilMini: 4, Unite: 'sac' },
     { Title: 'Télécommande portail', Client: 'Site Démo A', Categorie: 'Autre : Pièces de portail', Emplacement: 'Loge', Quantite: 5, Unite: 'pièce' },
   ],
-  GS_Access: [{ Title: 'ra.demo@se3m.fr', ClientsJSON: '["Site Démo A","Site Démo B"]' }, { Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }, { Title: 'tech.demo@se3m.fr', ClientsJSON: '["Site Démo A"]', ModulesJSON: '{"home:dash":"r","site:new":"w","site:plan":"r","data:hist":"r"}' }],
+  GS_Access: [{ Title: 'rsb.demo@se3m.fr', ClientsJSON: '["Site Démo B"]' }, { Title: 'ra.demo@se3m.fr', ClientsJSON: '["Site Démo A","Site Démo B"]' }, { Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }, { Title: 'tech.demo@se3m.fr', ClientsJSON: '["Site Démo A"]', ModulesJSON: '{"home:dash":"r","site:new":"w","site:plan":"r","data:hist":"r"}' }],
   GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
   GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}', Modified: '2026-12-08T10:00:00Z' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
   GS_Entries: [

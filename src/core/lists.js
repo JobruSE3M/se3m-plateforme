@@ -99,6 +99,26 @@ export function joinCat(choice, other) {
   const o = String(other || '').trim();
   return o ? `${STOCK_OTHER} : ${o}` : STOCK_OTHER;
 }
+/* Tâches RA → RS (GS_Taches) : deux statuts, le RS ne voit que le sien */
+export const TASK_RS = ['À faire', 'En cours', 'Fait'];
+export const TASK_RA = ['À voir', 'Vu', 'Validée', 'À reprendre'];
+export const TASK_PRIO = ['Normale', 'Haute', 'Urgente'];
+export function taskFromSP(id, f) {
+  return {
+    spId: id, title: String(f.Title || '').trim(), site: String(f.Client || '').trim(), to: String(f.AssigneA || '').trim().toLowerCase(),
+    by: String(f.CreePar || '').trim().toLowerCase(), due: String(f.Echeance || '').slice(0, 10), prio: TASK_PRIO.includes(f.Priorite) ? f.Priorite : 'Normale',
+    rs: TASK_RS.includes(f.StatutRS) ? f.StatutRS : 'À faire', ra: TASK_RA.includes(f.StatutRA) ? f.StatutRA : 'Vu',
+    detail: f.Detail || '', log: f.Suivi || '', at: f.MajLe || '',
+  };
+}
+/* Ouverte = pas encore validée par le RA ; en retard = échéance dépassée et pas faite */
+export const taskOpen = (t) => t.ra !== 'Validée';
+export const taskLate = (t, today = new Date()) => !!t.due && t.rs !== 'Fait' && taskOpen(t) && t.due < today.toISOString().slice(0, 10);
+/* Ligne de suivi : « 11/12/2026 16:40 · prenom.nom : texte » */
+export function logLine(email, text, now = new Date()) {
+  const d = now.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  return `${d} · ${String(email).split('@')[0]} : ${String(text).trim()}`;
+}
 export const lowStock = (s) => s.min != null && s.qty <= s.min;
 
 export function clientsFromSP(items) {
