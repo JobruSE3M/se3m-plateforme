@@ -51,7 +51,7 @@ export const DEMO_LISTS = {
   GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }],
   GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }],
   GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
-  GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
+  GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}', Modified: '2026-12-08T10:00:00Z' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
   GS_Entries: [
     { Title: 'demo1', DateDebut: ago(1), Client: 'Site Démo A', EntryType: 'Fait marquant', Localisation: 'Local CTA', Operations: 'Remplacement courroie CTA 2', Actions: 'Commander un jeu de courroies de rechange', Impact: 'Non' },
     { Title: 'demo2', DateDebut: ago(3), Client: 'Site Démo A', EntryType: 'Information', Localisation: 'Hall', Operations: 'Contrôle des BAES', Impact: 'Non' },

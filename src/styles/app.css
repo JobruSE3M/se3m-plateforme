@@ -418,4 +418,8 @@ table.mg td{padding:3px 4px}
 .mg-c:hover{border-color:var(--line)}.mg-c:focus{border-color:var(--pri);background:var(--surf);outline:none}
 .mg-c.chg{background:var(--sel);border-color:var(--pri)}.mg-c.bad{color:var(--danger);border-color:var(--danger)}
 @media (max-width:760px){table.mg .mg-n{min-width:150px}.mg-c{width:84px}}
-@media (max-width:760px){.rp .rp-n{display:none}.rp td,.rp th{padding-left:8px;padding-right:8px}.rp .btn{padding:0 10px}}
+/* Reporting › Rapports : cartes avec vignette (maquette Atelier) */
+.rep{cursor:pointer}
+.rep .th{height:112px;border-radius:8px;background:var(--surf2);border:1px solid var(--line);margin-bottom:12px;position:relative;overflow:hidden}
+.rep .th i{position:absolute;border-radius:3px}
+.rep.todo{border-style:dashed}

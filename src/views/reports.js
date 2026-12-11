@@ -12,24 +12,36 @@ export async function reports(ctx) {
   el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div></div>';
   setSp('load');
   try {
-    if (!cache) cache = graph.items('GS_StudioConfigs', { select: ['Title'] }).then((it) => it.map((i) => i.fields.Title || '').filter((t) => t && !t.includes('§')).sort());
+    if (!cache) cache = graph.items('GS_StudioConfigs', { select: ['Title', 'Modified'] }).then((it) => it.map((i) => ({ t: i.fields.Title || '', m: i.fields.Modified || '' })).filter((c) => c.t && !c.t.includes('§')).sort((a, b) => a.t.localeCompare(b.t)));
     const [configs] = await Promise.all([cache, store.load('meters').catch(() => []), store.load('entries').catch(() => [])]);
     setSp('ok');
     if (!isCurrent()) return;
     const bats = buildingsOf(st.site, st.meters || [], st.entries || []);
-    const { list, others } = proposeReports(st.site, configs, bats);
+    const { list, others } = proposeReports(st.site, configs.map((c) => c.t), bats);
     const ro = store.role === 'rs';
     const open = (o) => { st.repOpen = o; go('rep', 'edit'); };
-    const row = (p) => `<tr><td><span class="tag ${p.type === 'RM' ? 'okk' : 'neu'}">${p.type}</span></td><td><b>${esc(p.label)}</b>${p.bat ? '<br><span class="muted" style="font-size:12px">bâtiment</span>' : ''}</td><td class="rp-n">${esc(p.name)}</td>
-      <td>${p.exists ? '<span class="tag okk">Existe</span>' : '<span class="tag wip">À créer</span>'}</td>
-      <td style="text-align:right">${p.exists ? `<button class="btn" data-open="${esc(p.name)}">${ic('pen')}Ouvrir</button>` : ro ? '' : `<button class="btn ghost" data-new="${esc(p.name)}" data-from="${esc(p.from || '')}" data-loc="${esc(p.type === 'RM' && p.bat ? p.bat : '')}" title="${p.from ? `Copie de « ${esc(p.from)} »` : 'Rapport vide'}">${ic('plus')}Créer</button>`}</td></tr>`;
-    el.innerHTML = `<div class="card" style="padding:0;overflow:auto">
-      <div style="padding:14px 16px 6px"><b style="font-size:15px">Rapports · ${esc(st.site)}</b>
-      <p class="muted" style="margin:4px 0 0;font-size:12.5px">Proposés automatiquement : un rapport mensuel (RM) et un rapport énergétique (RE) pour le site et pour chaque bâtiment${bats.length ? ` (${bats.map(esc).join(', ')})` : ''}. Un rapport de bâtiment est créé en copie du rapport du site, filtré sur la localisation du bâtiment.</p></div>
-      <table class="rp"><thead><tr><th>Type</th><th>Pour</th><th class="rp-n">Nom du rapport</th><th>État</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>
-      ${others.length ? `<div class="card" style="margin-top:14px"><b>Autres rapports du site</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${others.map((n) => `<button class="btn ghost" data-open="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>` : ''}`;
-    el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => open({ cfg: b.dataset.open })));
-    el.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { cache = null; open({ new: b.dataset.new, from: b.dataset.from, loc: b.dataset.loc }); }));
+    const mod = new Map(configs.map((c) => [c.t, c.m]));
+    const all = [...list, ...others.map((n) => ({ type: '', label: '', bat: null, name: n, exists: true }))];
+    const fr = (d) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
+    const TH = [[8, 10, 50, 8, 'var(--ink)'], [8, 26, 40, 40, '#2E6FE8'], [52, 26, 40, 40, '#BACF18'], [8, 72, 84, 18, 'var(--line)']];
+    const th = `<div class="th">${TH.map((x) => `<i style="left:${x[0]}%;top:${x[1]}%;width:${x[2]}%;height:${x[3]}%;background:${x[4]};opacity:.75"></i>`).join('')}</div>`;
+    const card = (p) => `<div class="card rep tile${p.exists ? '' : ' todo'}" ${p.exists ? `data-open="${esc(p.name)}"` : ro ? '' : `data-new="${esc(p.name)}" data-from="${esc(p.from || '')}" data-loc="${esc(p.type === 'RM' && p.bat ? p.bat : '')}"`} tabindex="0">${th}
+      <b>${esc(p.name)}</b><small>${esc(shortName)}${p.type ? ` · ${p.type === 'RM' ? 'Rapport mensuel' : 'Rapport énergétique'}` : ''}${p.bat ? ` · bâtiment ${esc(p.bat)}` : ''}</small>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small>`}</div></div>`;
+    const shortName = st.site.replace(/\s*-\s*(\d{3,6})\s*$/, ' · $1');
+    let seg = st.repSeg || 'all';
+    const draw = () => {
+      const L = all.filter((p) => seg === 'all' || (seg === 'ok' ? p.exists : !p.exists));
+      el.innerHTML = `<div class="filters"><div class="seg">${[['all', 'Tous'], ['ok', 'Enregistrés'], ['todo', 'À créer']].map(([k, l]) => `<button data-seg="${k}" class="${k === seg ? 'on' : ''}">${l}</button>`).join('')}</div><span class="sp"></span>${ro ? '' : `<button class="btn pri" id="nr">${ic('plus')}Nouveau rapport</button>`}</div>
+        ${L.length ? `<div class="grid g3">${L.map(card).join('')}</div>` : '<div class="card empty"><b>Aucun rapport ici</b></div>'}
+        <p class="muted" style="font-size:12px;margin-top:12px">« À créer » : proposé automatiquement (RM et RE pour le site et chaque bâtiment${bats.length ? ' : ' + bats.map(esc).join(', ') : ''}). Clique pour l'ouvrir dans l'éditeur, en copie du rapport du site filtrée sur le bâtiment ; il n'est créé qu'à l'enregistrement.</p>`;
+      el.querySelectorAll('[data-seg]').forEach((b) => (b.onclick = () => { seg = st.repSeg = b.dataset.seg; draw(); }));
+      el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => open({ cfg: b.dataset.open })));
+      el.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { cache = null; open({ new: b.dataset.new, from: b.dataset.from, loc: b.dataset.loc }); }));
+      el.querySelectorAll('.rep[tabindex]').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter') b.click(); }));
+      if (el.querySelector('#nr')) el.querySelector('#nr').onclick = () => { cache = null; open({}); };
+    };
+    draw();
   } catch (e) { cache = null; setSp('err'); el.innerHTML = `<div class="card empty"><b>Rapports illisibles</b>${esc(e.message)}</div>`; }
 }
 export const resetReports = () => { cache = null; };

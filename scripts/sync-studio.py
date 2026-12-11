@@ -21,7 +21,7 @@ def sub(path, old, new, count=1):
 # index.html : libs locales, pas de MSAL (la plateforme fournit le jeton)
 sub('index.html', '<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"></script>', '')
 sub('index.html', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', '../vendor/xlsx.full.min.js')
-sub('index.html', '<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css"><style>#gmaoBtn,#histoBtn,#spBtn{display:none!important}</style>')
+sub('index.html', '<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css"><style>#gmaoBtn,#histoBtn,#spBtn,#bar .logo,#bar .logo+.sep,#bar #theme{display:none!important}</style>')
 
 # icons.js : la plateforme stocke le thème en JSON ("dark")
 sub('icons.js', "const cur=()=>localStorage.getItem(K)||", "const cur=()=>(localStorage.getItem(K)||'').replace(/\"/g,'')||")
