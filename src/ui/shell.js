@@ -27,8 +27,9 @@ export function createShell({ store, views, demo, onLogout }) {
   <div class="top"><img src="${import.meta.env.BASE_URL}symbole.png" alt="SE3M"><div><b>SE3M</b><small>Plateforme d'exploitation</small></div></div>
   <div class="apps" id="apps"></div>
   <nav class="nav" id="nav" aria-label="Écrans"></nav>
-  <div class="foot"><span class="av">${esc(initials(st.email))}</span><div><b>${esc(st.email.split('@')[0])}</b><br><small id="url"></small></div>
-   <button class="btn ghost icon" id="logout" title="Se déconnecter" aria-label="Se déconnecter">${ic('logout')}</button></div>
+  <div class="foot"><button class="btn rolebtn" id="role" data-role hidden></button>
+   <div class="me"><span class="av">${esc(initials(st.email))}</span><div><b>${esc(st.email.split('@')[0])}</b><br><small id="url"></small></div>
+   <button class="btn ghost icon" id="logout" title="Se déconnecter" aria-label="Se déconnecter">${ic('logout')}</button></div></div>
  </aside>
  <main class="main">
   ${demo ? `<div class="banner">${ic('info')}Mode démo : données fictives, aucune connexion à SharePoint.</div>` : ''}
@@ -39,7 +40,7 @@ export function createShell({ store, views, demo, onLogout }) {
    <span class="sp"></span>
    <input class="search" id="q" type="search" placeholder="Rechercher un événement…" aria-label="Recherche">
    <select class="pill" id="site" aria-label="Site actif"></select>
-   <button class="btn" id="role" hidden></button>
+   <button class="btn" id="roleM" data-role hidden></button>
    <button class="btn icon" id="theme"></button>
    <span class="pill" id="spPill" title="Connexion Microsoft unique pour toute l'app"><span class="d"></span><span class="lbl">SharePoint</span></span>
   </div>
@@ -65,19 +66,22 @@ export function createShell({ store, views, demo, onLogout }) {
   /* ---------- rôles ---------- */
   function applyRole() {
     const admin = st.realRole === 'admin';
-    const b = $('#role');
-    b.hidden = !admin;
-    b.innerHTML = st.previewRs ? `${ic('back')}<span class="lbl">Vue admin</span>` : `${ic('eye')}<span class="lbl">Vue RS</span>`;
-    b.title = st.previewRs ? 'Revenir à la vue admin' : "Voir l'appli comme un responsable de site";
+    $$('[data-role]').forEach((b) => {
+      b.hidden = !admin;
+      b.innerHTML = st.previewRs ? `${ic('back')}<span class="lbl">Vue admin</span>` : `${ic('eye')}<span class="lbl">Vue RS</span>`;
+      b.title = st.previewRs ? 'Revenir à la vue admin' : "Voir l'appli comme un responsable de site";
+      b.setAttribute('aria-label', b.title);
+    });
     $('#rsBanner').hidden = !st.previewRs;
     $('#url').textContent = ROLE_LABEL[store.role] + (st.previewRs ? ' (aperçu)' : '');
   }
-  $('#role').onclick = () => {
+  $$('[data-role]').forEach((b) => { b.onclick = toggleRole; });
+  function toggleRole() {
     st.previewRs = !st.previewRs;
     if (!can(store.role, route(), store.rights)) go('home', 'dash');
     else render();
     toast(st.previewRs ? 'Vue Responsable de site' : 'Retour à la vue admin');
-  };
+  }
 
   /* ---------- menus ---------- */
   function renderMenus() {
