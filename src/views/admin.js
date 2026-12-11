@@ -11,7 +11,10 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
   const [overview, cols] = await Promise.all([
     graph.listsOverview(),
     graph.columns(LISTS.users.name).catch(() => []),
-    ...['entries', 'planning', 'planningSst'].map((k) => store.load(k).catch(() => null)),
+    // toutes les listes sont lues ici, pour afficher leur état et leur nombre de lignes (demande Joe 11/12)
+    ...Object.keys(LISTS).map((k) => (['studioConfigs', 'studioComments'].includes(k)
+      ? graph.items(LISTS[k].name).then((it) => { st.status[k] = { state: 'ok', n: it.length }; }, (e) => { st.status[k] = { state: 'err', error: e.message }; })
+      : store.load(k).catch(() => null))),
   ]);
   setSp('ok');
   if (!isCurrent()) return;
