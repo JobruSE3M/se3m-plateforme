@@ -76,11 +76,57 @@ export async function history(ctx) {
     return q.toLowerCase().split(/\s+/).every((w) => t.includes(w));
   };
 
+
+  /* Puces DI correctif / Préventif : exports NouvelAtrium (GS_Gmao_Corr / GS_Gmao_Prev), lecture seule.
+     Rattachement au site par le code en fin d'« Ensemble immobilier » (ex. 9516), sinon par le nom. */
+  const GM = {
+    di: { key: 'gmaoCorr', date: (f) => String(f.CreeLe || '').slice(0, 10), cols: [['Créé le', (f) => frDate(String(f.CreeLe || '').slice(0, 10)), 'num'], ['N°', (f) => esc(f.Title)], ['Catégorie', (f) => esc(f.CategorieMotif)], ['Motif', (f) => esc(f.Motif), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Durée (h)', (f) => esc(f.DureeInterventionEffective ?? ''), 'num']], txt: (f) => [f.Title, f.CategorieMotif, f.Motif, f.Localisation, f.Etat, f.Description] },
+    pv: { key: 'gmaoPrev', date: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return m ? `${m[2]}-S${m[1].padStart(2, '0')}` : String(f.DateRealisation || '').slice(0, 10); }, cols: [['Semaine', (f) => esc(f.Semaine), 'num'], ['Gamme', (f) => esc(f.NomGamme), 'ell'], ['Équipement', (f) => esc(f.LibelleEquipement || f.CodeEquipement), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Temps réel (h)', (f) => esc(f.TempsReel ?? ''), 'num'], ['Réalisé le', (f) => frDate(String(f.DateRealisation || '').slice(0, 10)), 'num']], txt: (f) => [f.Title, f.NomGamme, f.LibelleEquipement, f.CodeEquipement, f.Localisation, f.Etat, f.Mainteneurs] },
+  };
+  const siteMatch = (v) => { const s = String(v || '').trim(); if (!s) return false; const c = (/(\d{3,6})\s*$/.exec(st.site) || [])[1]; if (c) return new RegExp('\\b' + c + '\\s*$').test(s); return s.toLowerCase() === String(st.site).toLowerCase(); };
+  async function drawGmao() {
+    const G = GM[chip];
+    if (!st[G.key]) {
+      el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div></div>';
+      setSp('load');
+      try { await store.load(G.key); setSp('ok'); } catch (x) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Liste illisible</b>${esc(x.message)}</div>`; return; }
+      if (!isCurrent()) return;
+    }
+    const all = st[G.key].filter((f) => siteMatch(f.EnsembleImmobilier)).sort((a, b) => G.date(b).localeCompare(G.date(a)));
+    const years = [...new Set(all.map((f) => G.date(f).slice(0, 4)).filter(Boolean))].sort().reverse();
+    if (year !== 'all' && !years.includes(year)) year = 'all';
+    const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = all.filter((f) => (year === 'all' || G.date(f).startsWith(year)) && (!ws.length || ws.every((w) => G.txt(f).join(' ').toLowerCase().includes(w))));
+    const shown = rows.slice(0, 500);
+    el.innerHTML = `
+    <div class="card" style="padding:0">
+      <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">
+          ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs'], ['di', 'DI correctif'], ['pv', 'Préventif']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === chip ? ` <b>${all.length}</b>` : ''}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
+          <input id="hq" class="hsearch" type="search" placeholder="Rechercher (n°, motif, localisation, état…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
+          <select id="hy" class="pill" style="min-height:34px"><option value="all">Toutes les années</option>${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select>
+          <button class="btn" id="hx">${ic('down')}Exporter</button>
+        </div>
+      </div>
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} ligne${rows.length > 1 ? 's' : ''}${rows.length > 500 ? ' (500 premières affichées, tout dans l\'export)' : ''} · ${esc(st.site)} · export NouvelAtrium (Données › Envoi GMAO), lecture seule.</p>
+      ${shown.length ? `<div style="overflow:auto"><table><thead><tr>${G.cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${shown.map((f) => `<tr>${G.cols.map((c) => `<td class="${c[2] || ''}">${c[1](f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+        : `<div class="empty">${ic('list', 26)}<b>Aucune ligne</b>${all.length ? 'Rien pour ce filtre.' : "Aucune ligne de ce site dans l'export NouvelAtrium. Vérifie que le nom du site finit par le même code que l'« Ensemble immobilier » (ex. … - 9516), puis passe par Données › Envoi GMAO."}</div>`}
+    </div>`;
+    el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { chip = b.dataset.c; draw(); }));
+    const hq = el.querySelector('#hq');
+    hq.oninput = () => { q = hq.value; const pos = hq.selectionStart; draw(); const n = el.querySelector('#hq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
+    el.querySelector('#hx').onclick = () => exportCsv(rows, G.cols);
+  }
+
   const devisOf = () => (st.devis || []).filter((d) => d.site === st.site);
 
   function draw() {
     if (chip === 'dv') return drawDevis();
     if (chip === 'cp') return drawMeters();
+    if (chip === 'di' || chip === 'pv') return drawGmao();
     const all = mine();
     const years = [...new Set(all.map((e) => e.dateDebut.slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
@@ -97,7 +143,7 @@ export async function history(ctx) {
             .map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l} <b>${cnt(k)}</b></button>`).join('')}
           <button class="btn${chip === 'dv' ? ' pri' : ' ghost'}" data-c="dv" style="min-height:32px;padding:0 10px;white-space:nowrap">Devis${st.devis && st.devis.length ? ` <b>${devisOf().length}</b>` : ''}</button>
           <button class="btn${chip === 'cp' ? ' pri' : ' ghost'}" data-c="cp" style="min-height:32px;padding:0 10px;white-space:nowrap">Compteurs</button>
-          ${['DI correctif', 'Préventif'].map((l) => `<button class="btn ghost" disabled title="Arrive avec le lot 3b / 4" style="min-height:32px;padding:0 10px;white-space:nowrap;opacity:.5">${l}</button>`).join('')}
+          ${[['di', 'DI correctif'], ['pv', 'Préventif']].map(([k, l]) => `<button class="btn ghost" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}</button>`).join('')}
         </div>
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
         <input id="hq" class="hsearch" type="search" placeholder="Rechercher (localisation, texte, société…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
@@ -138,7 +184,7 @@ export async function history(ctx) {
 
   /* Puce Compteurs : tableau compteurs × mois modifiable */
   function drawMeters() {
-    const chipsHtml = `<div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}</button>`).join('')}</div>`;
+    const chipsHtml = `<div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs'], ['di', 'DI correctif'], ['pv', 'Préventif']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}</button>`).join('')}</div>`;
     return meterGrid({ store, st, el, setSp, toast, isAdmin: store.role === 'admin' && !ro, chipsHtml, onRedraw: draw }).then(() => {
       el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { chip = b.dataset.c; draw(); }));
     });
@@ -184,7 +230,7 @@ export async function history(ctx) {
     <div class="card" style="padding:0">
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <div class="chips" style="display:flex;gap:6px;overflow:auto;max-width:100%">
-          ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === 'dv' ? ` <b>${all.length}</b>` : ''}</button>`).join('')}
+          ${[['all', 'Tous les événements'], ['fm', 'Faits marquants'], ['in', 'Informations'], ['as', 'Astreintes'], ['st', 'Sous-traitants'], ['dv', 'Devis'], ['cp', 'Compteurs'], ['di', 'DI correctif'], ['pv', 'Préventif']].map(([k, l]) => `<button class="btn${k === chip ? ' pri' : ' ghost'}" data-c="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l}${k === 'dv' ? ` <b>${all.length}</b>` : ''}</button>`).join('')}
         </div>
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
           <input id="hq" class="hsearch" type="search" placeholder="Rechercher (n°, objet, statut…)" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">

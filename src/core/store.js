@@ -28,6 +28,8 @@ export function createStore(graph, email, writes = WRITES) {
     meters: (it) => it.map((i) => meterFromSP(i.id, i.fields)),
     readings: (it) => it.map((i) => readingFromSP(i.id, i.fields)).filter((r) => r.meterId && r.period),
     generalConsumptions: (it) => it.map((i) => gcFromSP(i.id, i.fields)),
+    gmaoCorr: (it) => it.map((i) => ({ spId: i.id, ...i.fields })),
+    gmaoPrev: (it) => it.map((i) => ({ spId: i.id, ...i.fields })),
     devis: (it) => it.map((i) => devisFromSP(i.id, i.fields)).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
 
