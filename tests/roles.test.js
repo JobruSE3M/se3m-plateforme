@@ -119,7 +119,7 @@ describe('Accueil RA', () => {
   it('résumé par site : DI ouvertes par code, devis en attente, stock', async () => {
     const { siteSummary } = await import('../src/views/ra-home.js');
     const d = {
-      di: [{ EnsembleImmobilier: 'CPG - BELAIR - 7929', Etat: 'En cours', Priorite: 'Urgente' }, { EnsembleImmobilier: 'BELAIR 7929', Etat: 'Clôturée' }, { EnsembleImmobilier: 'Autre - 1111', Etat: 'Nouvelle' }],
+      di: [{ EnsembleImmobilier: 'CPG - BELAIR - 7929', Etat: 'En cours', Priorite: 'Haute' }, { EnsembleImmobilier: 'BELAIR 7929', Etat: 'Clôturée' }, { EnsembleImmobilier: 'CPG - BELAIR - 7929', Etat: 'Archivé' }, { EnsembleImmobilier: 'CPG - BELAIR - 7929', Etat: 'Terminé' }, { EnsembleImmobilier: 'Autre - 1111', Etat: 'Nouvelle' }],
       devis: [{ site: 'CPG - BELAIR - 7929', statut: 'Envoyé', ht: 100 }, { site: 'CPG - BELAIR - 7929', statut: 'Accepté', ht: 50 }],
       stock: [{ site: 'CPG - BELAIR - 7929', qty: 1, min: 2 }], entries: [], sst: {},
     };

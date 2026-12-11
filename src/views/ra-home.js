@@ -5,7 +5,8 @@ import { ic } from '../ui/icons.js';
 import { can } from '../core/roles.js';
 import { sstOverdue, lowStock, devisState } from '../core/lists.js';
 
-const CLOSED = /clos|cl[oô]tur|termin|annul|r[ée]alis|r[ée]solu|ferm/i;
+/* États NouvelAtrium relevés le 11/12 : Archivé, Terminé (clos) ; Acceptation, Différé, En cours (ouverts) */
+const CLOSED = /archiv|clos|cl[oô]tur|termin|annul|r[ée]alis|r[ée]solu|ferm|sold/i;
 const codeOf = (s) => (/(\d{3,6})\s*$/.exec(String(s || '').trim()) || [])[1] || '';
 /* DI ↔ site : code en fin d'« Ensemble immobilier » = code en fin du nom du site, sinon nom exact */
 export const diOfSite = (site) => { const c = codeOf(site); return (v) => { const s = String(v || '').trim(); return c ? codeOf(s) === c : s.toLowerCase() === site.toLowerCase(); }; };
@@ -46,7 +47,7 @@ export async function raHome({ store, st, el, setSp, isCurrent, go }) {
 
   el.innerHTML = head + `
   <div class="stats">
-   <div class="stat"><small>DI ouvertes</small><b>${has.di ? T('di') : '—'}</b>${T('urg') ? `<em class="dn">${T('urg')} urgente${T('urg') > 1 ? 's' : ''}</em>` : ''}</div>
+   <div class="stat"><small>DI ouvertes</small><b>${has.di ? T('di') : '—'}</b>${T('urg') ? `<em class="dn">${T('urg')} priorité haute</em>` : ''}</div>
    <div class="stat"><small>Devis en attente client</small><b>${has.devis ? T('devis') : '—'}</b>${T('devisHt') ? `<em>${eur(T('devisHt'))} HT</em>` : ''}</div>
    <div class="stat"><small>Passages SST en retard</small><b>${T('late')}</b></div>
    <div class="stat"><small>Articles sous le seuil</small><b>${has.stock ? T('low') : '—'}</b></div>
