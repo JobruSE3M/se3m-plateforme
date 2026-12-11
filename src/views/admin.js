@@ -34,7 +34,7 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
     const state = !o ? '<span class="tag urg">Introuvable</span>'
       : s && s.state === 'err' ? `<span class="tag urg" title="${esc(s.error)}">Erreur de lecture</span>`
         : s && s.state === 'ok' ? '<span class="tag okk">Lue</span>'
-          : `<span class="tag neu">Utilisée au lot ${l.lot}</span>`;
+          : `<span class="tag neu" title="Lue seulement quand tu ouvres un écran qui s'en sert">Pas encore lue</span>`;
     return `<tr><td><b>${esc(l.name)}</b><br><small class="muted">${esc(l.label)}</small></td><td>${state}</td><td class="num">${s && s.state === 'ok' ? nf(s.n) : '—'}</td><td class="num">${o ? new Date(o.lastModifiedDateTime).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td></tr>`;
   }).join('');
 
