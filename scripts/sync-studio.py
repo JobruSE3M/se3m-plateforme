@@ -1,4 +1,5 @@
-"""Copie le studio (dépôt reporting-se3m, dossier docs/ = version web) dans public/studio/ et l'adapte à la plateforme :
+"""ATTENTION 11/12 : public/studio est maintenant modifié directement (une page à la fois, bandeau Plan, segment Données…) ; relancer ce script ÉCRASE ces changements.
+Copie le studio (dépôt reporting-se3m, dossier docs/ = version web) dans public/studio/ et l'adapte à la plateforme :
 - connexion fournie par la plateforme (window.parent.SE3M_HOST) : pas de seconde connexion MSAL ;
 - SheetJS local (../vendor), pas de CDN ; bouton Envoi GMAO et Historique masqués (déjà dans Données) ;
 - ouverture directe d'un rapport : ?cfg=<nom>, ou ?new=<nom>&from=<modèle>[&loc=<bâtiment> : filtre Localisation contient] (copie d'un rapport existant, non enregistrée).

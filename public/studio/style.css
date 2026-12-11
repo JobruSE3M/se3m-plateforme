@@ -223,3 +223,31 @@ body.preview #left,body.preview #right{display:none}
 .tinfo .hint{margin:0;font-size:11.5px}
 button.sm{height:28px;padding:0 10px;font-size:12.5px}
 .tq{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:4px}
+/* ---- Éditeur intégré à la plateforme : une page à la fois + bandeau Plan (maquette Atelier, 11/12) ---- */
+#stage{display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden}
+#stage .pbar{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut,#6b7480)}
+#stage .pbar .pbt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#stage .pbar .sp{flex:1}
+#stage .pbar button{min-height:28px;padding:3px 10px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--surf);color:var(--ink);white-space:nowrap}
+#plan{max-height:none!important;overflow:visible!important;padding:10px 14px!important;background:var(--surf);border-top:1px solid var(--line)}
+#plan .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#plan .ph h2{margin:0 auto 0 0;font-size:13px;font-weight:600;white-space:nowrap}
+#plan .pager,#plan .pa{display:inline-flex;align-items:center;gap:4px}
+#plan .pager{margin-right:8px}#plan .pager .hint{min-width:46px;text-align:center;font-size:12px;color:var(--mut,#6b7480)}
+#plan .ph button{min-height:28px;padding:3px 10px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--surf);color:var(--ink)}
+#plan .ph button:disabled{opacity:.35}
+#plan .pl{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;align-items:flex-start}
+#plan .prow{width:184px;flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surf2,var(--surf));cursor:pointer}
+#plan .prow.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
+#plan .prow.over{border-left:2px solid var(--acc)}#plan .prow.drag{opacity:.4}
+#plan .pth .othumb{position:relative;display:block;background:#fff;border:1px solid #e3e7ec;border-radius:4px;overflow:hidden;margin:0 auto}
+#plan .pth .othumb i{position:absolute;display:block;border-radius:1px;opacity:.85}
+#plan .pmeta{display:flex;gap:6px;align-items:flex-start}
+#plan .pn{width:22px;height:22px;border-radius:6px;background:var(--neutral-bg,#eef0f3);display:grid;place-items:center;font-size:11px;flex:none}
+#plan .prow.on .pn{background:var(--acc);color:#1c2430;font-weight:700}
+#plan .pt{flex:1;font-size:11.5px;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.nostrip #plan .prow{width:160px}
+body.preview #plan{display:block!important}body.preview #plan .pa{display:none}
+@media print{#plan,#stage .pbar{display:none!important}#stage{display:block!important;overflow:visible!important}}
+#stage,#plan{min-width:0}#plan{overflow:hidden!important}#plan .pl{max-width:100%}
+#crumb{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:8px}#crumb #crumbSite{grid-column:1/3;font-size:11px;color:var(--mut,#6b7480);line-height:1.1}

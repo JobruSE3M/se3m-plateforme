@@ -101,6 +101,8 @@
   function repaintAll() { document.querySelectorAll('#stage .blk').forEach(el => { const b = findBlock(el.dataset.id); if (b) paint(b, el); }); }
   function updTop() {
     const n = $('#crumbName'); if (n) n.textContent = (S.cfg && S.cfg.client) || 'Nouveau rapport';
+    let site = ''; try { site = (window.parent !== window && window.parent.SE3M_HOST && window.parent.SE3M_HOST.site) || ''; } catch (e) { /* */ }
+    let cs = $('#crumbSite'); if (site && n && !cs) { cs = h('small', { id: 'crumbSite' }); n.parentNode.insertBefore(cs, n); } if (cs) cs.textContent = site.replace(/\s*-\s*(\d{3,6})\s*$/, ' · $1');
     try { const P = Studio.period(S.cfg.report); const p = $('#pill'); if (p) p.textContent = P ? `${Studio.frD(P.from)} → ${Studio.frD(P.to)}` : 'Période : aucune'; } catch (e) { /* */ }
   }
   function setState(s) { const e = $('#state'); if (!e) return; e.textContent = s; e.className = 'pill ' + (s === 'Enregistré' ? 'okk' : 'wip'); }
@@ -185,12 +187,13 @@
   }
   $('#addPage').onclick = () => insertPage(S.pageIdx + 1);
   function insertPage(at) { at = Math.max(0, Math.min(at, S.cfg.pages.length)); S.cfg.pages.splice(at, 0, newPage('Titre de la page')); S.pageIdx = at; S.sel = null; renderStage(); renderRight(); goPage(at); }
-  function goPage(i) { S.pageIdx = i; renderOutline(); const l = document.querySelectorAll('#stage .plabel')[i]; if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function goPage(i) { if (!S.cfg || i < 0 || i >= S.cfg.pages.length) return; S.pageIdx = i; S.sel = null; renderStage(); renderRight(); }
   $('#delPage').onclick = () => {
     if (S.cfg.pages.length < 2 || !confirm('Supprimer cette page ?')) return;
     S.cfg.pages.splice(S.pageIdx, 1); S.pageIdx = Math.max(0, S.pageIdx - 1); S.sel = null; renderStage(); renderRight();
   };
   const setMode = pv => { S.preview = pv; document.body.classList.toggle('preview', pv); $('#prev').classList.toggle('on', pv); $('#segBuild').classList.toggle('on', !pv); S.sel = null; renderStage(); renderRight(); };
+  { const sb = $('#segBuild'); if (sb && !$('#segData')) { const d = h('button', { id: 'segData', title: 'Sources de données du rapport' }, 'Données'); sb.parentNode.insertBefore(d, sb); d.onclick = () => { if (S.preview) setMode(false); tab('data'); }; } }
   $('#prev').onclick = () => setMode(true); $('#segBuild').onclick = () => { if (!isRo()) setMode(false); };
   /* rail + volets repliables à la main */
   const TT = { ins: 'Insérer', tpl: 'Modèles', data: 'Données', rep: 'Rapport', cli: 'Client', help: 'Aide' };
@@ -202,8 +205,8 @@
   $('#pdf').onclick = () => { toast('Dans la fenêtre : Destination = « Enregistrer au format PDF », Marges = Aucune, cocher « Graphiques d\'arrière-plan »'); setTimeout(() => window.print(), 600); };
   $('#save').onclick = saveCfg;
   $('#html').onclick = exportHtml;
-  window.addEventListener('beforeprint', () => document.querySelectorAll('#stage .pagewrap').forEach(w => { w.style.width = W + 'px'; w.style.height = H + 'px'; w.firstChild.style.transform = 'none'; }));
-  window.addEventListener('afterprint', fit);
+  window.addEventListener('beforeprint', () => { S.printAll = true; renderStage(); S.printAll = false; }); window.addEventListener('beforeprint', () => document.querySelectorAll('#stage .pagewrap').forEach(w => { w.style.width = W + 'px'; w.style.height = H + 'px'; w.firstChild.style.transform = 'none'; }));
+  window.addEventListener('afterprint', () => renderStage());
   window.addEventListener('resize', fit);
   Studio.onHl = () => repaintAll();
   document.addEventListener('keydown', e => {
@@ -594,25 +597,33 @@
 
   /* ---------- scène ---------- */
   function fit() {
-    const st = $('#stage'); S.k = Math.min(1, (st.clientWidth - 40) / W);
+    const st = $('#stage'), pb = st.querySelector('.pbar'); S.k = Math.min(1, (st.clientWidth - 40) / W, S.printAll ? 9 : (st.clientHeight - 60 - (pb ? pb.offsetHeight : 0)) / H);
+    if (pb) pb.style.width = W * S.k + 'px';
     document.querySelectorAll('#stage .pagewrap').forEach(w => { w.style.width = W * S.k + 'px'; w.style.height = H * S.k + 'px'; w.firstChild.style.transform = `scale(${S.k})`; });
   }
   function renderStage() {
     const st = $('#stage'); st.innerHTML = ''; st.classList.add('edit');
+    const n = S.cfg.pages.length; S.pageIdx = Math.max(0, Math.min(S.pageIdx || 0, n - 1));
+    if (!S.printAll) {  /* maquette Atelier : une page à la fois, barre « Page i / n · titre » au-dessus */
+      const p = S.cfg.pages[S.pageIdx];
+      st.append(h('div', { class: 'pbar' }, h('span', { class: 'pbt' }, `Page ${S.pageIdx + 1} / ${n} · ${pageTitle(p, S.pageIdx)}`), h('span', { class: 'sp' }),
+        h('button', { onclick: () => { document.body.classList.toggle('nostrip'); renderOutline(); } }, document.body.classList.contains('nostrip') ? 'Afficher les aperçus' : 'Masquer les aperçus'),
+        h('button', { onclick: () => { document.body.classList.toggle('noL'); setTimeout(fit, 30); } }, '‹ Menu'),
+        h('button', { onclick: () => { document.body.classList.toggle('noR'); setTimeout(fit, 30); } }, 'Réglages ›')));
+    }
     S.cfg.pages.forEach((p, pi) => {
-      const mv = d => () => { const n = pi + d; if (n < 0 || n >= S.cfg.pages.length) return; const pg2 = S.cfg.pages; [pg2[pi], pg2[n]] = [pg2[n], pg2[pi]]; S.pageIdx = n; S.sel = null; renderStage(); renderRight(); };
-      const lab = h('div', { class: 'plabel', style: `width:${W * S.k}px` }, h('button', { class: 'pmv', title: 'Monter la page', disabled: pi === 0, onclick: mv(-1) }, '↑'), h('button', { class: 'pmv', title: 'Descendre la page', disabled: pi === S.cfg.pages.length - 1, onclick: mv(1) }, '↓'), ` Page ${pi + 1}`, pi === S.pageIdx ? ' (active : les nouveaux blocs arrivent ici)' : '');
+      if (!S.printAll && pi !== S.pageIdx) return;
       const wrap = h('div', { class: 'pagewrap' });
-      const pg = h('div', { class: 'page', style: `width:${W}px;height:${H}px`, onmousedown: e => { if (S.pageIdx !== pi) { S.pageIdx = pi; document.querySelectorAll('.plabel').forEach((l, i) => l.lastChild.textContent = i === pi ? ' (active : les nouveaux blocs arrivent ici)' : ''); renderOutline(); } if (e.target === pg) select(null); } });
-      wrap.append(pg); st.append(lab, wrap);
+      const pg = h('div', { class: 'page', style: `width:${W}px;height:${H}px`, onmousedown: e => { if (e.target === pg) { S.sel = null; document.querySelectorAll('.blk.sel').forEach(x => x.classList.remove('sel')); renderRight(); } } });
+      wrap.append(pg); st.append(wrap);
       p.blocks.forEach(b => pg.append(blockEl(b)));
-      Studio.addFooter(pg, S.cfg, pi, S.cfg.pages.length, 'logo_se3m.png');
+      Studio.addFooter(pg, S.cfg, pi, n, 'logo_se3m.png');
     });
     fit(); renderOutline();
   }
   const TH = { chart: '#2e6fe8', kpi: '#9bd04c', table: '#9aa3ad', text: '#d6dae0', image: '#e0b94a', period: '#c9d36a', plan: '#4aa3d8', sst: '#4aa3d8' };
-  function thumb(p) {  /* vignette : schéma de la mise en page (position et taille des blocs) */
-    const k = 0.05, d = h('span', { class: 'othumb', style: `width:${W * k}px;height:${H * k}px` });
+  function thumb(p, k = 0.05) {  /* vignette : schéma de la mise en page (position et taille des blocs) */
+    const d = h('span', { class: 'othumb', style: `width:${W * k}px;height:${H * k}px` });
     p.blocks.forEach(b => d.append(h('i', { style: `left:${b.left * k}px;top:${b.top * k}px;width:${Math.max(2, b.w * k)}px;height:${Math.max(2, b.h * k)}px;background:${b.comment ? '#f6e58d' : (TH[b.type] || '#ccc')}` })));
     return d;
   }
@@ -623,31 +634,33 @@
   /* plan du rapport : liste des pages (clic = aller, glisser = réordonner, ＋ = insérer une page après) */
   function renderOutline() {
     const o = $('#outline'); if (!o || !S.cfg) return; o.innerHTML = '';
-    const pgs = S.cfg.pages, ro = isRo();
-    const move = (from, to) => { if (to < 0 || to >= pgs.length || from === to) return; const [x] = pgs.splice(from, 1); pgs.splice(to, 0, x); S.pageIdx = to; S.sel = null; renderStage(); renderRight(); goPage(to); };
-    o.append(h('h3', null, 'Plan du rapport (' + pgs.length + ' pages)'));
-    const list = h('div', { class: 'olist' });
+    const pgs = S.cfg.pages, ro = isRo(), i0 = S.pageIdx, n = pgs.length;
+    const move = (from, to) => { if (to < 0 || to >= pgs.length || from === to) return; const [x] = pgs.splice(from, 1); pgs.splice(to, 0, x); goPage(to); };
+    const dup = () => { const c = JSON.parse(JSON.stringify(pgs[i0])); c.blocks.forEach(b => b.id = uid()); pgs.splice(i0 + 1, 0, c); goPage(i0 + 1); };
+    const del = () => { if (n < 2 || !confirm('Supprimer la page ' + (i0 + 1) + ' ?')) return; pgs.splice(i0, 1); goPage(Math.max(0, Math.min(i0, pgs.length - 1))); };
+    o.append(h('div', { class: 'ph' }, h('h2', null, `Plan · ${n} pages`),
+      h('span', { class: 'pager' }, h('button', { 'aria-label': 'Page précédente', disabled: i0 === 0, onclick: () => goPage(i0 - 1) }, '‹'), h('span', { class: 'hint' }, `${i0 + 1} / ${n}`), h('button', { 'aria-label': 'Page suivante', disabled: i0 >= n - 1, onclick: () => goPage(i0 + 1) }, '›')),
+      ro ? '' : h('span', { class: 'pa' },
+        h('button', { title: 'Insérer une page vide après', onclick: () => insertPage(i0 + 1) }, '＋ Page'),
+        h('button', { title: 'Insérer une page depuis un modèle', onclick: () => tab('tpl') }, '＋ Modèle'),
+        h('button', { title: 'Dupliquer la page', onclick: dup }, '⧉'),
+        h('button', { title: 'Supprimer la page', disabled: n < 2, onclick: del }, '✕'),
+        h('button', { onclick: () => insertPage(0) }, '＋ au début'),
+        h('button', { onclick: () => insertPage(n) }, '＋ à la fin'))));
+    const list = h('div', { class: 'pl' });
     pgs.forEach((p, i) => {
-      const row = h('div', { class: 'orow' + (i === S.pageIdx ? ' on' : ''), draggable: ro ? 'false' : 'true',
+      const row = h('div', { class: 'prow' + (i === i0 ? ' on' : ''), draggable: ro ? 'false' : 'true', title: pageTitle(p, i), onclick: () => goPage(i),
         ondragstart: e => { e.dataTransfer.setData('text/x-page', String(i)); e.dataTransfer.effectAllowed = 'move'; row.classList.add('drag'); },
         ondragend: () => row.classList.remove('drag'),
         ondragover: e => { if ([...e.dataTransfer.types].includes('text/x-page')) { e.preventDefault(); row.classList.add('over'); } },
         ondragleave: () => row.classList.remove('over'),
         ondrop: e => { const f = e.dataTransfer.getData('text/x-page'); row.classList.remove('over'); if (f !== '') { e.preventDefault(); move(+f, i); } } },
-        thumb(p),
-        h('span', { class: 'onum' }, String(i + 1)),
-        h('span', { class: 'otit', title: pageTitle(p, i), onclick: () => goPage(i) }, pageTitle(p, i)),
-        h('span', { class: 'ocnt', title: 'Nombre de blocs' }, String(p.blocks.length)),
-        ro ? '' : h('span', { class: 'oact' },
-          h('button', { title: 'Monter', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
-          h('button', { title: 'Descendre', disabled: i === pgs.length - 1, onclick: () => move(i, i + 1) }, '↓'),
-          h('button', { title: 'Insérer une page après celle-ci', onclick: () => insertPage(i + 1) }, '＋'),
-          h('button', { title: 'Dupliquer la page', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.blocks.forEach(b => b.id = uid()); pgs.splice(i + 1, 0, c); S.pageIdx = i + 1; S.sel = null; renderStage(); renderRight(); goPage(i + 1); } }, '⧉'),
-          h('button', { class: 'dng', title: 'Supprimer la page', disabled: pgs.length < 2, onclick: () => { if (!confirm('Supprimer la page ' + (i + 1) + ' ?')) return; pgs.splice(i, 1); S.pageIdx = Math.max(0, Math.min(S.pageIdx, pgs.length - 1)); S.sel = null; renderStage(); renderRight(); } }, '✕')));
+        document.body.classList.contains('nostrip') ? '' : h('span', { class: 'pth' }, thumb(p, 0.13)),
+        h('span', { class: 'pmeta' }, h('span', { class: 'pn' }, String(i + 1)), h('span', { class: 'pt' }, pageTitle(p, i))));
       list.append(row);
     });
     o.append(list);
-    if (!ro) o.append(h('div', { class: 'row' }, h('button', { onclick: () => tplSave(S.pageIdx) }, '＋ Modèle'), h('button', { onclick: () => insertPage(0) }, '＋ au début'), h('button', { onclick: () => insertPage(pgs.length) }, '＋ à la fin')));
+    const on = list.querySelector('.prow.on'); if (on) setTimeout(() => on.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 0);
   }
   function blockEl(b) {
     const host = h('div', { class: 'blk blk-' + b.type + (S.sel === b.id ? ' sel' : ''), 'data-id': b.id,
