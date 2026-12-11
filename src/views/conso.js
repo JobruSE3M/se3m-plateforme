@@ -104,7 +104,7 @@ export async function conso(ctx) {
       <div class="card kpi"><small>Part sous-comptée</small><b>${covPct == null ? '—' : String(covPct).replace('.', ',') + ' %'}</b><span class="v muted">${covPct == null ? 'aucun général relevé avec sous-compteurs' : 'Σ sous-compteurs / général relevé'}</span></div>
     </div>
     <div class="card" style="margin-top:14px">
-      <h3 style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">12 derniers mois <span class="muted" style="font-weight:400;font-size:12px;display:flex;gap:12px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--pri);margin-right:5px"></i>N</span><span><i style="display:inline-block;width:16px;border-top:2px dashed var(--muted);vertical-align:middle;margin-right:5px"></i>N-1</span></span></h3>
+      <h3 style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">12 derniers mois <span class="muted" style="font-weight:400;font-size:12px;display:flex;gap:12px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${ENERGY_COLOR[energy] || 'var(--pri)'};margin-right:5px"></i>N</span><span><i style="display:inline-block;width:16px;border-top:2px dashed var(--muted);vertical-align:middle;margin-right:5px"></i>N-1</span></span></h3>
       <div id="cChart">${S.some((s) => s.n != null || s.n1 != null) ? '' : '<div class="empty">Pas encore de relevés sur la période.</div>'}</div>
     </div>
     <div class="card" style="margin-top:14px;padding:0;overflow:auto">
