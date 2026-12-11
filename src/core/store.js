@@ -37,7 +37,13 @@ export function createStore(graph, email, writes = WRITES) {
     if (!force && cache.has(key)) return cache.get(key);
     const t0 = Date.now();
     st.status[key] = { state: 'load' };
-    const p = graph.items(LISTS[key].name).then((items) => {
+    /* listes créées depuis Excel : noms internes field_1, field_2… -> on relit les champs sous leur nom affiché */
+    const byDisplay = async (items) => {
+      if (!['gmaoCorr', 'gmaoPrev'].includes(key)) return items;
+      const map = {}; (await graph.columns(LISTS[key].name)).forEach((c) => { if (c.displayName && c.name !== c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
+      return items.map((i) => ({ ...i, fields: Object.fromEntries(Object.entries(i.fields || {}).map(([k, v]) => [map[k] || k, v])) }));
+    };
+    const p = graph.items(LISTS[key].name).then(byDisplay).then((items) => {
       st[key] = parsers[key](items);
       st.status[key] = { state: 'ok', n: items.length, ms: Date.now() - t0 };
       return st[key];

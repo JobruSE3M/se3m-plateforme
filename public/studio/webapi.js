@@ -341,7 +341,10 @@
       return { sources: s, folders: [] };
     }
     if (p === 'sp/import') return importList(q.list);
-    if (p === 'rows') return (await items(q.list)).map(([, f]) => f);  /* éditeur Atelier : lignes brutes (champs internes) */
+    if (p === 'rows') {  /* éditeur Atelier : lignes brutes, champs sous leur nom affiché quand le nom interne est field_N (listes créées depuis Excel) */
+      const map = {}; (await columns(q.list)).forEach(c => { if (c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
+      return (await items(q.list)).map(([, f]) => Object.fromEntries(Object.entries(f).map(([k, v]) => [map[k] || k, v])));
+    }  /* éditeur Atelier : lignes brutes (champs internes) */
     if (p === 'upload') {
       const name = q.name, tb = parseWorkbook(o.body);
       if (!Object.keys(tb).length) throw new Error('Fichier vide ou illisible');

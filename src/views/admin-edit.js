@@ -19,7 +19,11 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
   async function loadGmao() {
     const acc = new Map();
     for (const n of [LISTS.gmaoCorr.name, LISTS.gmaoPrev.name]) {
-      try { (await graph.items(n, { select: ['EnsembleImmobilier'] })).forEach((i) => { const v = String(i.fields.EnsembleImmobilier || '').trim(); if (v) acc.set(v, (acc.get(v) || 0) + 1); }); } catch (e) { /* liste absente */ }
+      try {
+        const col = (await graph.columns(n)).find((c) => c.name === 'EnsembleImmobilier' || c.displayName === 'EnsembleImmobilier' || c.displayName === 'Ensemble immobilier');
+        if (!col) continue;
+        (await graph.items(n, { select: [col.name] })).forEach((i) => { const v = String(i.fields[col.name] || '').trim(); if (v) acc.set(v, (acc.get(v) || 0) + 1); });
+      } catch (e) { /* liste absente */ }
     }
     const have = new Set(st.clients.map(codeOf).filter(Boolean)), names = new Set(st.clients.map((c) => c.toLowerCase()));
     gmaoSites = [...acc].filter(([v]) => { const c = codeOf(v); return c ? !have.has(c) : !names.has(v.toLowerCase()); }).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
