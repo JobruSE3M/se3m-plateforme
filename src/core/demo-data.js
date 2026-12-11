@@ -52,7 +52,7 @@ export const DEMO_LISTS = {
   GS_Taches: [
     { Title: 'Relancer le SST ascenseurs pour le PV de visite', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(2), Priorite: 'Haute', StatutRS: 'En cours', StatutRA: 'À voir', Detail: 'Le PV de novembre manque pour le RM.', Suivi: '01/12/2026 09:10 · ra.demo : tâche créée\n10/12/2026 17:32 · rs.demo : statut RS → En cours · SST relancé par mail' },
     { Title: 'Faire chiffrer le remplacement des BAES hall B', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(-7), Priorite: 'Normale', StatutRS: 'À faire', StatutRA: 'Vu', Suivi: '09/12/2026 11:00 · ra.demo : tâche créée' },
-    { Title: 'Vérifier le registre de sécurité avant la commission', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(-3), Priorite: 'Urgente', StatutRS: 'Fait', StatutRA: 'À voir', Suivi: '05/12/2026 08:45 · ra.demo : tâche créée\n11/12/2026 10:02 · rs.demo : statut RS → Fait · registre à jour, signé' },
+    { Title: 'Vérifier le registre de sécurité avant la commission', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(-3), Priorite: 'Haute', StatutRS: 'Fait', StatutRA: 'À voir', Suivi: '05/12/2026 08:45 · ra.demo : tâche créée\n11/12/2026 10:02 · rs.demo : statut RS → Fait · registre à jour, signé' },
     { Title: 'Envoyer le planning des congés de fin d\'année', Client: 'Site Démo B', AssigneA: 'rsb.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(5), Priorite: 'Normale', StatutRS: 'À faire', StatutRA: 'Vu', Suivi: '28/11/2026 14:00 · ra.demo : tâche créée' },
     { Title: 'Mettre à jour la liste des clés', Client: 'Site Démo A', AssigneA: 'rs.demo@se3m.fr', CreePar: 'ra.demo@se3m.fr', Echeance: ago(20), Priorite: 'Normale', StatutRS: 'Fait', StatutRA: 'Validée', Suivi: '15/11/2026 10:00 · ra.demo : tâche créée' },
   ],
@@ -85,7 +85,7 @@ export const DEMO_LISTS = {
     { Title: 'dv6', Numero: 'DEV-0201', Objet: 'Remplacement ferme-porte coupe-feu', Statut: 'Envoyé', Client: 'Client démo B', DateDevis: ago(8), MontantHT: 520, Site: 'Site Démo B', Typedevis: '' },
     { Title: 'dv5', Numero: 'DEV-0105', Objet: 'Réparation fuite réseau EF local CTA', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(5), MontantHT: 740, Site: 'Site Démo A', Typedevis: '' },
   ], GS_Gmao_Corr: [
-    { Title: 'DI-2041', EnsembleImmobilier: 'Site Démo A', Etat: 'En cours', Priorite: 'Urgente', CreeLe: ago(1), CategorieMotif: 'Plomberie', Motif: 'Fuite WC R+2' },
+    { Title: 'DI-2041', EnsembleImmobilier: 'Site Démo A', Etat: 'En cours', Priorite: 'Haute', CreeLe: ago(1), CategorieMotif: 'Plomberie', Motif: 'Fuite WC R+2' },
     { Title: 'DI-2038', EnsembleImmobilier: 'Site Démo A', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(3), CategorieMotif: 'Électricité', Motif: 'Éclairage HS couloir' },
     { Title: 'DI-2030', EnsembleImmobilier: 'Site Démo A', Etat: 'Clôturée', Priorite: 'Normale', CreeLe: ago(12), CategorieMotif: 'CVC', Motif: 'Trop chaud salle 3' },
     { Title: 'DI-2044', EnsembleImmobilier: 'Site Démo B', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(0), CategorieMotif: 'Serrurerie', Motif: 'Porte parking bloquée' },

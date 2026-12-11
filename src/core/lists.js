@@ -102,7 +102,7 @@ export function joinCat(choice, other) {
 /* Tâches RA → RS (GS_Taches) : deux statuts, le RS ne voit que le sien */
 export const TASK_RS = ['À faire', 'En cours', 'Fait'];
 export const TASK_RA = ['À voir', 'Vu', 'Validée', 'À reprendre'];
-export const TASK_PRIO = ['Normale', 'Haute', 'Urgente'];
+export const TASK_PRIO = ['Basse', 'Normale', 'Haute']; // choix SharePoint (Joe 11/12)
 export function taskFromSP(id, f) {
   return {
     spId: id, title: String(f.Title || '').trim(), site: String(f.Client || '').trim(), to: String(f.AssigneA || '').trim().toLowerCase(),

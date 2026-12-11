@@ -10,7 +10,7 @@ let fSite = 'all', fState = null, q = '';
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const RS_TAG = { 'À faire': 'neu', 'En cours': 'inf', Fait: 'okk' };
 const RA_TAG = { 'À voir': 'urg', Vu: 'neu', Validée: 'okk', 'À reprendre': 'wip' };
-const PRIO_TAG = { Normale: '', Haute: 'wip', Urgente: 'urg' };
+const PRIO_TAG = { Basse: 'neu', Normale: '', Haute: 'urg' };
 const tag = (txt, cls) => `<span class="tag ${cls || ''}">${esc(txt)}</span>`;
 const who = (email) => String(email || '').split('@')[0];
 
