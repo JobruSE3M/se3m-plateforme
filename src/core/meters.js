@@ -4,6 +4,8 @@
    GS_Readings : Title, MeterId, Period (1er du mois), IndexValue, UserId — un index par compteur et par mois
    GS_GeneralConsumptions : Title, MeterId, ClientId, Period, ConsumptionValue */
 export const ENERGY_TYPES = ['ELECTRICITE', 'GAZ', 'CHALEUR/FROID', 'EAU FROIDE', 'EAU INCENDIE', 'ECS', 'FIOUL/GNR'];
+/* Couleur par fluide (demande Joe 10/12) : élec jaune, eau froide / ECS bleu */
+export const ENERGY_COLOR = { ELECTRICITE: '#E3B505', GAZ: '#E67E22', 'CHALEUR/FROID': '#C0392B', 'EAU FROIDE': '#2E6FE8', ECS: '#4AA3D8', 'EAU INCENDIE': '#B03A2E', 'FIOUL/GNR': '#6B5B4B' };
 export const ENERGY_LABEL = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR' };
 export const DEFAULT_UNIT = { ELECTRICITE: 'kWh', GAZ: 'm³', 'CHALEUR/FROID': 'MWh', 'EAU FROIDE': 'm³', 'EAU INCENDIE': 'm³', ECS: 'm³', 'FIOUL/GNR': 'Litres' };
 

@@ -5,12 +5,12 @@
    Enregistrement : un PATCH GS_Meters par compteur parent modifié (LinkedMeters, IsGeneral, IsCalculated). */
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, periodOf, addMonths, chartConso, linkedOf } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, periodOf, addMonths, chartConso, linkedOf, ENERGY_COLOR } from '../core/meters.js';
 import { buildTree, balance, series, proposeTree } from '../core/synoptic.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const COLOR = { ELECTRICITE: '#779824', GAZ: '#B7791F', 'CHALEUR/FROID': '#C2410C', 'EAU FROIDE': '#2E62C9', 'EAU INCENDIE': '#3B7EA1', ECS: '#0F8A8A', 'FIOUL/GNR': '#6B5B4B' };
+
 let energy = null, bat = 'all', period = null, lastSite = null;
 let links = null;           // Map parent -> [enfants] en cours d'édition
 const dirty = new Set();    // parents modifiés
@@ -64,7 +64,7 @@ export async function synoptic(ctx) {
     const view = ms.map((m) => ({ ...m, isGeneral: (links.get(m.id) || []).length > 0 || m.isGeneral, linkedMeters: links.get(m.id) || [], isCalculated: (links.get(m.id) || []).length ? !hasOwn(m.id) : m.isCalculated }));
     const XV = energyIndex({ meters: view, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
     const T = buildTree(view, links);
-    const color = COLOR[energy] || 'var(--pri)';
+    const color = ENERGY_COLOR[energy] || 'var(--pri)';
     const unit = (ms[0] && ms[0].unit) || '';
     const propIds = new Set((props || []).flatMap((p) => p.kids.map((k) => p.parent + '>' + k)));
 
