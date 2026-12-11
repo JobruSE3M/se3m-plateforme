@@ -2,7 +2,7 @@
    tableau par compteur du mois choisi. Lecture seule : les chiffres viennent des relevés (GS_Readings) et des
    consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite. */
 import { esc, nf } from '../ui/dom.js';
-import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, anomalies, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, anomalies, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ML = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -27,7 +27,7 @@ export function lastFilled(X, site, en, from, skip = null) {
   return from;
 }
 
-function chart(S, unit, W = 720) {
+function chart(S, unit, W = 720, color = 'var(--pri)') {
   W = Math.max(320, Math.round(W));
   const H = 240, L = 52, B = 26, T = 12;
   const max = Math.max(1, ...S.flatMap((s) => [s.n || 0, s.n1 || 0])) * 1.1;
@@ -40,7 +40,7 @@ function chart(S, unit, W = 720) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Consommation mensuelle, année en cours et année précédente" style="width:100%;height:auto;display:block">
     ${ticks.map((t) => `<line x1="${L}" x2="${W - 4}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${nf(Math.round(t))}</text>`).join('')}
     ${S.map((s, i) => `<g><title>${ML[mo(s.p)]} ${s.p.slice(0, 4)} : ${s.n == null ? 'pas de relevé' : nf(s.n) + ' ' + unit}${s.n1 == null ? '' : ` · N-1 : ${nf(s.n1)} ${unit}`}</title>
-      ${s.n == null ? '' : `<rect x="${L + bw * i + bw * 0.18}" y="${y(Math.max(0, s.n))}" width="${bw * 0.64}" height="${Math.max(0, H - B - y(Math.max(0, s.n)))}" rx="3" fill="var(--pri)"/>`}
+      ${s.n == null ? '' : `<rect x="${L + bw * i + bw * 0.18}" y="${y(Math.max(0, s.n))}" width="${bw * 0.64}" height="${Math.max(0, H - B - y(Math.max(0, s.n)))}" rx="3" fill="${color}"/>`}
       <text x="${L + bw * i + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${MC[mo(s.p)]}</text></g>`).join('')}
     ${segs.map((sg) => (sg.length > 1 ? `<polyline points="${sg.join(' ')}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>` : '')).join('')}
     ${pts.filter(Boolean).map((pt) => { const [cx, cy] = pt.split(','); return `<circle cx="${cx}" cy="${cy}" r="3" fill="var(--surf)" stroke="var(--muted)" stroke-width="2"/>`; }).join('')}
@@ -93,7 +93,7 @@ export async function conso(ctx) {
       <b style="font-size:15px">Consommations · ${esc(ENERGY_LABEL[energy] || energy)}</b>
       <input type="month" id="cM" value="${end.slice(0, 7)}" class="hsearch" style="width:auto">
       ${bats.length ? `<select id="cB" class="pill" style="min-height:34px" aria-label="Bâtiment"><option value="all">Tous les bâtiments</option>${bats.map((b) => `<option value="${esc(b)}"${b === bat ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="${NO_BAT}"${bat === NO_BAT ? ' selected' : ''}>Sans bâtiment (reste du site)</option></select>` : ''}
-      <div style="flex-basis:100%;display:flex;gap:6px;overflow:auto">${ens.map((e) => `<button class="btn${e === energy ? ' pri' : ' ghost'}" data-en="${esc(e)}">${esc(ENERGY_LABEL[e] || e)}</button>`).join('')}</div>
+      <div style="flex-basis:100%;display:flex;gap:6px;overflow:auto">${ens.map((e) => `<button class="btn${e === energy ? ' pri' : ' ghost'}" data-en="${esc(e)}"><span style="width:9px;height:9px;border-radius:50%;background:${ENERGY_COLOR[e] || 'var(--muted)'};display:inline-block"></span>${esc(ENERGY_LABEL[e] || e)}</button>`).join('')}</div>
     </div>
     ${anList.length ? `<div class="card" style="margin-top:14px;border-left:3px solid var(--warn, #c98a00)"><b>${anList.length} conso${anList.length > 1 ? 's' : ''} incohérente${anList.length > 1 ? 's' : ''} écartée${anList.length > 1 ? 's' : ''} des totaux</b>
       <div class="muted" style="font-size:12.5px;margin:4px 0 6px">Index qui recule ou saut &gt; 5 × la conso habituelle (souvent une ligne décalée à l'import). Corrige l'index dans Données › Historique › Compteurs.</div>
@@ -112,7 +112,7 @@ export async function conso(ctx) {
       <tbody>${rows.map((r) => `<tr><td>${r.m.isGeneral ? '<b>' + esc(r.m.name) + '</b>' : esc(r.m.name)}</td><td class="num">${r.bad ? `<span class="urg" title="Conso incohérente écartée">${nf(r.bad.c)} ?</span>` : fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td><td class="num">${varTag(r.d)}</td></tr>`).join('')}</tbody></table>
     </div>`;
     const box = el.querySelector('#cChart');
-    if (box && !box.innerHTML) box.innerHTML = chart(S, unit, box.clientWidth || 720);
+    if (box && !box.innerHTML) box.innerHTML = chart(S, unit, box.clientWidth || 720, ENERGY_COLOR[energy] || 'var(--pri)');
     el.querySelectorAll('[data-en]').forEach((b) => (b.onclick = () => { energy = b.dataset.en; end = null; draw(); }));
     if (el.querySelector('#cB')) el.querySelector('#cB').onchange = (e) => { bat = e.target.value; end = null; draw(); };
     el.querySelector('#cM').onchange = (e) => { if (e.target.value) { end = e.target.value + '-01'; draw(); } };
