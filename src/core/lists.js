@@ -251,11 +251,15 @@ export function sstOverdue(plan, today = new Date()) {
 /* ---------- Devis (GS_Devis, export Sellsy) ---------- */
 export const DEVIS_TYPES = ['Fonctionnement', 'Confort', 'Amélioration', 'Sécurité'];
 const num = (v) => { const n = Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+/* Date SharePoint « 2023-04-02T22:00:00Z » = minuit à Paris : on garde le jour local, pas le jour UTC */
+const spDay = (v) => { const t = String(v || ''); if (!t.includes('T')) return t.slice(0, 10); const d = new Date(t); return isNaN(d) ? t.slice(0, 10) : d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
 export function devisFromSP(id, f) {
   return {
-    spId: id, id: f.Title || '', numero: f.Numero || '', objet: f.Objet || '', statut: f.Statut || '',
-    client: f.Client || '', date: (f.DateDevis || '').slice(0, 10), ht: num(f.MontantHT), ttc: num(f.MontantTTC),
-    site: f.Site || '', type: f.Typedevis || '',
+    // noms internes du modèle (Numero…) OU noms affichés d'une liste créée depuis Excel (field_1… relus par nom affiché)
+    spId: id, id: f.Title || '', numero: f.Numero || f['Numéro'] || '', objet: f.Objet || '', statut: f.Statut || '',
+    client: f.Client || f['Client/Prospect'] || '', date: spDay(f.DateDevis || f.Date),
+    ht: num(f.MontantHT ?? f['Montant HT']), ttc: num(f.MontantTTC ?? f['Montant TTC']),
+    site: String(f.Site || '').trim(), type: f.Typedevis || f['Type devis'] || '',
   };
 }
 /* Statut Sellsy -> famille : acc (accepté), fac (facturé), att (en attente client), ref (refusé/annulé/expiré), bro (brouillon) */

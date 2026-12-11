@@ -48,3 +48,10 @@ describe('Type devis : écriture', () => {
     expect(fake.calls.filter((c) => c.method !== 'GET')).toHaveLength(1);
   });
 });
+
+describe('devisFromSP : liste GS_Devis créée depuis Excel (champs relus par nom affiché)', () => {
+  it('lit Numéro, Client/Prospect, Date, Montant HT, Site', () => {
+    const d = devisFromSP('7', { Title: '38792900', 'Numéro': 'DEV-1', 'Client/Prospect': 'AFUL', Date: '2023-04-02T22:00:00Z', 'Montant HT': 400, 'Montant TTC': 480, Site: 'CPG - BELAIR - 7929 ', Statut: 'Facturé' });
+    expect(d).toMatchObject({ numero: 'DEV-1', client: 'AFUL', date: '2023-04-03', ht: 400, ttc: 480, site: 'CPG - BELAIR - 7929' });
+  });
+});
