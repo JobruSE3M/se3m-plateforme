@@ -341,6 +341,7 @@
       return { sources: s, folders: [] };
     }
     if (p === 'sp/import') return importList(q.list);
+    if (p === 'rows') return (await items(q.list)).map(([, f]) => f);  /* éditeur Atelier : lignes brutes (champs internes) */
     if (p === 'upload') {
       const name = q.name, tb = parseWorkbook(o.body);
       if (!Object.keys(tb).length) throw new Error('Fichier vide ou illisible');

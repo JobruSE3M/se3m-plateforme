@@ -1,0 +1,169 @@
+/* Éditeur de rapport (copie de la maquette Atelier) : données réelles.
+   Lit les listes SharePoint du site via window.StudioAPI (webapi.js du studio, jeton de la plateforme),
+   calcule les blocs (tableaux, graphiques, KPI, plannings) et enregistre le rapport dans GS_StudioConfigs. */
+(function () {
+  const API = (p, o) => window.StudioAPI(p, o);
+  let HOST = null; try { HOST = window.parent !== window && window.parent.SE3M_HOST; } catch (e) { HOST = null; }
+  const q = new URLSearchParams(location.search);
+  const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const MOISC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const fd = (d) => d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '';
+  const hn = (s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
+  const fr = (v, dec = 1) => (Math.round(v * 10 ** dec) / 10 ** dec).toLocaleString('fr-FR');
+  const parisFmt = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+  function pdate(v) {
+    if (!v) return null;
+    if (v instanceof Date) return v;
+    const s = String(v);
+    let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (m) return new Date(+m[1], m[2] - 1, +m[3]);
+    m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s); if (m) return new Date(+m[3], m[2] - 1, +m[1]);
+    const d = new Date(s); if (isNaN(d)) return null;
+    const [y, mo, da] = parisFmt.format(d).split('-'); return new Date(+y, mo - 1, +da);
+  }
+  function weekMonday(y, w) { const j4 = new Date(y, 0, 4), d = (j4.getDay() || 7); const mon = new Date(y, 0, 4 - d + 1); mon.setDate(mon.getDate() + (w - 1) * 7); return mon; }
+  function isoWeek(date) { const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())); const day = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return [d.getUTCFullYear(), Math.ceil(((d - y0) / 864e5 + 1) / 7)]; }
+
+  /* ---------- site et périodes ---------- */
+  const site = (HOST && HOST.site) || q.get('site') || '';
+  const shortSite = String(site).replace(/\s*-\s*\d{3,6}\s*$/, '').trim();
+  const code = (/(\d{3,6})\s*$/.exec(site) || [])[1] || '';
+  const today = new Date(), Y = today.getFullYear(), M = today.getMonth();
+  const mEnd = (y, m) => new Date(y, m + 1, 0);
+  const PER = {};
+  { const p = new Date(Y, M - 1, 1); PER.prev = ['Mois précédent (auto)', `${MOISL[p.getMonth()]} ${p.getFullYear()}`, p, mEnd(p.getFullYear(), p.getMonth())]; }
+  PER.cur = ['Mois en cours', `${MOISL[M]} ${Y}`, new Date(Y, M, 1), mEnd(Y, M)];
+  { const q0 = Math.floor(M / 3) - 1, y = q0 < 0 ? Y - 1 : Y, qq = (q0 + 4) % 4; PER.q = ['Trimestre précédent', `T${qq + 1} ${y}`, new Date(y, qq * 3, 1), mEnd(y, qq * 3 + 2)]; }
+  PER.y = ['Année précédente', String(Y - 1), new Date(Y - 1, 0, 1), new Date(Y - 1, 11, 31)];
+  PER.all = ['Toutes les données', 'toutes périodes', null, null];
+  Object.values(PER).forEach((p) => { p.splice(2, 0, p[2] ? `${fd(p[2])} → ${fd(p[3])}` : 'toutes les données'); });
+  /* PER[k] = [libellé, nom, texte plage, début, fin] */
+  const endOf = (per) => PER[per][4] || today;
+  const cumulTxt = (per) => { const e = endOf(per); return `01/01/${e.getFullYear()} → ${fd(e)}`; };
+  function rangeOf(per, range, shift = 0) {
+    const p = PER[per]; let a = p[3], b = p[4];
+    if (range === 'all') return [null, null];
+    if (range === 'cumul') { b = endOf(per); a = new Date(b.getFullYear(), 0, 1); }
+    if (!a) return [null, null];
+    if (shift) { a = new Date(a.getFullYear() + shift, a.getMonth(), a.getDate()); b = new Date(b.getFullYear() + shift, b.getMonth(), b.getDate()); }
+    return [a, b];
+  }
+
+  /* ---------- sources ---------- */
+  const yn = (v) => (v === true || /^(oui|true|1|yes)$/i.test(String(v ?? '').trim()) ? 'Oui' : 'Non');
+  const SRC = {
+    GS_Devis: { date: 'Date', mine: (f) => String(f.Site || '').trim() === site, row: (f) => ({ 'Numéro': f.Numero || f.Title || '', Objet: f.Objet || '', Statut: f.Statut || '', Date: pdate(f.DateDevis), 'Montant HT': num(f.MontantHT), 'Type devis': f.Typedevis || '', Client: f.Client || '' }) },
+    GS_Entries: { date: 'Date', mine: (f) => String(f.Client || '').trim() === site, row: (f) => ({ Date: pdate(f.DateDebut), 'Date fin': pdate(f.DateFin), Type: f.EntryType || '', Localisation: f.Localisation || '', 'Opérations': f.Operations || '', Operations: f.Operations || '', Actions: f.Actions || '', Commentaire: f.Commentaire || '', 'Impact énergétique': yn(f.Impact), HeureAppel: f.HeureAppel || '', HeureArrivee: f.HeureArrivee || '', HeureDepart: f.HeureDepart || '', Societe: f.Societe || '', Lot: f.Lot || f.LotTechnique || '', Intervenant: f.Intervenant || '' }) },
+    GS_Gmao_Corr: { date: 'Créé le', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => ({ id: f.Title || '', 'Créé le': pdate(f.CreeLe), 'Catégorie de motif': f.CategorieMotif || '', Motif: f.Motif || '', Localisation: f.Localisation || '', Etat: f.Etat || '', 'Priorité': f.Priorite || '', Demandeur: f.Demandeur || '', 'Équipement': f.Equipement || '', "Durée d'intervention effective": num(f.DureeInterventionEffective) }) },
+    GS_Gmao_Prev: { date: 'Date prévue', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return { id: f.Title || '', Semaine: f.Semaine || '', 'Date prévue': m ? weekMonday(+m[2], +m[1]) : pdate(f.DateRealisation), Etat: f.Etat || '', Gamme: f.NomGamme || '', 'Code gamme': f.CodeGamme || '', Famille: f.Famille || '', Localisation: f.Localisation || '', 'Équipement': f.LibelleEquipement || '', 'Temps prévu': num(f.TempsPrevu), 'Temps réel': num(f.TempsReel), 'Date de réalisation': pdate(f.DateRealisation) }; } },
+  };
+  function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
+  const DATA = {}, ERR = {};
+  let PLANS = { plan: {}, sst: {} };
+  async function loadSrc(n) {
+    try { const all = await API('rows?list=' + encodeURIComponent(n)); const S = SRC[n]; DATA[n] = all.filter(S.mine).map(S.row); delete ERR[n]; }
+    catch (e) { DATA[n] = []; ERR[n] = e.message; }
+  }
+  async function load() { await Promise.all([...Object.keys(SRC).map(loadSrc), API('sp/plannings?fresh=1').then((p) => { PLANS = p; }).catch(() => {})]); }
+  const isDate = (v) => v instanceof Date;
+  const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
+  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations')) : Object.keys(SRC[n].row({})); }
+  function get(r, c) {
+    if (c in r) return r[c];
+    let m = /^(.*) \(niv\. (\d)\)$/.exec(c); if (m) { const v = String(r[m[1]] ?? '').split(/\s*,\s*/)[+m[2] - 1]; return v ? v.toUpperCase() : '∅'; }
+    m = /^(.*) \(mois\)$/.exec(c); if (m) { const d = r[m[1]]; return isDate(d) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}` : '∅'; }
+    return '';
+  }
+  const monthLbl = (k) => { const [y, m] = k.split('-'); return m ? `${MOISC[m - 1]} ${y}` : k; };
+  /* condition « Col = a|b », « Col != a », « Col ~ regex », « Col !~ regex » */
+  function cond(s) {
+    const m = /^(.+?)\s*(!=|!~|=|~)\s*(.*)$/.exec(String(s || '')); if (!m) return () => true;
+    const [, c, op, v] = m, alts = v.split('|').map(hn), re = new RegExp(hn(v), 'i');
+    return (r) => { const x = hn(show(get(r, c.trim()))); const ok = op.includes('~') ? re.test(x) : alts.includes(x); return op.startsWith('!') ? !ok : ok; };
+  }
+  function rowsFor(b, per, pageFilters, shift = 0) {
+    const n = b.src; if (!SRC[n]) return [];
+    const [a, z] = rangeOf(per, b.range, shift), dc = SRC[n].date;
+    const wh = Array.isArray(b.where) ? b.where : String(b.where || '').split('\n');
+    const conds = [...(pageFilters || []), ...wh].filter((x) => String(x).trim()).map(cond);
+    return (DATA[n] || []).filter((r) => { const d = r[dc]; if (a && (!d || d < a || d > z)) return false; return conds.every((f) => f(r)); });
+  }
+  const agg = (rows, a, col) => { if (!a || a === 'count') return rows.length; const v = rows.map((r) => num(get(r, col))).filter((x) => x != null); const s = v.reduce((t, x) => t + x, 0); return a === 'avg' ? (v.length ? s / v.length : 0) : s; };
+  function groups(rows, col) { const m = new Map(); rows.forEach((r) => { const k = String(show(get(r, col)) || '∅'); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return m; }
+
+  /* ---------- calcul d'un bloc (écrit rows / data / x / series / value) ---------- */
+  function fill(b, per, pageFilters) {
+    if (!b.src || !SRC[b.src]) return;
+    const rows = rowsFor(b, per, pageFilters);
+    if (b.type === 'table') {
+      const cols = b.cols && b.cols.length ? b.cols : (b.cols = colsOf(b.src));
+      if (cols.includes('Nombre')) {
+        const keys = cols.filter((c) => c !== 'Nombre'), m = new Map();
+        rows.forEach((r) => { const k = keys.map((c) => show(get(r, c))); const id = JSON.stringify(k); m.set(id, (m.get(id) || 0) + 1); });
+        b.rows = [...m].sort((x, y) => y[1] - x[1]).map(([k, n]) => { const v = JSON.parse(k); return cols.map((c) => c === 'Nombre' ? String(n) : v[keys.indexOf(c)]); });
+      } else {
+        const dc = SRC[b.src].date;
+        b.rows = rows.slice().sort((x, y) => (y[dc] || 0) - (x[dc] || 0)).map((r) => cols.map((c) => show(get(r, c), b)));
+      }
+    } else if (b.type === 'chart' && b.kind === 'pie') {
+      const col = b.cat || colsOf(b.src)[0];
+      b.data = [...groups(rows, col)].map(([k, rs]) => [k, Math.round(agg(rs, b.val ? (b.agg === 'count' ? 'count' : b.agg || 'sum') : 'count', b.val === 'm' ? 'Montant HT' : b.val) * 100) / 100]).filter((x) => x[1]);
+    } else if (b.type === 'chart') {
+      const col = b.xcol || colsOf(b.src)[0];
+      const byMonth = /\(mois\)$/.test(col) || (b.gran === 'm' && isDate((DATA[b.src][0] || {})[col]));
+      const xc = byMonth && !/\(mois\)$/.test(col) ? col + ' (mois)' : col;
+      const series = b.series && b.series.length ? b.series : (b.series = [{ name: 'Nombre' }]);
+      let keys;
+      if (byMonth) { const [a, z] = rangeOf(per, b.range); keys = []; if (a) { for (let d = new Date(a.getFullYear(), a.getMonth(), 1); d <= z; d.setMonth(d.getMonth() + 1)) keys.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); } else keys = [...groups(rows, xc).keys()].filter((k) => k !== '∅').sort(); }
+      const g0 = groups(rows, xc);
+      if (!byMonth) { keys = [...g0.keys()]; const s0 = series[0]; keys.sort(b.sort === 'alpha' ? (x, y) => x.localeCompare(y, 'fr') : (x, y) => agg(g0.get(y), s0.agg, s0.col) - agg(g0.get(x), s0.agg, s0.col)); }
+      series.forEach((s) => {
+        let g = g0;
+        if (s.n1) { g = groups(rowsFor(b, per, pageFilters, -1), xc); if (byMonth) { const sh = new Map(); g.forEach((v, k) => { const [y, m] = k.split('-'); sh.set(`${+y + 1}-${m}`, v); }); g = sh; } }
+        s.data = keys.map((k) => Math.round(agg(g.get(k) || [], s.agg, s.col) * 100) / 100);
+      });
+      b.x = byMonth ? keys.map(monthLbl) : keys;
+    } else if (b.type === 'kpi') {
+      const a = b.agg || 'count'; let v;
+      if (a === 'pct') { const f = cond(b.pct); v = rows.length ? fr(rows.filter(f).length / rows.length * 100) + ' %' : '–'; }
+      else { const x = agg(rows, a, b.col); v = fr(x, a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : ''); }
+      b.value = v;
+      if (b.cmp === 'n1' || b.cmp === 'n2') { const r1 = rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); }
+    }
+  }
+  /* rien de calculé dans la config enregistrée */
+  function strip(R) {
+    const c = JSON.parse(JSON.stringify(R));
+    c.pages.forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (!b.src || !SRC[b.src]) return; delete b.rows; delete b.data; delete b.x; if (b.type === 'kpi') { delete b.value; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => delete s.data); }));
+    return c;
+  }
+
+  /* ---------- plannings ---------- */
+  const PLAN_CODES = { '0': ['Présent', '#3498db', '#fff'], '1': ['10H-18H', '#5dade2', '#fff'], '2': ['8H-16H', '#2e86c1', '#fff'], '3': ['12H-20H', '#1a5276', '#fff'], '4': ['09H-17H', '#5dade2', '#fff'], '5': ['15H-22H', '#1a5276', '#fff'], '6': ['07H-15H', '#1a5276', '#fff'], '7': ['11H-19H', '#1a5276', '#fff'], '8': ['08H-12H', '#2e86c1', '#fff'], '9': ['08H-10H', '#2e86c1', '#fff'], '10': ['Formation', '#f1c40f', '#333'], '20': ['Congés', '#e67e22', '#333'], '30': ['Maladie', '#27ae60', '#333'], '40': ['Repos', '#bdc3c7', '#333'] };
+  const SST_CODES = { P: ['Prévu', '#4CAF50', '#fff'], F: ['Fait', '#2196F3', '#fff'], R: ['Replanifié', '#FFC107', '#000'] };
+  function plan(per) {
+    const e = endOf(per), y = e.getFullYear(), m = e.getMonth(), n = mEnd(y, m).getDate();
+    const P = (PLANS.plan || {})[site] || {}, emp = P.employees || [], cells = P.cells || {}, used = new Set();
+    const rows = emp.map((name, i) => `${name}|` + Array.from({ length: n }, (_, d) => { const v = cells[`${i}_${y}-${m + 1}-${d + 1}`]; if (v && PLAN_CODES[v]) { used.add(v); return v; } return ''; }).join(','));
+    return { leg: Object.keys(PLAN_CODES).filter((k) => used.has(k)).map((k) => [k, ...PLAN_CODES[k]]), rows, n, y, m, title: `${site} — ${MOISL[m]} ${y}` };
+  }
+  function sst(per) {
+    const y = endOf(per).getFullYear(), nW = isoWeek(new Date(y, 11, 28))[1];
+    const S = (PLANS.sst || {})[site] || {}, names = S.ssts || [], cells = S.cells || {};
+    const months = []; for (let w = 1; w <= nW; w++) { const th = weekMonday(y, w); th.setDate(th.getDate() + 3); const k = MOISC[th.getMonth()].replace('.', ''); const l = months[months.length - 1]; if (l && l[0] === k) l[1]++; else months.push([k[0].toUpperCase() + k.slice(1), 1]); }
+    const rows = names.map((nm, i) => `${nm}|` + Array.from({ length: nW }, (_, w) => { const v = cells[`${i}_${y}_S${w + 1}`]; return v && SST_CODES[v] ? `${w}:${v}` : ''; }).filter(Boolean).join(','));
+    return { leg: Object.entries(SST_CODES).map(([k, v]) => [k, ...v]), months, rows, nW, title: `${site} — ${y}` };
+  }
+
+  /* ---------- configs ---------- */
+  const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
+  async function loadCfg() { if (!q.get('cfg')) return null; try { return await API('configs/' + encodeURIComponent(q.get('cfg'))); } catch (e) { return null; } }
+  const saveCfg = (R) => API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
+  const configs = () => API('configs').catch(() => []);
+  const comments = (per) => API(`comments?rapport=${encodeURIComponent(cfgName)}&periode=${encodeURIComponent(PER[per][1])}`).catch(() => ({}));
+  const saveComment = (per, bloc, texte, valide) => API('comments', { method: 'POST', body: JSON.stringify({ rapport: cfgName, periode: PER[per][1], bloc, texte, valide }) });
+  const status = () => API('sp/status').catch(() => ({ connected: false }));
+
+  window.LIVE = { HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
+})();
