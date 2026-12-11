@@ -32,6 +32,13 @@ export function accessFromSP(items) {
   return map;
 }
 
+/* Droits par écran propres à un compte (GS_Access.ModulesJSON, texte JSON) : { email: {route: 'w'|'r'} } */
+export function modulesFromSP(items, parse) {
+  const map = {};
+  items.forEach(({ fields: f }) => { const m = parse(f.ModulesJSON); if (m) map[String(f.Title || '').trim().toLowerCase()] = m; });
+  return map;
+}
+
 export function clientsFromSP(items) {
   return items.map(({ fields: f }) => String(f.Title || '').trim()).filter(Boolean)
     .sort((a, b) => a.localeCompare(b, 'fr'));

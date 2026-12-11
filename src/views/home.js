@@ -13,10 +13,10 @@ export async function home({ store, st, el, setSp, isCurrent }) {
   const name = st.email.split('@')[0].split(/[._-]/)[0];
   const hello = `<div class="hello"><div><h1>Bonjour ${esc(name ? name[0].toUpperCase() + name.slice(1) : '')}</h1><p>${longDate(today)} · ${esc(st.site || 'aucun site')}</p></div><span class="sp"></span>
    <div class="quick">${[
-    can(role, 'site:new') && `<button class="btn pri" data-go="site:new">${ic('plus')}Nouvel événement</button>`,
-    can(role, 'site:ronde') && `<button class="btn" data-go="site:ronde">${ic('zap')}Ronde compteurs</button>`,
-    can(role, 'rep:edit') && `<button class="btn" data-go="rep:edit">${ic('pen')}${(role === 'rs' || role === 'ra') ? 'Consulter le rapport' : 'Rapport en cours'}</button>`,
-    can(role, 'data:hist') && `<button class="btn" data-go="data:hist">${ic('list')}Historique</button>`,
+    can(role, 'site:new', store.rights) && `<button class="btn pri" data-go="site:new">${ic('plus')}Nouvel événement</button>`,
+    can(role, 'site:ronde', store.rights) && `<button class="btn" data-go="site:ronde">${ic('zap')}Ronde compteurs</button>`,
+    can(role, 'rep:edit', store.rights) && `<button class="btn" data-go="rep:edit">${ic('pen')}${(role === 'rs' || role === 'ra') ? 'Consulter le rapport' : 'Rapport en cours'}</button>`,
+    can(role, 'data:hist', store.rights) && `<button class="btn" data-go="data:hist">${ic('list')}Historique</button>`,
   ].filter(Boolean).join('')}</div></div>`;
 
   if (!st.site) {
@@ -50,7 +50,7 @@ export async function home({ store, st, el, setSp, isCurrent }) {
     ...sst.filter((x) => x.code === 'P').map((x) => ({ i: 'wrench', t: 'Confirmer le passage de ' + x.name.split(' - ')[0], m: 'Sous-traitant · prévu cette semaine', tag: '<span class="tag">Prévu</span>', b: ['Planning SST', 'site:sst'] })),
     ...mine.filter((e) => e.type === 'Fait marquant' && e.actions.trim() && e.dateDebut >= limIso).slice(0, 5)
       .map((e) => ({ i: 'alert', t: e.actions.length > 80 ? e.actions.slice(0, 80) + '…' : e.actions, m: `Action à prévoir · ${e.localisation || 'site'} · ${frDate(e.dateDebut)}`, tag: '<span class="tag t-fm">Fait marquant</span>', b: ['Voir', 'data:hist'] })),
-  ].filter((x) => can(role, x.b[1]));
+  ].filter((x) => can(role, x.b[1], store.rights));
 
   el.innerHTML = hello + `
  <div class="stats">
@@ -65,8 +65,8 @@ export async function home({ store, st, el, setSp, isCurrent }) {
     : '<div class="empty"><b>Rien à traiter</b>Les actions à prévoir des faits marquants et les passages de sous-traitants à confirmer apparaîtront ici.</div>'}
   </div>
   <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-   <div class="card"><h3>Aujourd'hui sur site<span class="sp"></span>${can(role, 'site:plan') ? '<a data-go="site:plan">Planning</a>' : ''}</h3><div class="list">${team.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, PLAN_CODES)}</div>`).join('') || '<p class="muted">Personne de planifié aujourd\'hui.</p>'}</div></div>
-   <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span>${can(role, 'site:sst') ? '<a data-go="site:sst">Planning SST</a>' : ''}</h3><div class="list">${sst.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, SST_CODES)}</div>`).join('') || '<p class="muted">Aucun passage prévu cette semaine.</p>'}</div></div>
+   <div class="card"><h3>Aujourd'hui sur site<span class="sp"></span>${can(role, 'site:plan', store.rights) ? '<a data-go="site:plan">Planning</a>' : ''}</h3><div class="list">${team.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, PLAN_CODES)}</div>`).join('') || '<p class="muted">Personne de planifié aujourd\'hui.</p>'}</div></div>
+   <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span>${can(role, 'site:sst', store.rights) ? '<a data-go="site:sst">Planning SST</a>' : ''}</h3><div class="list">${sst.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, SST_CODES)}</div>`).join('') || '<p class="muted">Aucun passage prévu cette semaine.</p>'}</div></div>
   </div>
  </div>`;
 }

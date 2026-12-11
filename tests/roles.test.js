@@ -67,3 +67,50 @@ describe('store.boot sur faux Graph', () => {
     expect(fake.calls.every((c) => c.method === 'GET')).toBe(true);
   });
 });
+
+describe('droits par compte (GS_Access.ModulesJSON)', () => {
+  it('défauts identiques aux anciens droits', async () => {
+    const { defaultRights, canWriteKind } = await import('../src/core/roles.js');
+    expect(defaultRights('rs')['site:plan']).toBe('w');
+    expect(defaultRights('rs')['data:hist']).toBe('r');
+    expect(defaultRights('user')['site:new']).toBe('w');
+    expect(canWriteKind('rs', 'entry')).toBe(false);
+    expect(canWriteKind('rs', 'planning')).toBe(true);
+    expect(canWriteKind('user', 'entry')).toBe(true);
+  });
+  it('personnalisé : écrans et écriture par compte, Administration jamais', async () => {
+    const { parseModules, canWriteKind } = await import('../src/core/roles.js');
+    const c = parseModules('{"site:new":"w","data:gmao":"w","site:admin":"w","x:y":"w","site:plan":"z"}');
+    expect(c).toEqual({ 'site:new': 'w', 'data:gmao': 'r' });
+    expect(can('ra', 'data:gmao', c)).toBe(true);
+    expect(can('ra', 'site:admin', c)).toBe(false);
+    expect(can('ra', 'home:dash', c)).toBe(true);
+    expect(can('ra', 'rep:list', c)).toBe(false);
+    expect(readOnly('ra', 'data:gmao', c)).toBe(true);
+    expect(readOnly('ra', 'site:new', c)).toBe(false);
+    expect(canWriteKind('ra', 'entry', c)).toBe(true);
+    expect(canWriteKind('ra', 'planning', c)).toBe(false);
+    expect(menuFor('ra', c).map((a) => a.id)).toEqual(['home', 'site', 'data']);
+    expect(parseModules('')).toBe(null);
+    expect(parseModules('pas du json')).toBe(null);
+  });
+  it('store : droits du compte lus dans GS_Access, aperçu RS de l\'admin non affecté', async () => {
+    const lists = {
+      GS_Users: [{ Title: 'joe@se3m.fr', Role: 'admin' }, { Title: 'ra@se3m.fr', Role: 'RA' }],
+      GS_Access: [{ Title: 'ra@se3m.fr', ClientsJSON: '["ESSEC"]', ModulesJSON: '{"site:new":"w","home:dash":"r"}' }, { Title: 'joe@se3m.fr', ClientsJSON: '[]', ModulesJSON: '{"site:new":"r"}' }],
+      GS_Clients: [{ Title: 'ESSEC' }],
+    };
+    const g = createGraph({ getToken: async () => 'tk', fetchImpl: createFakeGraphFetch({ lists }).fetchImpl, siteHost: 'se3m.sharepoint.com', sitePath: '/sites/GestionDeSite', writesEnabled: true });
+    const s = createStore(g, 'ra@se3m.fr', { enabled: true, sites: [] });
+    await s.boot();
+    expect(s.rights).toEqual({ 'site:new': 'w', 'home:dash': 'r' });
+    expect(s.canWrite('ESSEC').ok).toBe(true);
+    expect(s.canWrite('ESSEC', 'planning').ok).toBe(false);
+    const a = createStore(g, 'joe@se3m.fr', { enabled: true, sites: [] });
+    await a.boot();
+    expect(a.canWrite('ESSEC').ok).toBe(true); // admin : tout, ModulesJSON ignoré
+    a.st.previewRs = true;
+    expect(a.rights).toBe(null);
+    expect(a.canWrite('ESSEC').ok).toBe(false);
+  });
+});

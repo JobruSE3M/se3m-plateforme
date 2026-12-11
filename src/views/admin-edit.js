@@ -3,16 +3,18 @@
 import { esc, nf, toast } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { LISTS } from '../config.js';
-import { ROLE_LABEL, sitesFor } from '../core/roles.js';
+import { ROLE_LABEL, sitesFor, ROUTES, ADMIN_ONLY, WRITE_ADMIN, rightsFor, defaultRights } from '../core/roles.js';
 
 const ROLE_SP = { admin: 'admin', user: 'user', rs: 'RS', ra: 'RA' };
 const codeOf = (s) => (/(\d{3,6})\s*$/.exec(String(s || '').trim()) || [])[1] || '';
 
 export async function adminEdit({ store, st, graph, box, isCurrent }) {
-  let accessItems = [], clientItems = [], gmaoSites = null, open = null;
+  let accessItems = [], clientItems = [], gmaoSites = null, open = null, hasModCol = false;
 
   async function reload() {
-    [accessItems, clientItems] = await Promise.all([graph.items(LISTS.access.name), graph.items(LISTS.clients.name)]);
+    let accCols;
+    [accessItems, clientItems, accCols] = await Promise.all([graph.items(LISTS.access.name), graph.items(LISTS.clients.name), graph.columns(LISTS.access.name).catch(() => [])]);
+    hasModCol = accCols.some((c) => c.name === 'ModulesJSON');
     await Promise.all(['users', 'access', 'clients'].map((k) => store.load(k, { force: true })));
     st.sites = sitesFor(st.email, st.realRole, st.clients, st.access);
   }
@@ -29,6 +31,27 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
     gmaoSites = [...acc].filter(([v]) => { const c = codeOf(v); return c ? !have.has(c) : !names.has(v.toLowerCase()); }).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   }
   const run = async (fn, ok) => { try { await fn(); await reload(); toast(ok); } catch (e) { toast('Erreur : ' + e.message); } draw(); };
+
+  /* Écrans réglables par compte (Accueil toujours visible, Administration réservée à l'admin) */
+  const EDITABLE = ROUTES.filter((x) => x.route !== 'home:dash' && !ADMIN_ONLY.includes(x.route));
+  const modSummary = (u) => {
+    const c = st.modules[u.email];
+    if (u.role === 'admin') return '<span class="muted">Tout (admin)</span>';
+    if (!c) return '<span class="muted">Droits du rôle</span>';
+    const r = rightsFor(u.role, c), n = EDITABLE.filter((x) => r[x.route]).length, w = EDITABLE.filter((x) => r[x.route] === 'w').length;
+    return `<span class="tag neu" title="Droits propres au compte">Personnalisés</span> <small class="muted">${n} écran${n > 1 ? 's' : ''}, ${w} en écriture</small>`;
+  };
+  const modGrid = (u) => {
+    const c = st.modules[u.email], r = rightsFor(u.role, c), def = defaultRights(u.role);
+    if (!hasModCol) return `<div class="msg warn" style="margin-top:8px">${ic('alert')}<div>Pour régler les écrans de ce compte, ajoute la colonne <b>ModulesJSON</b> (Plusieurs lignes de texte) à la liste <b>GS_Access</b>.</div></div>`;
+    let app = '';
+    return `<div style="margin-top:12px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="modDef"${c ? '' : ' checked'}><b>Écrans : droits du rôle ${esc(ROLE_LABEL[u.role] || '')}</b> <small class="muted">(décocher pour régler chaque écran)</small></label>
+      <div id="modGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px;margin-top:8px${c ? '' : ';opacity:.5;pointer-events:none'}">${EDITABLE.map((x) => {
+        const h = x.app !== app ? `<h6 style="grid-column:1/-1;margin:8px 0 0">${esc((app = x.app))}</h6>` : '';
+        const v = r[x.route] || '', d = def[x.route] || '';
+        return `${h}<label style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span>${esc(x.label)}</span><select class="locin" style="width:130px;flex:none" data-mod="${x.route}" data-def="${d}">${[['', 'Aucun'], ['r', 'Lecture'], ...(WRITE_ADMIN.includes(x.route) ? [] : [['w', 'Écriture']])].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+      }).join('')}</div></div>`;
+  };
 
   function draw() {
     if (!isCurrent()) return;
@@ -47,12 +70,15 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
      </div></div>
     <div class="card" style="padding:0"><h3 style="padding:16px 16px 4px">Comptes et accès<span class="sp"></span><small class="muted" style="font-weight:400">GS_Users · GS_Access</small></h3>
      <div class="f" style="display:flex;flex-direction:row;gap:8px;padding:8px 16px 12px;flex-wrap:wrap;align-items:center"><input id="newMail" type="email" placeholder="prenom.nom@se3m.fr" style="flex:1;min-width:220px"><select id="newRole">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}"${k === 'rs' ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><button class="btn pri" data-a="addUser">${ic('plus')}Ajouter le compte</button></div>
-     <div style="overflow:auto"><table><thead><tr><th>Compte</th><th>Rôle</th><th>Sites</th><th></th></tr></thead><tbody>
+     <div style="overflow:auto"><table><thead><tr><th>Compte</th><th>Rôle</th><th>Sites</th><th>Écrans</th><th></th></tr></thead><tbody>
      ${users.map((u) => { const mine = st.access[u.email] || []; return `<tr><td>${esc(u.email)}</td>
        <td><select class="locin" data-role="${esc(u.email)}">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
        <td>${u.role === 'admin' ? '<span class="muted">Tous (admin)</span>' : esc(mine.join(', ')) || '<span class="muted">Aucun</span>'}
-       ${open === u.email ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;margin-top:8px">${st.clients.map((c) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-site="${esc(c)}"${mine.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="saveAcc" data-v="${esc(u.email)}">Enregistrer les accès</button><button class="btn" data-a="close">Annuler</button></div>` : ''}</td>
-       <td class="num">${u.role !== 'admin' && open !== u.email ? `<button class="btn" data-a="edit" data-v="${esc(u.email)}">Modifier les sites</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">Aucun compte.</td></tr>'}
+</td>
+       <td>${modSummary(u)}</td>
+       <td class="num">${u.role !== 'admin' && open !== u.email ? `<button class="btn" data-a="edit" data-v="${esc(u.email)}">Modifier les accès</button>` : ''}</td></tr>
+       ${open === u.email ? `<tr class="mod"><td colspan="5"><b>Sites</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;margin-top:8px">${st.clients.map((c) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-site="${esc(c)}"${mine.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div>
+       ${modGrid(u)}<div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" data-a="saveAcc" data-v="${esc(u.email)}">Enregistrer les accès</button><button class="btn" data-a="close">Annuler</button></div></td></tr>` : ''}`; }).join('') || '<tr><td colspan="5" class="muted">Aucun compte.</td></tr>'}
      </tbody></table></div></div>`;
   }
 
@@ -78,11 +104,26 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
     if (a === 'saveAcc') {
       const sites = [...box.querySelectorAll('[data-site]:checked')].map((x) => x.dataset.site);
       const it = accessItems.find((i) => String(i.fields.Title || '').trim().toLowerCase() === v);
+      const fields = { ClientsJSON: JSON.stringify(sites) };
+      const def = box.querySelector('#modDef');
+      if (hasModCol && def) fields.ModulesJSON = def.checked ? '' : modulesValue();
       open = null;
-      return run(() => it ? graph.updateItem(LISTS.access.name, it.id, { ClientsJSON: JSON.stringify(sites) }) : graph.createItem(LISTS.access.name, { Title: v, ClientsJSON: JSON.stringify(sites) }), `Accès enregistrés (${sites.length} site${sites.length > 1 ? 's' : ''})`);
+      return run(() => it ? graph.updateItem(LISTS.access.name, it.id, fields) : graph.createItem(LISTS.access.name, { Title: v, ...fields }), `Accès enregistrés (${sites.length} site${sites.length > 1 ? 's' : ''})`);
     }
   });
+  /* Valeur ModulesJSON : chaque écran réglé, y compris « Aucun » implicite (absent du JSON) */
+  function modulesValue() {
+    const o = {};
+    box.querySelectorAll('[data-mod]').forEach((x) => { if (x.value) o[x.dataset.mod] = x.value; });
+    o['home:dash'] = 'r';
+    return JSON.stringify(o);
+  }
   box.addEventListener('change', (e) => {
+    if (e.target.id === 'modDef') {
+      const g = box.querySelector('#modGrid'); g.style.opacity = e.target.checked ? '.5' : ''; g.style.pointerEvents = e.target.checked ? 'none' : '';
+      if (e.target.checked) g.querySelectorAll('[data-mod]').forEach((x) => { x.value = x.dataset.def; });
+      return;
+    }
     const s = e.target.closest('[data-role]'); if (!s) return;
     const u = st.users.find((x) => x.email === s.dataset.role); if (!u) return;
     if (u.email === st.email && s.value !== 'admin' && !window.confirm('Tu retires ton propre rôle admin : tu perdras l\'accès à cette page. Continuer ?')) { s.value = u.role; return; }

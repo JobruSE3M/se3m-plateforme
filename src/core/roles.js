@@ -44,22 +44,65 @@ export const isRs = (role) => role === 'rs' || role === 'ra';
 
 export const ROLE_LABEL = { admin: 'Admin', user: 'Technicien', rs: 'Responsable de site', ra: "Responsable d'affaires" };
 
-export function can(role, route) {
-  const r = RIGHTS[role] === undefined ? RIGHTS.user : RIGHTS[role];
-  return r === null || r.includes(route);
-}
+/* Tous les écrans (clé app:vue) avec leur libellé, dans l'ordre des menus */
+export const ROUTES = APPS.flatMap((a) => a.views.map((v) => ({ route: a.id + ':' + v.id, app: a.label, label: v.label })));
+/* Écrans jamais ouverts hors admin (même avec des droits par compte) */
+export const ADMIN_ONLY = ['site:admin'];
+/* Écrans dont l'écriture reste réservée à l'admin (imports, envoi GMAO, parc compteurs, synoptique) : Lecture au mieux */
+export const WRITE_ADMIN = ['site:syno', 'data:gmao', 'data:meters', 'data:import', 'data:mimport'];
 
-/* Écrans en lecture seule pour un rôle (pas de saisie, pas d'enregistrement) */
-export function readOnly(role, route) {
-  if (role === 'admin') return false;
+/* Droits par défaut d'un rôle : { route: 'w' | 'r' } (absent = pas d'accès) */
+export function defaultRights(role) {
+  if (role === 'admin') return Object.fromEntries(ROUTES.map((x) => [x.route, 'w']));
+  const list = RIGHTS[role] === undefined ? RIGHTS.user : RIGHTS[role];
+  return Object.fromEntries(list.map((r) => [r, defaultReadOnly(role, r) ? 'r' : 'w']));
+}
+function defaultReadOnly(role, route) {
   if (isRs(role)) return !['site:plan', 'site:sst'].includes(route);
   return route.startsWith('data:');
 }
 
-export function menuFor(role) {
+/* Droits par compte (GS_Access.ModulesJSON) : { route: 'w' | 'r' }, null = droits du rôle.
+   L'admin garde toujours tout ; l'Accueil reste toujours visible ; Administration reste admin. */
+export function parseModules(v) {
+  let o = v;
+  if (typeof v === 'string') { if (!v.trim()) return null; try { o = JSON.parse(v); } catch (e) { return null; } }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const known = new Set(ROUTES.map((x) => x.route));
+  const out = {};
+  Object.entries(o).forEach(([k, x]) => { if (known.has(k) && !ADMIN_ONLY.includes(k) && (x === 'w' || x === 'r')) out[k] = x === 'w' && WRITE_ADMIN.includes(k) ? 'r' : x; });
+  return out;
+}
+export function rightsFor(role, custom) {
+  if (role === 'admin') return defaultRights('admin');
+  const r = custom ? { ...custom } : defaultRights(role);
+  if (!r['home:dash']) r['home:dash'] = 'r';
+  ADMIN_ONLY.forEach((k) => delete r[k]);
+  return r;
+}
+
+export function can(role, route, custom) {
+  return !!rightsFor(role, custom)[route];
+}
+
+/* Écrans en lecture seule pour un rôle (pas de saisie, pas d'enregistrement) */
+export function readOnly(role, route, custom) {
+  if (role === 'admin') return false;
+  return rightsFor(role, custom)[route] !== 'w';
+}
+
+/* Écriture SharePoint autorisée selon les droits : événements (Nouvel événement ou Historique en écriture),
+   plannings (Planning ou Planning SST en écriture). */
+export function canWriteKind(role, kind, custom) {
+  if (role === 'admin') return true;
+  const r = rightsFor(role, custom);
+  return kind === 'planning' ? r['site:plan'] === 'w' || r['site:sst'] === 'w' : r['site:new'] === 'w' || r['data:hist'] === 'w';
+}
+
+export function menuFor(role, custom) {
   return APPS.map((a) => ({
     ...a,
-    views: a.views.filter((v) => can(role, a.id + ':' + v.id))
+    views: a.views.filter((v) => can(role, a.id + ':' + v.id, custom))
       .map((v) => ({ ...v, label: isRs(role) && v.labelRs ? v.labelRs : v.label })),
   })).filter((a) => a.views.length);
 }

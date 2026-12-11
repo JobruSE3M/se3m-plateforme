@@ -21,7 +21,7 @@ async function view(ctx, kind) {
   const { store, st, el, setSp, isCurrent, toast, route } = ctx;
   const CODES = kind === 'planning' ? PLAN_CODES : SST_CODES;
   const namesKey = kind === 'planning' ? 'employees' : 'ssts';
-  const ro = readOnly(store.role, route);
+  const ro = readOnly(store.role, route, store.rights);
 
   if (!st.site) { el.innerHTML = '<div class="card empty"><b>Aucun site attribué</b>Demande à un administrateur de t\'ajouter un site.</div>'; return; }
   el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';

@@ -68,7 +68,7 @@ export async function history(ctx) {
   await store.load('entries');
   setSp('ok');
   if (!isCurrent()) return;
-  const ro = readOnly(store.role, route) && store.role !== 'admin';
+  const ro = readOnly(store.role, route, store.rights) && store.role !== 'admin';
 
   const mine = () => st.entries.filter((e) => e.client === st.site);
   const match = (e) => {

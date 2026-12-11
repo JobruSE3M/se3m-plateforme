@@ -1,7 +1,7 @@
 /* État de l'app et chargement des listes (lecture seule au lot 1). */
 import { LISTS, WRITES } from '../config.js';
-import { userFromSP, accessFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
-import { roleOf, sitesFor } from './roles.js';
+import { userFromSP, accessFromSP, modulesFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
+import { roleOf, sitesFor, parseModules, canWriteKind } from './roles.js';
 import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
 import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
 
@@ -12,14 +12,14 @@ export function createStore(graph, email, writes = WRITES) {
     email: String(email || '').toLowerCase(),
     realRole: 'user',
     previewRs: false,
-    users: [], access: {}, clients: [], sites: [], entries: [], planning: {}, planningSst: {},
+    users: [], access: {}, modules: {}, clients: [], sites: [], entries: [], planning: {}, planningSst: {},
     status: {}, // clé de liste -> { state: 'load' | 'ok' | 'err', n, ms, error }
   };
   const cache = new Map();
 
   const parsers = {
     users: (it) => it.map((i) => userFromSP(i.id, i.fields)),
-    access: accessFromSP,
+    access: (it) => { st.modules = modulesFromSP(it, parseModules); return accessFromSP(it); },
     clients: clientsFromSP,
     entries: (it) => it.map((i) => entryFromSP(i.id, i.fields))
       .sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || '')),
@@ -73,12 +73,16 @@ export function createStore(graph, email, writes = WRITES) {
     return st;
   }
 
+  const role = () => (st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole);
+  /* droits propres au compte (GS_Access.ModulesJSON) ; aperçu RS de l'admin = droits RS par défaut */
+  const rights = () => (st.previewRs ? null : st.modules[st.email] || null);
+
   /* ---------- écritures (ligne par ligne) ---------- */
   /* kind = 'entry' | 'planning' : le RS peut modifier les plannings (demande Joe 09/12), pas le reste */
   function canWrite(site, kind = 'entry') {
     if (!writes.enabled) return { ok: false, why: "L'enregistrement dans SharePoint n'est pas encore ouvert." };
     if (writes.sites && writes.sites.length && !writes.sites.includes(site)) return { ok: false, why: `L'enregistrement n'est ouvert que pour : ${writes.sites.join(', ')}.` };
-    if (kind !== 'planning' && (st.realRole === 'rs' || st.realRole === 'ra' || (st.realRole === 'admin' && st.previewRs))) return { ok: false, why: 'Vue Responsable de site : lecture seule.' };
+    if (!canWriteKind(role(), kind, rights())) return { ok: false, why: 'Tes droits : lecture seule sur cet écran.' };
     return { ok: true };
   }
   function guard(site, kind) {
@@ -301,6 +305,7 @@ export function createStore(graph, email, writes = WRITES) {
 
   return {
     st, load, boot, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
-    get role() { return st.realRole === 'admin' && st.previewRs ? 'rs' : st.realRole; },
+    get role() { return role(); },
+    get rights() { return rights(); },
   };
 }

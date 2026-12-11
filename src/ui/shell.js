@@ -74,34 +74,34 @@ export function createShell({ store, views, demo, onLogout }) {
   }
   $('#role').onclick = () => {
     st.previewRs = !st.previewRs;
-    if (!can(store.role, route())) go('home', 'dash');
+    if (!can(store.role, route(), store.rights)) go('home', 'dash');
     else render();
     toast(st.previewRs ? 'Vue Responsable de site' : 'Retour à la vue admin');
   };
 
   /* ---------- menus ---------- */
   function renderMenus() {
-    const menu = menuFor(store.role);
+    const menu = menuFor(store.role, store.rights);
     $('#apps').innerHTML = menu.map((a) => `<button data-app="${a.id}" class="${a.id === cur.app ? 'on' : ''}" title="${esc(a.label)}"><span class="ic">${ic(a.icon)}</span><span class="lbl">${esc(a.label)}</span></button>`).join('');
     const act = menu.find((a) => a.id === cur.app);
     $('#nav').innerHTML = act && act.id !== 'home' ? `<h6>${esc(act.label)}</h6>` + act.views.map((v) => `<button data-go="${act.id}:${v.id}" class="${v.id === cur.v ? 'on' : ''}" title="${esc(v.label)}"><span class="e">${ic(v.icon)}</span><span class="lbl">${esc(v.label)}</span></button>`).join('') : '';
     // barre d'onglets mobile
     const tabs = [['home:dash', 'home', 'Accueil'], ['site:plan', 'cal', 'Planning'], ['site:new', 'plus', 'Nouveau', 'fab'], ['site:ronde', 'zap', 'Ronde']]
-      .filter(([r]) => can(store.role, r));
+      .filter(([r]) => can(store.role, r, store.rights));
     $('#tabbar').innerHTML = tabs.map(([r, i, l, c]) => `<button data-go="${r}" class="${c || ''}${r === route() ? ' on' : ''}"><span>${ic(i)}</span>${l}</button>`).join('')
       + `<button id="more"><span>${ic('menu')}</span>Plus</button>`;
     $('#more').onclick = openSheet;
   }
 
   function openSheet() {
-    $('#sheetIn').innerHTML = menuFor(store.role).map((a) => `<h6>${esc(a.label)}</h6>` + a.views.map((v) => `<button data-go="${a.id}:${v.id}">${ic(v.icon)}${esc(v.label)}</button>`).join('')).join('');
+    $('#sheetIn').innerHTML = menuFor(store.role, store.rights).map((a) => `<h6>${esc(a.label)}</h6>` + a.views.map((v) => `<button data-go="${a.id}:${v.id}">${ic(v.icon)}${esc(v.label)}</button>`).join('')).join('');
     $('#sheet').classList.add('on');
   }
   $('#sheet').onclick = (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-go]')) $('#sheet').classList.remove('on'); };
 
   /* ---------- navigation ---------- */
   function go(app, v) {
-    if (!can(store.role, app + ':' + v)) { app = 'home'; v = 'dash'; }
+    if (!can(store.role, app + ':' + v, store.rights)) { app = 'home'; v = 'dash'; }
     cur = { app, v };
     const h = `#/${app}/${v}`;
     if (location.hash !== h) history.replaceState(null, '', h);
@@ -111,7 +111,7 @@ export function createShell({ store, views, demo, onLogout }) {
     const g = e.target.closest('[data-go]');
     if (g) { const [a, v] = g.dataset.go.split(':'); go(a, v); return; }
     const a = e.target.closest('[data-app]');
-    if (a) { const m = menuFor(store.role).find((x) => x.id === a.dataset.app); if (m) go(m.id, m.views[0].id); }
+    if (a) { const m = menuFor(store.role, store.rights).find((x) => x.id === a.dataset.app); if (m) go(m.id, m.views[0].id); }
   });
   addEventListener('hashchange', () => { const h = parseHash(); if (h.app !== cur.app || h.v !== cur.v) go(h.app, h.v); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
@@ -121,7 +121,7 @@ export function createShell({ store, views, demo, onLogout }) {
   $('#logout').onclick = onLogout;
   $('#q').onkeydown = (e) => {
     if (e.key !== 'Enter') return;
-    if (can(store.role, 'data:hist')) { st.search = e.target.value; go('data', 'hist'); } else toast("La recherche passe par l'Historique des données");
+    if (can(store.role, 'data:hist', store.rights)) { st.search = e.target.value; go('data', 'hist'); } else toast("La recherche passe par l'Historique des données");
   };
 
   /* ---------- pastille SharePoint ---------- */
@@ -144,7 +144,7 @@ export function createShell({ store, views, demo, onLogout }) {
   /* ---------- rendu ---------- */
   let seq = 0;
   function render() {
-    if (!can(store.role, route())) { cur = { app: 'home', v: 'dash' }; }
+    if (!can(store.role, route(), store.rights)) { cur = { app: 'home', v: 'dash' }; }
     applyRole();
     renderMenus();
     const { a, v } = viewMeta(cur.app, cur.v);

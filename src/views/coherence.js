@@ -29,7 +29,7 @@ export async function coherence(ctx) {
   await Promise.all([store.load('entries'), store.load('planningSst')]);
   setSp('ok');
   if (!isCurrent()) return;
-  const ro = readOnly(store.role, route);
+  const ro = readOnly(store.role, route, store.rights);
 
   function draw() {
     const site = st.site;

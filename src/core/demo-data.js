@@ -49,7 +49,7 @@ const k3 = `${mon.getFullYear()}_S${wk - 3}`, k5 = `${mon.getFullYear()}_S${wk -
 export const DEMO_EMAIL = 'demo@se3m.fr';
 export const DEMO_LISTS = {
   GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }],
-  GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }],
+  GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }, { Title: 'tech.demo@se3m.fr', ClientsJSON: '["Site Démo A"]', ModulesJSON: '{"home:dash":"r","site:new":"w","site:plan":"r","data:hist":"r"}' }],
   GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
   GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}', Modified: '2026-12-08T10:00:00Z' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
   GS_Entries: [
@@ -77,4 +77,5 @@ export const DEMO_COLUMNS = {
   GS_Devis: gcols('devis'), GS_Gmao_Corr: gcols('di'), GS_Gmao_Prev: gcols('oep'),
   GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }],
   GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],
+  GS_Access: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'ClientsJSON', displayName: 'ClientsJSON', text: {} }, { name: 'ModulesJSON', displayName: 'ModulesJSON', text: {} }],
 };

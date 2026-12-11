@@ -39,7 +39,7 @@ export async function ronde(ctx) {
   try { await Promise.all([store.load('meters'), store.load('readings'), store.load('generalConsumptions').catch(() => [])]); setSp('ok'); }
   catch (e) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Compteurs illisibles</b>${esc(e.message)}</div>`; return; }
   if (!isCurrent()) return;
-  const ro = readOnly(store.role, route);
+  const ro = readOnly(store.role, route, store.rights);
   const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches;
 
   function model() {
