@@ -1,5 +1,6 @@
 /* Données › Historique des données (lot 3a) : événements GS_Entries du site actif.
    Puces par type, recherche, année, colonnes selon le type, fiche + modification dans le tiroir, export Excel (CSV). */
+import { colResize } from '../ui/colresize.js';
 import { esc, frDate, toast as toastFn } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { meterGrid } from './meter-grid.js';
@@ -126,6 +127,7 @@ export async function history(ctx) {
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
     el.querySelector('#hx').onclick = () => exportCsv(rows, G.cols);
     cfBind(el, f, draw);
+    colResize(el, "hist-" + chip);
   }
 
   const devisOf = () => (st.devis || []).filter((d) => d.site === st.site);
@@ -174,6 +176,7 @@ export async function history(ctx) {
     el.querySelector('#hx').onclick = () => exportCsv(rows, COLS[chip].map((k) => C[k]));
     el.querySelector('#hnl').onclick = () => { noLoc = !noLoc; draw(); };
     cfBind(el, f, draw);
+    colResize(el, "hist-" + chip);
     el.querySelectorAll('[data-loc]').forEach((i) => {
       i.onclick = (ev) => ev.stopPropagation();
       i.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); i.blur(); } if (ev.key === 'Escape') { const e = all.find((x) => String(x.spId) === i.dataset.loc); i.value = e.localisation || ''; i.blur(); } };
@@ -265,6 +268,7 @@ export async function history(ctx) {
     const tdo = el.querySelector('[data-todo]'); if (tdo) tdo.onclick = () => { onlyTodo = true; draw(); };
     const find = (id) => all.find((d) => String(d.spId) === id);
     cfBind(el, f, draw);
+    colResize(el, "hist-" + chip);
     const set = (d, t) => { if ((t || '') === (d.type || '')) dvPending.delete(d.spId); else dvPending.set(d.spId, t); draw(); };
     el.querySelectorAll('[data-dv]').forEach((x) => (x.onchange = () => set(find(x.dataset.dv), x.value)));
     el.querySelectorAll('[data-sg]').forEach((x) => (x.onclick = () => { const d = find(x.dataset.sg); set(d, suggestDevisType(d.objet).type); }));

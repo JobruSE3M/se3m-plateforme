@@ -432,3 +432,8 @@ tr.cf th{padding:4px 6px;background:var(--surf);position:static}
 tr.cf input{width:100%;min-width:70px;min-height:28px;font:inherit;font-size:12px;font-weight:400;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink)}
 tr.cf input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px var(--sel)}
 tr.cf input:not(:placeholder-shown){border-color:var(--pri);background:var(--sel)}
+/* colonnes redimensionnables (ui/colresize.js) */
+table.rz th{position:relative;overflow:hidden;text-overflow:ellipsis}
+table.rz td{overflow:hidden;text-overflow:ellipsis}
+table.rz .cr{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;touch-action:none;z-index:2}
+table.rz .cr:hover,table.rz .cr.on{background:color-mix(in srgb,var(--pri) 35%,transparent)}
