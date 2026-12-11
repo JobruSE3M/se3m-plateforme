@@ -29,7 +29,23 @@ export const LISTS = {
   gmaoPrev: { name: 'GS_Gmao_Prev', lot: 3, label: 'Préventif O.E.P. (NouvelAtrium)' },
   studioConfigs: { name: 'GS_StudioConfigs', lot: 5, label: 'Configs de rapports' },
   studioComments: { name: 'GS_StudioComments', lot: 5, label: 'Commentaires RS' },
+  stock: { name: 'GS_Stock', lot: 6, label: 'Stock par site' },
 };
+
+/* Colonnes de GS_Stock (créée depuis Administration par un admin) */
+export const STOCK_COLUMNS = [
+  { name: 'Client', text: {} },
+  { name: 'Reference', text: {} },
+  { name: 'Categorie', text: {} },
+  { name: 'Emplacement', text: {} },
+  { name: 'Quantite', number: {} },
+  { name: 'SeuilMini', number: {} },
+  { name: 'Unite', text: {} },
+  { name: 'Fournisseur', text: {} },
+  { name: 'Commentaire', text: { allowMultipleLines: true } },
+  { name: 'MajPar', text: {} },
+  { name: 'MajLe', dateTime: {} },
+];
 
 /* Écritures SharePoint : ouvertes lot par lot, après le go de Joe.
    enabled = false -> aucune écriture ; sites = liste blanche des sites autorisés (vide = tous).

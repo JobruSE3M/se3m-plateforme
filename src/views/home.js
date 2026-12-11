@@ -2,7 +2,7 @@
 import { esc, frDate, longDate } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { can } from '../core/roles.js';
-import { teamOn, sstOnWeek, sstOverdue, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
+import { teamOn, sstOnWeek, sstOverdue, lowStock, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
 
 const code = (c, map) => { const x = map[c]; return x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(c)}</span>` : `<span class="code">${esc(c)}</span>`; };
 const sk = (n) => Array.from({ length: n }, () => '<div class="sk"></div>').join('');
@@ -27,10 +27,13 @@ export async function home({ store, st, el, setSp, isCurrent }) {
 
   setSp('load');
   const [entries, planning, planningSst] = await Promise.all([store.load('entries'), store.load('planning'), store.load('planningSst')]);
+  // stock : liste facultative (absente tant qu'un admin ne l'a pas créée)
+  const stock = can(role, 'site:stock', store.rights) ? await store.load('stock').catch(() => []) : [];
   setSp('ok');
   if (!isCurrent()) return;
 
   const site = st.site;
+  const low = stock.filter((s) => s.site === site && lowStock(s));
   const y = String(today.getFullYear());
   const ym = y + '-' + String(today.getMonth() + 1).padStart(2, '0');
   const mine = entries.filter((e) => e.client === site);
@@ -46,6 +49,7 @@ export async function home({ store, st, el, setSp, isCurrent }) {
   const limIso = lim.toISOString().slice(0, 10);
   const late = sstOverdue(planningSst[site], today);
   const T = [
+    ...(low.length ? [{ u: 1, i: 'wrench', t: `${low.length} article${low.length > 1 ? 's' : ''} sous le seuil de stock`, m: low.slice(0, 3).map((s) => `${s.article} (${s.qty})`).join(' · ') + (low.length > 3 ? '…' : ''), tag: '<span class="tag urg">Stock</span>', b: ['Stock', 'site:stock'] }] : []),
     ...late.map((x) => ({ u: 1, i: 'wrench', t: `Passage de ${x.name.split(' - ')[0]} non confirmé`, m: `${x.code === 'R' ? 'Replanifié' : 'Prévu'} semaine ${x.week} (du ${String(x.start.getDate()).padStart(2, '0')}/${String(x.start.getMonth() + 1).padStart(2, '0')}) · passer en F ou replanifier`, tag: '<span class="tag urg">En retard</span>', b: ['Planning SST', 'site:sst'] })),
     ...sst.filter((x) => x.code === 'P').map((x) => ({ i: 'wrench', t: 'Confirmer le passage de ' + x.name.split(' - ')[0], m: 'Sous-traitant · prévu cette semaine', tag: '<span class="tag">Prévu</span>', b: ['Planning SST', 'site:sst'] })),
     ...mine.filter((e) => e.type === 'Fait marquant' && e.actions.trim() && e.dateDebut >= limIso).slice(0, 5)

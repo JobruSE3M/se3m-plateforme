@@ -1,6 +1,6 @@
 /* État de l'app et chargement des listes (lecture seule au lot 1). */
 import { LISTS, WRITES } from '../config.js';
-import { userFromSP, accessFromSP, modulesFromSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
+import { userFromSP, accessFromSP, modulesFromSP, stockFromSP, stockToSP, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
 import { roleOf, sitesFor, parseModules, canWriteKind } from './roles.js';
 import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
 import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
@@ -30,6 +30,7 @@ export function createStore(graph, email, writes = WRITES) {
     generalConsumptions: (it) => it.map((i) => gcFromSP(i.id, i.fields)),
     gmaoCorr: (it) => it.map((i) => ({ spId: i.id, ...i.fields })),
     gmaoPrev: (it) => it.map((i) => ({ spId: i.id, ...i.fields })),
+    stock: (it) => it.map((i) => stockFromSP(i.id, i.fields)).sort((a, b) => a.article.localeCompare(b.article, 'fr')),
     devis: (it) => it.map((i) => devisFromSP(i.id, i.fields)).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
 
@@ -93,6 +94,36 @@ export function createStore(graph, email, writes = WRITES) {
   function guard(site, kind) {
     const c = canWrite(site, kind);
     if (!c.ok) throw new WriteError(c.why);
+  }
+
+  /* ---------- stock (GS_Stock) : tout rôle ayant l'écran Stock en écriture ---------- */
+  const stamp = () => ({ MajPar: st.email, MajLe: new Date().toISOString() });
+  async function saveStock(s) {
+    if (!String(s.article || '').trim()) throw new WriteError("Saisis le nom de l'article.");
+    guard(s.site, 'stock');
+    const fields = { ...stockToSP(s), ...stamp() };
+    let spId = s.spId;
+    if (spId) await graph.updateItem(LISTS.stock.name, spId, fields);
+    else spId = (await graph.createItem(LISTS.stock.name, fields)).id;
+    const row = stockFromSP(spId, fields);
+    st.stock = [...(st.stock || []).filter((x) => x.spId !== spId), row].sort((a, b) => a.article.localeCompare(b.article, 'fr'));
+    return row;
+  }
+  /* Entrée / sortie : relit la quantité dans SharePoint juste avant (deux personnes en même temps) */
+  async function adjustStock(s, delta) {
+    guard(s.site, 'stock');
+    const cur = await graph.getItem(LISTS.stock.name, s.spId);
+    const q = Math.max(0, (Number(cur.fields.Quantite) || 0) + delta);
+    const fields = { Quantite: q, ...stamp() };
+    await graph.updateItem(LISTS.stock.name, s.spId, fields);
+    const row = stockFromSP(s.spId, { ...cur.fields, ...fields });
+    st.stock = (st.stock || []).map((x) => (x.spId === s.spId ? row : x));
+    return row;
+  }
+  async function deleteStock(s, { confirmed = false } = {}) {
+    guard(s.site, 'stock');
+    await graph.deleteItem(LISTS.stock.name, s.spId, { confirmed });
+    st.stock = (st.stock || []).filter((x) => x.spId !== s.spId);
   }
 
   /* Preuve de passage : rangée dans Documents › Preuves passage SST › <site> › <année> */
@@ -309,7 +340,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, prefetch, canWrite, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, prefetch, canWrite, saveStock, adjustStock, deleteStock, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };

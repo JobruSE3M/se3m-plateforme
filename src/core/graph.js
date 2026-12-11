@@ -136,6 +136,15 @@ export function createGraph(opts) {
     return req('DELETE', `/sites/${sid}/lists/${lid}/items/${itemId}`);
   }
 
+  /* Création d'une liste (bouton admin) : Title = premier champ, colonnes données */
+  async function createList(name, columns) {
+    guardWrite('création de liste');
+    const sid = await siteId();
+    const r = await req('POST', `/sites/${sid}/lists`, { displayName: name, columns, list: { template: 'genericList' } });
+    if (r && r.id) listIds.set(name, r.id);
+    return r;
+  }
+
   /* Dépôt d'un fichier (≤ 250 Mo) dans la bibliothèque « Documents » du site ; jamais d'écrasement */
   async function uploadFile(path, data, type) {
     guardWrite('dépôt de fichier');
@@ -145,5 +154,5 @@ export function createGraph(opts) {
     return { id: r.id, name: r.name, webUrl: r.webUrl };
   }
 
-  return { req, siteId, uploadFile, listId, listsOverview, items, getItem, columns, createItem, updateItem, deleteItem };
+  return { req, siteId, uploadFile, createList, listId, listsOverview, items, getItem, columns, createItem, updateItem, deleteItem };
 }

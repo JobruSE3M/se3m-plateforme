@@ -39,6 +39,68 @@ export function modulesFromSP(items, parse) {
   return map;
 }
 
+/* Stock (GS_Stock) : un article par ligne et par site */
+const numOr = (v, d = null) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.')); return v === '' || v == null || Number.isNaN(n) ? d : n; };
+export function stockFromSP(id, f) {
+  return {
+    spId: id, article: String(f.Title || '').trim(), site: String(f.Client || '').trim(), ref: f.Reference || '', cat: f.Categorie || '',
+    place: f.Emplacement || '', qty: numOr(f.Quantite, 0), min: numOr(f.SeuilMini), unit: f.Unite || '', supplier: f.Fournisseur || '',
+    note: f.Commentaire || '', by: f.MajPar || '', at: f.MajLe || '',
+  };
+}
+export function stockToSP(s) {
+  return {
+    Title: s.article, Client: s.site, Reference: s.ref || '', Categorie: s.cat || '', Emplacement: s.place || '',
+    Quantite: numOr(s.qty, 0), SeuilMini: numOr(s.min), Unite: s.unit || '', Fournisseur: s.supplier || '', Commentaire: s.note || '',
+  };
+}
+/* Catégories proposées (Joe 11/12 : liste fermée + « Autre » à préciser). Valeur enregistrée = libellé,
+   ou « Autre : <précision> ». [libellé, exemples affichés en aide] */
+export const STOCK_CATEGORIES = [
+  ["Électricité – Éclairage", "tubes, lampes, LED, ballasts, drivers, starters"],
+  ["Électricité – Appareillage", "disjoncteurs, différentiels, fusibles, contacteurs, relais, prises, interrupteurs"],
+  ["Électricité – Câbles et connectique", "câbles, gaines, bornes, cosses, dominos, Wago"],
+  ["Électricité – Piles et batteries", "piles, batteries onduleur, batteries BAES"],
+  ["CVC – Filtres", "filtres CTA, ventilo-convecteurs, cassettes, poches, médias"],
+  ["CVC – Courroies et poulies", "courroies, poulies, paliers, roulements"],
+  ["CVC – Moteurs et ventilateurs", "moteurs, ventilateurs, turbines, condensateurs de démarrage"],
+  ["CVC – Régulation", "sondes, thermostats, servomoteurs, vannes 3 voies, automates"],
+  ["CVC – Fluides frigorigènes", "R32, R410A, R134a, huiles frigorifiques"],
+  ["Chauffage – Pièces chaufferie", "brûleurs, électrodes, gicleurs, vases d'expansion, purgeurs"],
+  ["Plomberie – Robinetterie", "robinets, mitigeurs, flotteurs, mécanismes de chasse, vannes"],
+  ["Plomberie – Raccords et tuyauterie", "raccords, tubes cuivre/PER/PVC, colliers, joints"],
+  ["Plomberie – Pompes et circulateurs", "pompes, circulateurs, garnitures mécaniques, pompes de relevage"],
+  ["Plomberie – Sanitaires", "abattants, siphons, flexibles, pommeaux, ballons ECS"],
+  ["Traitement d'eau", "sel adoucisseur, inhibiteurs, glycol, cartouches, réactifs"],
+  ["Sécurité incendie", "extincteurs, détecteurs, BAES, déclencheurs, ferme-portes coupe-feu"],
+  ["Contrôle d'accès et serrurerie", "cylindres, serrures, ferme-portes, ventouses, badges"],
+  ["Courants faibles", "interphonie, téléphonie, réseau, vidéo, alarme intrusion"],
+  ["Ascenseurs", "boutons, voyants, pièces de portes palières"],
+  ["Menuiserie et quincaillerie", "charnières, poignées, paumelles, butées, roulettes"],
+  ["Vitrerie", "vitrages, joints de vitrage, films"],
+  ["Peinture et revêtements", "peinture, enduits, dalles de faux plafond, revêtements de sol"],
+  ["Visserie et fixations", "vis, chevilles, boulons, tiges filetées, rivets"],
+  ["Consommables d'atelier", "graisse, lubrifiants, silicone, colles, adhésifs, colliers"],
+  ["Produits d'entretien", "détergents, dégraissants, désinfectants, papier, sacs"],
+  ["EPI", "gants, lunettes, casques, bouchons d'oreilles, harnais, chaussures"],
+  ["Outillage", "outils à main, forets, disques, embouts, appareils de mesure"],
+  ["Espaces verts", "engrais, semences, petit matériel d'arrosage"],
+];
+export const STOCK_OTHER = 'Autre';
+/* Sépare une catégorie enregistrée en { choice, other } pour le formulaire */
+export function splitCat(v) {
+  const s = String(v || '').trim();
+  if (!s) return { choice: '', other: '' };
+  if (STOCK_CATEGORIES.some(([l]) => l === s)) return { choice: s, other: '' };
+  return { choice: STOCK_OTHER, other: s.replace(/^Autre\s*:\s*/i, '') };
+}
+export function joinCat(choice, other) {
+  if (choice !== STOCK_OTHER) return choice || '';
+  const o = String(other || '').trim();
+  return o ? `${STOCK_OTHER} : ${o}` : STOCK_OTHER;
+}
+export const lowStock = (s) => s.min != null && s.qty <= s.min;
+
 export function clientsFromSP(items) {
   return items.map(({ fields: f }) => String(f.Title || '').trim()).filter(Boolean)
     .sort((a, b) => a.localeCompare(b, 'fr'));

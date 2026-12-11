@@ -34,6 +34,14 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
       const name = m[1].split('/').pop();
       return res(201, { id: 'file-' + files.length, name, webUrl: 'https://se3m.sharepoint.com/sites/GestionDeSite/Shared%20Documents/' + encodeURI(m[1]) });
     }
+    if ((m = p.match(/^\/sites\/([^/]+)\/lists$/)) && method === 'POST') {
+      const b = JSON.parse(body);
+      if (db[b.displayName]) return res(409, { error: { code: 'nameAlreadyExists', message: 'exists' } });
+      const id = 'list-' + Object.keys(db).length;
+      db[b.displayName] = { id, rows: [], next: 1 };
+      columns[b.displayName] = (b.columns || []).map((c) => ({ ...c, displayName: c.name }));
+      return res(201, { id, displayName: b.displayName });
+    }
     if ((m = p.match(/^\/sites\/([^/]+)\/lists$/))) {
       let all = Object.entries(db).map(([name, l]) => ({ id: l.id, displayName: name, lastModifiedDateTime: '2026-12-01T08:00:00Z' }));
       const f = q.$filter && q.$filter.match(/displayName eq '(.+)'/);

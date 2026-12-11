@@ -432,3 +432,7 @@ tr.cf th{padding:4px 6px;background:var(--surf);position:static}
 tr.cf input{width:100%;min-width:70px;min-height:28px;font:inherit;font-size:12px;font-weight:400;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surf);color:var(--ink)}
 tr.cf input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px var(--sel)}
 tr.cf input:not(:placeholder-shown){border-color:var(--pri);background:var(--sel)}
+/* Stock */
+.stk-pm{display:inline-flex;gap:4px}.stk-pm .btn{min-width:34px;min-height:34px;font-size:18px;font-weight:600;padding:0}
+tr.stk-low td:first-child{box-shadow:inset 3px 0 0 var(--danger)}.hcard.stk-low{border-color:var(--danger)}
+.stk-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stk-row input{min-width:0;width:100%}

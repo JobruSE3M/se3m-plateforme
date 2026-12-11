@@ -1,7 +1,7 @@
 /* Administration : état des listes SharePoint + gestion des sites, comptes et accès (admin-edit.js). */
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { LISTS } from '../config.js';
+import { LISTS, STOCK_COLUMNS } from '../config.js';
 import { adminEdit } from './admin-edit.js';
 
 export async function admin({ store, st, el, setSp, isCurrent, graph }) {
@@ -49,5 +49,18 @@ export async function admin({ store, st, el, setSp, isCurrent, graph }) {
   <div id="adm"></div>
   <div class="card" style="padding:0;margin-bottom:14px"><h3 style="padding:16px 16px 4px">Listes SharePoint<span class="sp"></span><small class="muted" style="font-weight:400">site GestionDeSite</small></h3>
    <div style="overflow:auto"><table><thead><tr><th>Liste</th><th>État</th><th>Lignes lues</th><th>Dernière modification</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  // GS_Stock absente : bouton de création (clic de l'admin uniquement)
+  if (!byName[LISTS.stock.name]) {
+    const mk = document.createElement('div');
+    mk.className = 'msg warn';
+    mk.innerHTML = `${ic('alert')}<div style="flex:1">La liste <b>GS_Stock</b> n'existe pas encore : la rubrique Stock reste vide. Elle sera créée sur le site GestionDeSite avec ses colonnes (Client, Référence, Catégorie, Emplacement, Quantité, Seuil mini…).</div><button class="btn pri" id="mkStock">${ic('plus')}Créer la liste GS_Stock</button>`;
+    el.prepend(mk);
+    mk.querySelector('#mkStock').onclick = async (e) => {
+      if (!window.confirm('Créer la liste GS_Stock sur le site SharePoint GestionDeSite ?')) return;
+      e.target.disabled = true;
+      try { await graph.createList(LISTS.stock.name, STOCK_COLUMNS); mk.className = 'msg inf'; mk.innerHTML = `${ic('check')}<div>Liste GS_Stock créée. La rubrique Stock est prête.</div>`; }
+      catch (err) { e.target.disabled = false; mk.querySelector('div').insertAdjacentHTML('beforeend', `<br><b>Erreur :</b> ${esc(err.message)}`); }
+    };
+  }
   adminEdit({ store, st, graph, box: el.querySelector('#adm'), isCurrent });
 }

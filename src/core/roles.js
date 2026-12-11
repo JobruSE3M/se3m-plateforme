@@ -12,6 +12,7 @@ export const APPS = [
       { id: 'ronde', label: 'Ronde compteurs', icon: 'zap' },
       { id: 'conso', label: 'Consommations', icon: 'trend' },
       { id: 'syno', label: 'Synoptique', icon: 'tree' },
+      { id: 'stock', label: 'Stock', icon: 'wrench' },
       { id: 'admin', label: 'Administration', icon: 'sliders' },
     ],
   },
@@ -35,8 +36,8 @@ export const APPS = [
 
 const RIGHTS = {
   admin: null, // tout
-  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'site:syno', 'data:hist', 'data:coh'],
-  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'site:syno', 'rep:list', 'rep:edit', 'data:hist', 'data:coh'],
+  user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'site:syno', 'site:stock', 'data:hist', 'data:coh'],
+  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'site:syno', 'site:stock', 'rep:list', 'rep:edit', 'data:hist', 'data:coh'],
 };
 /* RA (responsable d'affaires) : mêmes droits que RS, sur plusieurs sites (GS_Access). Fonctions propres : plus tard. */
 RIGHTS.ra = RIGHTS.rs;
@@ -58,7 +59,7 @@ export function defaultRights(role) {
   return Object.fromEntries(list.map((r) => [r, defaultReadOnly(role, r) ? 'r' : 'w']));
 }
 function defaultReadOnly(role, route) {
-  if (isRs(role)) return !['site:plan', 'site:sst'].includes(route);
+  if (isRs(role)) return !['site:plan', 'site:sst', 'site:stock'].includes(route); // le RS gère son stock (Joe 11/12)
   return route.startsWith('data:');
 }
 
@@ -96,6 +97,7 @@ export function readOnly(role, route, custom) {
 export function canWriteKind(role, kind, custom) {
   if (role === 'admin') return true;
   const r = rightsFor(role, custom);
+  if (kind === 'stock') return r['site:stock'] === 'w';
   return kind === 'planning' ? r['site:plan'] === 'w' || r['site:sst'] === 'w' : r['site:new'] === 'w' || r['data:hist'] === 'w';
 }
 

@@ -49,6 +49,13 @@ const k3 = `${mon.getFullYear()}_S${wk - 3}`, k5 = `${mon.getFullYear()}_S${wk -
 export const DEMO_EMAIL = 'demo@se3m.fr';
 export const DEMO_LISTS = {
   GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }],
+  GS_Stock: [
+    { Title: 'Filtre plissé G4 592×592', Client: 'Site Démo A', Reference: 'G4-592', Categorie: 'CVC – Filtres', Emplacement: 'Local CTA SS1', Quantite: 12, SeuilMini: 4, Unite: 'pièce', Fournisseur: 'Camfil' },
+    { Title: 'Courroie SPA 1250', Client: 'Site Démo A', Reference: 'SPA1250', Categorie: 'CVC – Courroies et poulies', Emplacement: 'Local CTA SS1', Quantite: 1, SeuilMini: 2, Unite: 'pièce' },
+    { Title: 'Tube LED T8 120 cm', Client: 'Site Démo A', Reference: 'T8-120-840', Categorie: 'Électricité – Éclairage', Emplacement: 'Atelier RDC', Quantite: 24, SeuilMini: 10, Unite: 'pièce' },
+    { Title: 'Sel adoucisseur 25 kg', Client: 'Site Démo A', Categorie: "Traitement d'eau", Emplacement: 'Chaufferie', Quantite: 3, SeuilMini: 4, Unite: 'sac' },
+    { Title: 'Télécommande portail', Client: 'Site Démo A', Categorie: 'Autre : Pièces de portail', Emplacement: 'Loge', Quantite: 5, Unite: 'pièce' },
+  ],
   GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }, { Title: 'tech.demo@se3m.fr', ClientsJSON: '["Site Démo A"]', ModulesJSON: '{"home:dash":"r","site:new":"w","site:plan":"r","data:hist":"r"}' }],
   GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
   GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}', Modified: '2026-12-08T10:00:00Z' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
