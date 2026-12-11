@@ -114,3 +114,16 @@ describe('droits par compte (GS_Access.ModulesJSON)', () => {
     expect(a.canWrite('ESSEC').ok).toBe(false);
   });
 });
+
+describe('Accueil RA', () => {
+  it('résumé par site : DI ouvertes par code, devis en attente, stock', async () => {
+    const { siteSummary } = await import('../src/views/ra-home.js');
+    const d = {
+      di: [{ EnsembleImmobilier: 'CPG - BELAIR - 7929', Etat: 'En cours', Priorite: 'Urgente' }, { EnsembleImmobilier: 'BELAIR 7929', Etat: 'Clôturée' }, { EnsembleImmobilier: 'Autre - 1111', Etat: 'Nouvelle' }],
+      devis: [{ site: 'CPG - BELAIR - 7929', statut: 'Envoyé', ht: 100 }, { site: 'CPG - BELAIR - 7929', statut: 'Accepté', ht: 50 }],
+      stock: [{ site: 'CPG - BELAIR - 7929', qty: 1, min: 2 }], entries: [], sst: {},
+    };
+    const r = siteSummary('CPG - BELAIR - 7929', d, new Date('2026-12-11'));
+    expect(r).toMatchObject({ di: 1, urg: 1, devis: 1, devisHt: 100, low: 1, late: 0, alerts: 2 });
+  });
+});

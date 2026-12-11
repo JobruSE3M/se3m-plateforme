@@ -40,7 +40,7 @@ async function start() {
     const { DEMO_LISTS, DEMO_COLUMNS, DEMO_EMAIL } = await import('./core/demo-data.js');
     const fake = createFakeGraphFetch({ lists: DEMO_LISTS, columns: DEMO_COLUMNS, pageSize: 50 });
     graph = createGraph({ getToken: async () => 'demo', fetchImpl: fake.fetchImpl, ...SP, base: SP.graphBase, writesEnabled: true });
-    email = DEMO_EMAIL;
+    email = new URLSearchParams(location.search).get('as') === 'ra' ? 'ra.demo@se3m.fr' : DEMO_EMAIL; // ?demo=1&as=ra : aperçu RA
   } else {
     const auth = await import('./core/auth.js');
     let account = null;

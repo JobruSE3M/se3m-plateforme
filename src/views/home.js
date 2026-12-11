@@ -2,17 +2,23 @@
 import { esc, frDate, longDate } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { can } from '../core/roles.js';
+import { raHome } from './ra-home.js';
 import { teamOn, sstOnWeek, sstOverdue, lowStock, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
 
 const code = (c, map) => { const x = map[c]; return x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(c)}</span>` : `<span class="code">${esc(c)}</span>`; };
 const sk = (n) => Array.from({ length: n }, () => '<div class="sk"></div>').join('');
 
-export async function home({ store, st, el, setSp, isCurrent }) {
+export async function home(ctx) {
+  const { store, st, el, setSp, isCurrent } = ctx;
   const role = store.role;
+  // RA : vue multi-sites, sauf s'il vient d'ouvrir un site depuis cette vue (bouton « Tous mes sites » pour revenir)
+  if (role === 'ra' && !st.raSite) return raHome(ctx);
+  if (role === 'ra') el.addEventListener('click', (e) => { if (e.target.closest('#raBack')) { st.raSite = false; ctx.go('home', 'dash'); } });
   const today = new Date();
   const name = st.email.split('@')[0].split(/[._-]/)[0];
   const hello = `<div class="hello"><div><h1>Bonjour ${esc(name ? name[0].toUpperCase() + name.slice(1) : '')}</h1><p>${longDate(today)} · ${esc(st.site || 'aucun site')}</p></div><span class="sp"></span>
    <div class="quick">${[
+    role === 'ra' && `<button class="btn" id="raBack">${ic('back')}Tous mes sites</button>`,
     can(role, 'site:new', store.rights) && `<button class="btn pri" data-go="site:new">${ic('plus')}Nouvel événement</button>`,
     can(role, 'site:ronde', store.rights) && `<button class="btn" data-go="site:ronde">${ic('zap')}Ronde compteurs</button>`,
     can(role, 'rep:edit', store.rights) && `<button class="btn" data-go="rep:edit">${ic('pen')}${(role === 'rs' || role === 'ra') ? 'Consulter le rapport' : 'Rapport en cours'}</button>`,

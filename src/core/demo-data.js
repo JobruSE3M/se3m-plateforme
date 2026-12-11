@@ -48,7 +48,7 @@ const k3 = `${mon.getFullYear()}_S${wk - 3}`, k5 = `${mon.getFullYear()}_S${wk -
 
 export const DEMO_EMAIL = 'demo@se3m.fr';
 export const DEMO_LISTS = {
-  GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }],
+  GS_Users: [{ Title: DEMO_EMAIL, Role: 'admin' }, { Title: 'rs.demo@se3m.fr', Role: 'RS' }, { Title: 'tech.demo@se3m.fr', Role: 'user' }, { Title: 'ra.demo@se3m.fr', Role: 'RA' }],
   GS_Stock: [
     { Title: 'Filtre plissé G4 592×592', Client: 'Site Démo A', Reference: 'G4-592', Categorie: 'CVC – Filtres', Emplacement: 'Local CTA SS1', Quantite: 12, SeuilMini: 4, Unite: 'pièce', Fournisseur: 'Camfil' },
     { Title: 'Courroie SPA 1250', Client: 'Site Démo A', Reference: 'SPA1250', Categorie: 'CVC – Courroies et poulies', Emplacement: 'Local CTA SS1', Quantite: 1, SeuilMini: 2, Unite: 'pièce' },
@@ -56,7 +56,7 @@ export const DEMO_LISTS = {
     { Title: 'Sel adoucisseur 25 kg', Client: 'Site Démo A', Categorie: "Traitement d'eau", Emplacement: 'Chaufferie', Quantite: 3, SeuilMini: 4, Unite: 'sac' },
     { Title: 'Télécommande portail', Client: 'Site Démo A', Categorie: 'Autre : Pièces de portail', Emplacement: 'Loge', Quantite: 5, Unite: 'pièce' },
   ],
-  GS_Access: [{ Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }, { Title: 'tech.demo@se3m.fr', ClientsJSON: '["Site Démo A"]', ModulesJSON: '{"home:dash":"r","site:new":"w","site:plan":"r","data:hist":"r"}' }],
+  GS_Access: [{ Title: 'ra.demo@se3m.fr', ClientsJSON: '["Site Démo A","Site Démo B"]' }, { Title: 'rs.demo@se3m.fr', ClientsJSON: '["Site Démo A"]' }, { Title: 'tech.demo@se3m.fr', ClientsJSON: '["Site Démo A"]', ModulesJSON: '{"home:dash":"r","site:new":"w","site:plan":"r","data:hist":"r"}' }],
   GS_Clients: [{ Title: 'Site Démo A' }, { Title: 'Site Démo B' }],
   GS_StudioConfigs: [{ Title: 'Site Démo A – Rapport mensuel', Json: '{}', Modified: '2026-12-08T10:00:00Z' }, { Title: 'Site Démo A – Rapport mensuel§2', Json: '' }, { Title: 'eria – Rapport mensuel', Json: '{}' }],
   GS_Entries: [
@@ -75,8 +75,14 @@ export const DEMO_LISTS = {
     { Title: 'dv2', Numero: 'DEV-0102', Objet: 'Relamping LED parking niveau -1', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(15), MontantHT: 6200, Site: 'Site Démo A', Typedevis: '' },
     { Title: 'dv3', Numero: 'DEV-0103', Objet: 'Remplacement pompe double ECS', Statut: 'Facturé', Client: 'Client démo', DateDevis: ago(40), MontantHT: 3150, Site: 'Site Démo A', Typedevis: 'Fonctionnement' },
     { Title: 'dv4', Numero: 'DEV-0104', Objet: 'Pose de pics anti-pigeons terrasse', Statut: 'Refusé', Client: 'Client démo', DateDevis: ago(60), MontantHT: 980, Site: 'Site Démo A', Typedevis: 'Confort' },
+    { Title: 'dv6', Numero: 'DEV-0201', Objet: 'Remplacement ferme-porte coupe-feu', Statut: 'Envoyé', Client: 'Client démo B', DateDevis: ago(8), MontantHT: 520, Site: 'Site Démo B', Typedevis: '' },
     { Title: 'dv5', Numero: 'DEV-0105', Objet: 'Réparation fuite réseau EF local CTA', Statut: 'Envoyé', Client: 'Client démo', DateDevis: ago(5), MontantHT: 740, Site: 'Site Démo A', Typedevis: '' },
-  ], GS_Gmao_Corr: [], GS_Gmao_Prev: [], GS_StudioComments: [],
+  ], GS_Gmao_Corr: [
+    { Title: 'DI-2041', EnsembleImmobilier: 'Site Démo A', Etat: 'En cours', Priorite: 'Urgente', CreeLe: ago(1), CategorieMotif: 'Plomberie', Motif: 'Fuite WC R+2' },
+    { Title: 'DI-2038', EnsembleImmobilier: 'Site Démo A', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(3), CategorieMotif: 'Électricité', Motif: 'Éclairage HS couloir' },
+    { Title: 'DI-2030', EnsembleImmobilier: 'Site Démo A', Etat: 'Clôturée', Priorite: 'Normale', CreeLe: ago(12), CategorieMotif: 'CVC', Motif: 'Trop chaud salle 3' },
+    { Title: 'DI-2044', EnsembleImmobilier: 'Site Démo B', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(0), CategorieMotif: 'Serrurerie', Motif: 'Porte parking bloquée' },
+  ], GS_Gmao_Prev: [], GS_StudioComments: [],
 };
 import { GMAO_TYPES } from './gmao.js';
 const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));
