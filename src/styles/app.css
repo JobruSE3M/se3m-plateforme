@@ -451,3 +451,18 @@ tr.stk-low td:first-child{box-shadow:inset 3px 0 0 var(--danger)}.hcard.stk-low{
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg .btn{min-height:34px}
 .t-log{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
 .tag.inf{background:var(--info-bg);color:var(--info)}.tag.inf::before{background:var(--info)}
+
+/* Planning et Planning SST sur téléphone (demande Joe 12/12) */
+.hint-mob{display:none}
+@media (max-width:760px){
+ .leg-long{display:none}
+ .hint-pc{display:none}.hint-mob{display:block;flex-basis:100%}
+ .addrow{flex-wrap:wrap}.addrow .search{order:0;flex:1 1 0;width:auto!important;min-width:0;display:block!important}.addrow .btn{order:1}.addrow .hint-mob{order:2}
+ .addrow .btn .lbl{display:none}.addrow .btn{min-width:44px;justify-content:center}
+ .pg td.nm,.pg th.nm{min-width:112px;max-width:112px;white-space:normal;line-height:1.25;padding:6px 8px;display:table-cell}
+ .pg th{min-width:40px}
+ .pg td.c{height:42px}.pg td.c span{height:32px;font-size:12px}
+ /* fenêtre de choix du code = feuille en bas d'écran, au-dessus de la barre d'onglets */
+ .picker{left:0!important;right:0;top:auto!important;bottom:0;width:100%;max-width:none;border-radius:18px 18px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));z-index:60;box-shadow:0 -10px 30px rgba(0,0,0,.18)}
+ .picker .pg2{max-height:52vh}
+}
