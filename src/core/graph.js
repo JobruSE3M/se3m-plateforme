@@ -26,6 +26,16 @@ export function createGraph(opts) {
 
   let siteIdP = null;
   const listIds = new Map();
+  /* Identifiants du site et des listes mémorisés dans le navigateur (ils ne changent pas) :
+     au rechargement, les listes sont lues dès la 1re requête au lieu de 3 allers-retours. */
+  const ID_KEY = `se3m-graph-ids:${siteHost}${sitePath}`;
+  const mem = (() => { try { return globalThis.localStorage || null; } catch (e) { return null; } })();
+  let saved = null;
+  try { saved = mem && JSON.parse(mem.getItem(ID_KEY) || 'null'); } catch (e) { saved = null; }
+  if (saved && saved.siteId) { siteIdP = Promise.resolve(saved.siteId); Object.entries(saved.lists || {}).forEach(([k, v]) => listIds.set(k, v)); }
+  function saveIds(sid) { try { if (mem) mem.setItem(ID_KEY, JSON.stringify({ siteId: sid, lists: Object.fromEntries(listIds) })); } catch (e) { /* stockage plein ou bloqué */ } }
+  function forgetIds() { try { if (mem) mem.removeItem(ID_KEY); } catch (e) { /* rien */ } siteIdP = null; listIds.clear(); overviewP = null; }
+  let overviewP = null;
 
   async function req(method, url, body, tries = 0, raw = null) {
     const tk = await getToken();
@@ -54,7 +64,7 @@ export function createGraph(opts) {
 
   function siteId() {
     if (!siteIdP) {
-      siteIdP = req('GET', `/sites/${siteHost}:${sitePath}`).then((s) => s.id);
+      siteIdP = req('GET', `/sites/${siteHost}:${sitePath}`).then((s) => { saveIds(s.id); return s.id; });
       siteIdP.catch(() => { siteIdP = null; });
     }
     return siteIdP;
@@ -71,10 +81,16 @@ export function createGraph(opts) {
       url = r['@odata.nextLink'];
     }
     out.forEach((l) => listIds.set(l.displayName, l.id));
+    saveIds(sid);
     return out;
   }
 
   async function listId(name) {
+    /* un seul appel pour toutes les listes (au lieu d'un appel par liste) */
+    if (!listIds.has(name)) {
+      if (!overviewP) { overviewP = listsOverview(); overviewP.catch(() => { overviewP = null; }); }
+      try { await overviewP; } catch (e) { /* repli : recherche par nom ci-dessous */ }
+    }
     if (!listIds.has(name)) {
       const sid = await siteId();
       const f = encodeURIComponent(`displayName eq '${name.replace(/'/g, "''")}'`);
@@ -82,12 +98,21 @@ export function createGraph(opts) {
       const id = (r.value && r.value[0] && r.value[0].id) || null;
       if (!id) throw new GraphError(`Liste « ${name} » introuvable sur le site SharePoint`, 404, 'listNotFound');
       listIds.set(name, id);
+      saveIds(sid);
     }
     return listIds.get(name);
   }
 
   /* Tous les éléments d'une liste : [{ id, fields }] */
-  async function items(name, { select } = {}) {
+  async function items(name, opts = {}, retried = false) {
+    const fromCache = !!saved && !retried;
+    try { return await itemsOnce(name, opts); } catch (e) {
+      // liste recréée ou site déplacé : on oublie les identifiants mémorisés et on recommence une fois
+      if (fromCache && (e.status === 404 || e.status === 400)) { saved = null; forgetIds(); return items(name, opts, true); }
+      throw e;
+    }
+  }
+  async function itemsOnce(name, { select } = {}) {
     const [sid, lid] = await Promise.all([siteId(), listId(name)]);
     const exp = select && select.length ? `fields($select=${select.join(',')})` : 'fields';
     let url = `/sites/${sid}/lists/${lid}/items?$expand=${exp}&$top=999`;

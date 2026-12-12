@@ -32,10 +32,13 @@ export async function home(ctx) {
   el.innerHTML = hello + `<div class="stats">${'<div class="stat"><div class="sk"></div></div>'.repeat(4)}</div><div class="home"><div class="card">${sk(5)}</div><div class="card">${sk(4)}</div></div>`;
 
   setSp('load');
-  const [entries, planning, planningSst] = await Promise.all([store.load('entries'), store.load('planning'), store.load('planningSst')]);
-  // stock : liste facultative (absente tant qu'un admin ne l'a pas créée)
-  const stock = can(role, 'site:stock', store.rights) ? await store.load('stock').catch(() => []) : [];
-  const myTasks = can(role, 'site:tasks', store.rights) ? (await store.load('tasks').catch(() => [])).filter((t) => t.to === st.email && taskOpen(t) && t.rs !== 'Fait') : [];
+  // les 5 listes en parallèle ; stock et tâches facultatives (absentes tant qu'un admin ne les a pas créées)
+  const [entries, planning, planningSst, stock, tasks] = await Promise.all([
+    store.load('entries'), store.load('planning'), store.load('planningSst'),
+    can(role, 'site:stock', store.rights) ? store.load('stock').catch(() => []) : [],
+    can(role, 'site:tasks', store.rights) ? store.load('tasks').catch(() => []) : [],
+  ]);
+  const myTasks = tasks.filter((t) => t.to === st.email && taskOpen(t) && t.rs !== 'Fait');
   setSp('ok');
   if (!isCurrent()) return;
 

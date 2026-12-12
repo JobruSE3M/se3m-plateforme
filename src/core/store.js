@@ -86,18 +86,16 @@ export function createStore(graph, email, writes = WRITES) {
     return changed;
   }
   async function boot() {
-    await Promise.all([load('users'), load('access'), load('clients')]);
+    // tout part en même temps : socle + colonnes facultatives de GS_Entries (avis de passage)
+    st.entryCols = {};
+    const cols = graph.columns(LISTS.entries.name).then((cs) => cs.forEach((c) => {
+      if (c.name === 'AvisRecu') st.entryCols.AvisRecu = true;
+      if (c.name === 'LienAvis') st.entryCols.LienAvis = c.hyperlinkOrPicture ? 'hyperlink' : 'text';
+    }), () => { /* liste illisible : champs facultatifs masqués */ });
+    await Promise.all([load('users'), load('access'), load('clients'), cols]);
     st.realRole = roleOf(st.email, st.users);
     st.sites = sitesFor(st.email, st.realRole, st.clients, st.access);
     st.known = st.users.some((u) => u.email === st.email);
-    // colonnes facultatives de GS_Entries (avis de passage)
-    st.entryCols = {};
-    try {
-      (await graph.columns(LISTS.entries.name)).forEach((c) => {
-        if (c.name === 'AvisRecu') st.entryCols.AvisRecu = true;
-        if (c.name === 'LienAvis') st.entryCols.LienAvis = c.hyperlinkOrPicture ? 'hyperlink' : 'text';
-      });
-    } catch (e) { /* liste illisible : champs facultatifs masqués */ }
     return st;
   }
 

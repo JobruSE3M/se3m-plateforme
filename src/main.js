@@ -66,6 +66,8 @@ async function start() {
 
   const store = createStore(graph, email, demo ? { enabled: true, sites: [], gmao: true } : WRITES);
   screen(`<p>Chargement de tes droits…</p><div class="sk"></div><div class="sk"></div>`);
+  // les listes de l'Accueil partent pendant la lecture des droits (même requêtes, mises en cache)
+  ['entries', 'planning', 'planningSst', 'stock', 'tasks'].forEach((k) => store.load(k).catch(() => {}));
   try {
     await store.boot();
   } catch (e) {
