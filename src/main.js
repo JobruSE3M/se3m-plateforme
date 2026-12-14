@@ -61,7 +61,7 @@ async function start() {
   const withGraph = (fn) => (ctx) => fn({ ...ctx, graph });
   createShell({
     store, demo, onLogout: logout,
-    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': planningSst, 'site:admin': withGraph(admin), 'cr:import': withGraph(crImport), 'cr:suivi': withGraph(crSuivi), placeholder },
+    views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': withGraph(planningSst), 'site:admin': withGraph(admin), 'cr:import': withGraph(crImport), 'cr:suivi': withGraph(crSuivi), placeholder },
   });
 }
 
