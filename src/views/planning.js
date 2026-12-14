@@ -5,7 +5,8 @@ import { esc, moisNom } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { PLAN_CODES, SST_CODES, planDayKey, weeksOfYear, sstWeekKey } from '../core/lists.js';
 import { readOnly, can } from '../core/roles.js';
-import { renderPlanningCr, crRows, crAlertKeys } from './planning-cr.js';
+import { renderPlanningCr, crRows, crAlertKeys, crManualEditable } from './planning-cr.js';
+import { crManualAdd, crManualRemove } from '../core/lists.js';
 import { crFor } from '../cr/session.js';
 
 let lastDrag = 0;
@@ -39,7 +40,7 @@ async function view(ctx, kind) {
 
   const site = st.site;
   const pk = kind + '|' + site;
-  const P = pending[pk] || (pending[pk] = { add: [], cells: new Map() });
+  const P = pending[pk] || (pending[pk] = { add: [], cells: new Map(), crm: [] });
   const w = store.canWrite(site, 'planning');
 
   function data() {
@@ -71,11 +72,14 @@ async function view(ctx, kind) {
     const { names, codeOf } = data();
     const C = cols();
     const title = kind === 'planning' ? `${moisNom(cursor.m)} ${cursor.y}` : String(cursor.sy);
-    const n = P.cells.size + P.add.length;
+    const n = P.cells.size + P.add.length + P.crm.length;
     const saved = st[kind][site] || {};
+    const crEdit = !!crRap && crManualEditable(store.role, ro);
+    /* plan affiché = plan enregistré + visites manuelles en attente (appliquées localement) */
+    const crPlan = P.crm.reduce((p, c) => (c.op === 'remove' ? crManualRemove(p, c.type, c.date) : crManualAdd(p, c.type, c.date)), saved);
     const savedNames = saved[namesKey] || [];
-    const crAl = crRap ? crAlertKeys(saved, crRap, site, cursor.sy) : new Set();
-    const crHtml = crRap ? (crAl.size ? `<div class="note" style="color:#d32f2f">${crAl.size} maintenance${crAl.size > 1 ? 's' : ''} marquée${crAl.size > 1 ? 's' : ''} « présence du contrôleur » sans passage CR la même semaine (cases cerclées de rouge).</div>` : '') + renderPlanningCr(crRows(crRap, site), C) : '';
+    const crAl = crRap ? crAlertKeys(crPlan, crRap, site, cursor.sy) : new Set();
+    const crHtml = crRap ? (crAl.size ? `<div class="note" style="color:#d32f2f">${crAl.size} maintenance${crAl.size > 1 ? 's' : ''} marquée${crAl.size > 1 ? 's' : ''} « présence du contrôleur » sans passage CR la même semaine (cases cerclées de rouge).</div>` : '') + renderPlanningCr(crRows(crRap, site, crPlan), C, { edit: crEdit, plan: crPlan }) : '';
     el.innerHTML = `
     <div class="filters"><div class="seg"><button id="prv" aria-label="Précédent">${ic('left')}</button><button class="on" id="now" title="Revenir à aujourd'hui">${title}</button><button id="nxt" aria-label="Suivant">${ic('right')}</button></div>
      <span class="sp"></span><div class="legend">${Object.entries(CODES).map(([c, [l, bg]]) => `<span><i style="background:${bg}"></i>${esc(kind === 'planning' ? c + ' · ' + l : c + ' · ' + l)}</span>`).join('')}</div></div>
@@ -136,14 +140,23 @@ async function view(ctx, kind) {
       el.querySelector('#addB').onclick = add;
       el.querySelector('#addN').onkeydown = (e) => { if (e.key === 'Enter') add(); };
     }
+    const cb = el.querySelector('#crmB');
+    if (cb) cb.onclick = () => {
+      const type = el.querySelector('#crmT').value, date = el.querySelector('#crmD').value;
+      if (!type || !date) { toast('Choisis un type de contrôle et une date'); return; }
+      P.crm.push({ op: 'add', type, date });
+      draw();
+      toast('Visite ajoutée : Enregistrer pour la conserver');
+    };
+    el.querySelectorAll('[data-crm-rm]').forEach((b) => { b.onclick = () => { P.crm.push({ op: 'remove', type: b.dataset.t, date: b.dataset.d }); draw(); }; });
     const u = el.querySelector('#undo');
-    if (u) u.onclick = () => { P.add = []; P.cells.clear(); draw(); };
+    if (u) u.onclick = () => { P.add = []; P.cells.clear(); P.crm = []; draw(); };
     const s = el.querySelector('#save');
     if (s) s.onclick = async () => {
       s.disabled = true; s.textContent = 'Enregistrement…';
       try {
-        await store.savePlanning(kind, site, { add: P.add.slice(), cells: [...P.cells.values()] });
-        P.add = []; P.cells.clear();
+        await store.savePlanning(kind, site, { add: P.add.slice(), cells: [...P.cells.values()], crManual: P.crm.slice() });
+        P.add = []; P.cells.clear(); P.crm = [];
         toast('Planning enregistré');
       } catch (x) { toast('Non enregistré : ' + x.message); }
       draw();

@@ -133,6 +133,7 @@ const CR_KEYWORDS = [
   ['Gaz', /\bgaz\b/],
   ['Électricité', /electricite|electrique/],
 ];
+export const CR_TYPES = CR_KEYWORDS.map(([t]) => t);
 export function crTypeOfPrestation(nomPrestation) {
   const s = String(nomPrestation == null ? '' : nomPrestation).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   for (const [type, re] of CR_KEYWORDS) if (re.test(s)) return type;
@@ -167,6 +168,33 @@ export function sstSetCrIgnored(plan, type, on) {
   return { ...base, crIgnored: [...set].sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
+/* Visites CR saisies à la main : plan.crManual = [{ type, date }] (date ISO « YYYY-MM-DD »), dans le DataJSON du planning SST. */
+function crManualNorm(type, date) {
+  const t = typeof type === 'string' ? type.trim() : '';
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(date || ''));
+  return t && m ? { type: t, date: m[1] } : null;
+}
+export function crManualOf(plan) {
+  const out = [];
+  for (const x of plan && Array.isArray(plan.crManual) ? plan.crManual : []) {
+    const v = x && crManualNorm(x.type, x.date);
+    if (v && !out.some((o) => o.type === v.type && o.date === v.date)) out.push(v);
+  }
+  return out;
+}
+export function crManualAdd(plan, type, date) {
+  const base = plan || {};
+  const v = crManualNorm(type, date);
+  const cur = crManualOf(base);
+  if (!v || cur.some((o) => o.type === v.type && o.date === v.date)) return { ...base, crManual: cur };
+  return { ...base, crManual: [...cur, v] };
+}
+export function crManualRemove(plan, type, date) {
+  const base = plan || {};
+  const v = crManualNorm(type, date);
+  return { ...base, crManual: crManualOf(base).filter((o) => !v || o.type !== v.type || o.date !== v.date) };
+}
+
 /* Clé de semaine SST comme GSite : année du lundi + « _S » + n° ISO de ce lundi */
 export function sstWeekKey(date) {
   const mon = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -183,7 +211,7 @@ export function sstOnWeek(plan, date) {
 }
 
 /* Applique des changements de planning à des données fraîches.
-   changes = { add: ['Nom'], cells: [{ name, key, code }] } ; key = « YYYY-M-D » ou « YYYY_Sn » ; code '' = vider. */
+   changes = { add: ['Nom'], cells: [{ name, key, code }], crManual: [{ op: 'add'|'remove', type, date }] } ; key = « YYYY-M-D » ou « YYYY_Sn » ; code '' = vider. */
 export function applyPlanningChanges(base, namesKey, changes) {
   const names = Array.isArray(base[namesKey]) ? base[namesKey].slice() : [];
   const cells = { ...(base.cells || {}) };
@@ -193,7 +221,9 @@ export function applyPlanningChanges(base, namesKey, changes) {
     const k = idx(name) + '_' + key;
     if (code) cells[k] = code; else delete cells[k];
   });
-  return { ...base, [namesKey]: names, cells };
+  let next = { ...base, [namesKey]: names, cells };
+  for (const c of changes.crManual || []) next = c.op === 'remove' ? crManualRemove(next, c.type, c.date) : crManualAdd(next, c.type, c.date);
+  return next;
 }
 
 export const planDayKey = (y, m0, d) => `${y}-${m0 + 1}-${d}`;
