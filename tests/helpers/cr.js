@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-export const loadFixture = (name) => readFileSync(fileURLToPath(new URL(`../fixtures/cr/${name}.txt`, import.meta.url)), 'utf8').split('\n');
+export const loadFixture = (name) => readFileSync(fileURLToPath(new URL(`../fixtures/cr/${name}.txt`, import.meta.url)), 'utf8').split(/\r?\n/);
 
 /* PDF minimal (Helvetica) : texts = [[x, y, 'texte'], ...] ; [] = page sans texte */
 export function tinyPdf(texts) {

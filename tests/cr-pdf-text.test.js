@@ -3,6 +3,9 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pdfToLines, itemsToLines } from '../src/cr/pdf-text.js';
 import { tinyPdf } from './helpers/cr.js';
 
+// Node 18 n'a pas Promise.withResolvers (requis par pdf.js) ; Node 20.19+ / 22 l'ont. Test seulement.
+if (!Promise.withResolvers) Promise.withResolvers = () => { let resolve, reject; const promise = new Promise((res, rej) => { resolve = res; reject = rej; }); return { promise, resolve, reject }; };
+
 describe('Extraction PDF', () => {
   it('garde deux colonnes sur la même ligne, séparées par plusieurs espaces', async () => {
     const r = await pdfToLines(tinyPdf([[50, 700, 'Gauche'], [300, 700, 'Droite'], [50, 680, 'Dessous avec du texte']]), { pdfjs });
