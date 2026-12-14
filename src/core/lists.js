@@ -124,6 +124,20 @@ export function teamOn(plan, date) {
     .filter((x) => x.code);
 }
 
+/* Drapeau « présence du contrôleur » par ligne SST (index de ligne) : plan.needsCr = index triés, sans doublon. Ne touche jamais à cells. */
+export function sstNeedsCr(plan, i) {
+  return !!plan && Array.isArray(plan.needsCr) && plan.needsCr.includes(i);
+}
+
+export function sstSetNeedsCr(plan, i, on) {
+  const base = plan || {};
+  const n = Array.isArray(base.ssts) ? base.ssts.length : 0;
+  const cur = Array.isArray(base.needsCr) ? base.needsCr : [];
+  const set = new Set(cur);
+  if (Number.isInteger(i) && i >= 0 && i < n) { if (on) set.add(i); else set.delete(i); }
+  return { ...base, needsCr: [...set].sort((a, b) => a - b) };
+}
+
 /* Clé de semaine SST comme GSite : année du lundi + « _S » + n° ISO de ce lundi */
 export function sstWeekKey(date) {
   const mon = new Date(date.getFullYear(), date.getMonth(), date.getDate());
