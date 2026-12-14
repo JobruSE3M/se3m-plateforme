@@ -48,9 +48,10 @@ export async function tasks(ctx) {
     const list = bySite.filter((t) => S[2](t) && (!ql || norm([t.title, t.detail, t.to, t.site].join(' ')).includes(ql)));
     const late = (t) => (taskLate(t, today) ? ' <span class="tag urg">En retard</span>' : '');
     const due = (t) => (t.due ? `<span class="${taskLate(t, today) ? 'urg' : ''}">${frDate(t.due)}</span>` : '<span class="muted">—</span>');
+    const tabsX = el.querySelector('#tTabs')?.scrollLeft || 0;
     el.innerHTML = `<div class="card" style="padding:0">
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <div style="display:flex;gap:6px;overflow:auto;max-width:100%">${STATES.map(([k, l, fn]) => `<button class="btn${k === S[0] ? ' pri' : ' ghost'}" data-st="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l} <b>${bySite.filter(fn).length}</b></button>`).join('')}</div>
+        <div id="tTabs" style="display:flex;gap:6px;overflow:auto;max-width:100%">${STATES.map(([k, l, fn]) => `<button class="btn${k === S[0] ? ' pri' : ' ghost'}" data-st="${k}" style="min-height:32px;padding:0 10px;white-space:nowrap">${l} <b>${bySite.filter(fn).length}</b></button>`).join('')}</div>
         <div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">
           <input id="tq" class="hsearch" type="search" placeholder="Rechercher un suivi" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
           ${st.sites.length > 1 ? `<select id="ts" class="pill" style="min-height:34px"><option value="all">Tous mes sites</option>${st.sites.map((s) => `<option${s === fSite ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
@@ -66,6 +67,11 @@ export async function tasks(ctx) {
         <b>${esc(t.title)}</b><small class="muted">${esc(t.site)}${boss ? ' · ' + esc(who(t.to)) : ''}</small></div>`).join('')}</div>`
       : `<div class="empty">${ic('check', 26)}<b>Aucun suivi</b>${all.length ? 'Rien pour ce filtre.' : boss ? 'Crée un suivi et assigne-le à un responsable de site.' : 'Aucun suivi ne t\'est assigné.'}</div>`}
     </div>`;
+    /* téléphone : la barre d'onglets garde sa position et l'onglet actif reste entier */
+    const tabs = el.querySelector('#tTabs'); tabs.scrollLeft = tabsX;
+    const box = tabs.getBoundingClientRect(), on = tabs.querySelector('.pri').getBoundingClientRect();
+    if (on.right > box.right) tabs.scrollLeft += Math.ceil(on.right - box.right);
+    else if (on.left < box.left) tabs.scrollLeft -= Math.ceil(box.left - on.left);
     el.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { fState = b.dataset.st; draw(); }));
     const tq = el.querySelector('#tq');
     tq.oninput = () => { q = tq.value; const p = tq.selectionStart; draw(); const n = el.querySelector('#tq'); n.focus(); n.setSelectionRange(p, p); };
