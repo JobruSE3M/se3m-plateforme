@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { crGuardAlerts } from '../src/cr/planning.js';
-import { sstWeekKey } from '../src/core/lists.js';
+import { sstWeekKey, sstSetCrIgnored, crIgnoredOf } from '../src/core/lists.js';
 
 const d = new Date(2026, 11, 14);
 const k = sstWeekKey(d);
@@ -27,4 +27,32 @@ it("l'alerte reste affichée pour un site sans aucun rapport, et un rapport d'un
   const plan = { ssts: ['X'], needsCr: [0], cells: { ['0_' + k]: 'F' } };
   const R = [{ client: 'B', typeControle: 'Levage', prochaineVisite: '2026-12-16' }];
   expect(crGuardAlerts(plan, R, 'A', d)).toHaveLength(1);
+});
+
+it('un type non concerné pour le site ne déclenche jamais d\'alerte', () => {
+  const plan = sstSetCrIgnored({ ssts: ['Ascenseurs'], cells: { ['0_' + k]: 'P' } }, 'Levage', true);
+  expect(crGuardAlerts(plan, [], 'A', d)).toEqual([]);
+  expect(crGuardAlerts({ ...plan, needsCr: [0] }, [], 'A', d)).toEqual([]);
+});
+it('un autre type non ignoré alerte toujours, et le réglage se retire', () => {
+  const plan = sstSetCrIgnored({ ssts: ['Ascenseurs', 'Gaz'], cells: { ['0_' + k]: 'P', ['1_' + k]: 'P' } }, 'Levage', true);
+  expect(crGuardAlerts(plan, [], 'A', d).map((a) => a.sst)).toEqual(['Gaz']);
+  const back = sstSetCrIgnored(plan, 'Levage', false);
+  expect(crIgnoredOf(back)).toEqual([]);
+  expect(crGuardAlerts(back, [], 'A', d)).toHaveLength(2);
+});
+it('une ligne sans mot-clé ne déclenche pas d\'alerte automatique, sauf case manuelle', () => {
+  const cells = { ['0_' + k]: 'P' };
+  expect(crGuardAlerts({ ssts: ['Portes'], cells }, [], 'A', d)).toEqual([]);
+  expect(crGuardAlerts({ ssts: ['Portes'], needsCr: [0], cells }, [], 'A', d)).toHaveLength(1);
+});
+it('alerte automatique par mot-clé sans case cochée', () => {
+  expect(crGuardAlerts({ ssts: ['Ascenseurs'], cells: { ['0_' + k]: 'F' } }, [], 'A', d)).toHaveLength(1);
+});
+it('sstSetCrIgnored : trié, sans doublon, sans muter, ignore un type vide', () => {
+  const plan = { ssts: [], cells: {} };
+  let p = sstSetCrIgnored(sstSetCrIgnored(sstSetCrIgnored(plan, 'Levage', true), 'Gaz', true), 'Levage', true);
+  expect(p.crIgnored).toEqual(['Gaz', 'Levage']);
+  expect(plan.crIgnored).toBeUndefined();
+  expect(crIgnoredOf(sstSetCrIgnored(plan, '', true))).toEqual([]);
 });

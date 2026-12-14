@@ -155,6 +155,18 @@ export function sstSetNeedsCr(plan, i, on) {
   return { ...base, needsCr: [...set].sort((a, b) => a - b) };
 }
 
+/* Types de contrôle « non concernés » pour ce site : plan.crIgnored = types triés, sans doublon (dans le DataJSON, aucune colonne en plus). */
+export function crIgnoredOf(plan) {
+  return plan && Array.isArray(plan.crIgnored) ? plan.crIgnored.filter((t) => typeof t === 'string') : [];
+}
+
+export function sstSetCrIgnored(plan, type, on) {
+  const base = plan || {};
+  const set = new Set(crIgnoredOf(base));
+  if (typeof type === 'string' && type) { if (on) set.add(type); else set.delete(type); }
+  return { ...base, crIgnored: [...set].sort((a, b) => a.localeCompare(b, 'fr')) };
+}
+
 /* Clé de semaine SST comme GSite : année du lundi + « _S » + n° ISO de ce lundi */
 export function sstWeekKey(date) {
   const mon = new Date(date.getFullYear(), date.getMonth(), date.getDate());

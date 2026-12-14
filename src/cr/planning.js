@@ -1,5 +1,5 @@
 import { prochaineVisite } from './model.js';
-import { sstWeekKey, sstNeedsCr } from '../core/lists.js';
+import { sstWeekKey, sstNeedsCr, crTypeOfPrestation, crIgnoredOf } from '../core/lists.js';
 
 /* « YYYY-MM-DD » -> Date locale (évite le décalage UTC) ; null si illisible */
 function parseDay(s) {
@@ -33,16 +33,18 @@ export function crVisitesOfWeek(rapports, site, date) {
   return crVisitesOfSite(rapports, site).get(sstWeekKey(date)) || [];
 }
 
-/* Alertes : lignes SST marquées « présence du contrôleur » qui ont un passage (P ou F) cette semaine
-   sans aucun passage CR pour ce site. Les index hors des lignes sont ignorés. Lecture seule. */
+/* Alertes : lignes SST à contrôleur (mot-clé ou case manuelle) qui ont un passage (P ou F) cette semaine
+   sans aucun passage CR pour ce site. Un type « non concerné » pour ce site (plan.crIgnored) ne déclenche jamais d'alerte.
+   Les index hors des lignes sont ignorés. Lecture seule. */
 export function crGuardAlerts(sstPlan, rapports, site, date) {
-  if (!sstPlan || !Array.isArray(sstPlan.ssts) || !Array.isArray(sstPlan.needsCr)) return [];
+  if (!sstPlan || !Array.isArray(sstPlan.ssts)) return [];
   const weekKey = sstWeekKey(date);
   const hasCr = crVisitesOfWeek(rapports, site, date).length > 0;
   if (hasCr) return [];
   const out = [];
-  for (const i of sstPlan.needsCr) {
-    if (!Number.isInteger(i) || i < 0 || i >= sstPlan.ssts.length || !sstNeedsCr(sstPlan, i)) continue;
+  const ignored = crIgnoredOf(sstPlan);
+  for (let i = 0; i < sstPlan.ssts.length; i++) {
+    if (!sstNeedsCr(sstPlan, i) || ignored.includes(crTypeOfPrestation(sstPlan.ssts[i]))) continue;
     const code = (sstPlan.cells || {})[i + '_' + weekKey];
     if (code === 'P' || code === 'F') out.push({ ligne: i, sst: sstPlan.ssts[i], weekKey });
   }
