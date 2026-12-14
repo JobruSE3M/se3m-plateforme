@@ -149,7 +149,10 @@ function exportHTML(){const keep=st.page,mode=st.mode;st.sel=null;if(mode!=='pre
  const doc=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(R.client)} – ${esc(PER[st.per][1])}</title><style>${css}\nbody{background:#eef1f4;padding:16px}.page{margin:0 auto 16px;max-width:1200px!important}</style></head><body class="preview">${h}</body></html>`;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));a.download=`${LIVE.cfgName} – ${PER[st.per][1]}.html`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Export HTML téléchargé')}""")
 # impression : toutes les pages
-rep("</style>\n\n</body>", """#printAll{display:none}
+# menus de l'en-tête (Exporter, SharePoint, Période) au-dessus des panneaux : sans ça, le panneau de droite (#insp, backdrop-filter)
+# passe devant le menu Exporter et les clics sur PDF / HTML tombent dans le panneau
+rep("</style>\n\n</body>", """.app>header{position:relative;z-index:40}
+#printAll{display:none}
 @media print{@page{size:A4 landscape;margin:0}body>*{display:none!important}body>#printAll{display:block!important}#printAll .page{width:100%!important;max-width:none!important;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}html,body{background:#fff!important}}
 </style>
 
