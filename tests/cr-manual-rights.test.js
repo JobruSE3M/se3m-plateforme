@@ -7,9 +7,10 @@ const plan = crManualAdd({}, 'Gaz', '2026-12-17');
 const rows = [{ typeControle: 'Gaz', weeks: new Set(['2026_S51']) }];
 
 describe('Droits sur la saisie manuelle', () => {
-  it('admin et technicien peuvent saisir, le RS non', () => {
+  it('admin et RA peuvent saisir, technicien et RS non', () => {
     expect(crManualEditable('admin', false)).toBe(true);
-    expect(crManualEditable('user', false)).toBe(true);
+    expect(crManualEditable('ra', false)).toBe(true);
+    expect(crManualEditable('user', false)).toBe(false);
     expect(crManualEditable('rs', false)).toBe(false);
     expect(crManualEditable('admin', true)).toBe(false);
   });

@@ -6,7 +6,7 @@ import { weeksOfYear, crManualOf, CR_TYPES } from '../core/lists.js';
 
 /* Saisie des visites à la main : réservée aux rôles qui écrivent le planning SST (admin, technicien) ; le RS est en lecture seule. */
 export function crManualEditable(role, ro) {
-  return !ro && (role === 'admin' || role === 'user');
+  return !ro && (role === 'admin' || role === 'ra');
 }
 
 /* Lignes : une par type de contrôle du site ayant au moins un passage calculé ; weeks = clés de semaine */
