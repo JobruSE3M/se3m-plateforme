@@ -4,7 +4,10 @@
 import { esc, moisNom } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { PLAN_CODES, SST_CODES, planDayKey, weeksOfYear, sstWeekKey } from '../core/lists.js';
-import { readOnly } from '../core/roles.js';
+import { readOnly, can } from '../core/roles.js';
+import { renderPlanningCr, crRows, crAlertKeys, crManualEditable } from './planning-cr.js';
+import { crManualAdd, crManualRemove } from '../core/lists.js';
+import { crFor } from '../cr/session.js';
 
 let lastDrag = 0;
 const pending = {}; // `${kind}|${site}` -> { add: [], cells: Map(name|key -> {name,key,code}) }
@@ -27,12 +30,17 @@ async function view(ctx, kind) {
   el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
   setSp('load');
   await store.load(kind);
+  /* Planning CR (lecture seule) sous le Planning SST : un échec de lecture des listes CR ne gêne pas le SST */
+  let crRap = null;
+  if (kind === 'planningSst' && ctx.graph && can(store.role, 'cr:suivi')) {
+    try { const crs = crFor(ctx.graph, store); await crs.loadCR(); crRap = crs.cr.rapports; } catch { crRap = null; }
+  }
   setSp('ok');
   if (!isCurrent()) return;
 
   const site = st.site;
   const pk = kind + '|' + site;
-  const P = pending[pk] || (pending[pk] = { add: [], cells: new Map() });
+  const P = pending[pk] || (pending[pk] = { add: [], cells: new Map(), crm: [] });
   const w = store.canWrite(site, 'planning');
 
   function data() {
@@ -64,14 +72,22 @@ async function view(ctx, kind) {
     const { names, codeOf } = data();
     const C = cols();
     const title = kind === 'planning' ? `${moisNom(cursor.m)} ${cursor.y}` : String(cursor.sy);
-    const n = P.cells.size + P.add.length;
+    const n = P.cells.size + P.add.length + P.crm.length;
+    const saved = st[kind][site] || {};
+    const crEdit = !!crRap && crManualEditable(store.role, ro);
+    /* plan affiché = plan enregistré + visites manuelles en attente (appliquées localement) */
+    const crPlan = P.crm.reduce((p, c) => (c.op === 'remove' ? crManualRemove(p, c.type, c.date) : crManualAdd(p, c.type, c.date)), saved);
+    const savedNames = saved[namesKey] || [];
+    const crAl = crRap ? crAlertKeys(crPlan, crRap, site, cursor.sy) : new Set();
+    const crHtml = crRap ? (crAl.size ? `<div class="note" style="color:#d32f2f">${crAl.size} maintenance${crAl.size > 1 ? 's' : ''} marquée${crAl.size > 1 ? 's' : ''} « présence du contrôleur » sans passage CR la même semaine (cases cerclées de rouge).</div>` : '') + renderPlanningCr(crRows(crRap, site, crPlan), C, { edit: crEdit, plan: crPlan }) : '';
     el.innerHTML = `
     <div class="filters"><div class="seg"><button id="prv" aria-label="Précédent">${ic('left')}</button><button class="on" id="now" title="Revenir à aujourd'hui">${title}</button><button id="nxt" aria-label="Suivant">${ic('right')}</button></div>
      <span class="sp"></span><div class="legend${kind === 'planning' ? ' leg-long' : ''}">${Object.entries(CODES).map(([c, [l, bg]]) => `<span><i style="background:${bg}"></i>${esc(kind === 'planning' ? c + ' · ' + l : c + ' · ' + l)}</span>`).join('')}</div></div>
     ${ro ? `<div class="note">${ic('eye')}Lecture seule.</div>` : `<div class="filters addrow" style="margin:0 0 10px"><input class="search" style="width:240px;display:block" id="addN" placeholder="${kind === 'planning' ? 'Nom - Fonction' : 'Prestation - Société'}" aria-label="Nouvelle ligne"><button class="btn" id="addB" aria-label="${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}">${ic('plus')}<span class="lbl">${kind === 'planning' ? 'Ajouter une personne' : 'Ajouter un sous-traitant'}</span></button><span class="muted hint-pc" style="font-size:12px">Clic sur une case pour choisir le code, ou glisse depuis une case remplie pour la recopier (sur le côté ou vers le bas). Les changements s'enregistrent avec le bouton en bas.</span><span class="muted hint-mob" style="font-size:12px">Touche une case pour choisir le code, puis Enregistrer en bas.</span></div>`}
     <div class="card pg" style="padding:0"><table><thead><tr><th class="nm">${kind === 'planning' ? 'Équipe' : 'Sous-traitant'}</th>${C.map((c) => `<th class="${c.we ? 'we' : ''} ${c.today ? 'today' : ''}">${c.top}<br>${c.bot}</th>`).join('')}</tr></thead>
-    <tbody>${names.map((nm) => `<tr${P.add.includes(nm) ? ' class="new"' : ''}><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
+    <tbody>${names.map((nm) => `<tr${P.add.includes(nm) ? ' class="new"' : ''}><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; const al = crAl.has(savedNames.indexOf(nm) + '_' + c.key); return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}${al ? ';outline:2px solid #d32f2f;outline-offset:-1px' : ''}" title="${esc(x[0])}${al ? ' - aucun passage CR cette semaine' : ''}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
       || `<tr><td class="nm muted" colspan="${C.length + 1}">Personne dans ce planning. ${ro ? '' : 'Ajoute une ligne avec le bouton au-dessus.'}</td></tr>`}</tbody></table></div>
+    ${crHtml}
     ${n ? `<div class="savebar"><span><b>${n}</b> modification${n > 1 ? 's' : ''} non enregistrée${n > 1 ? 's' : ''}${w.ok ? '' : ` · <span class="muted">${esc(w.why)}</span>`}</span><span class="sp"></span><button class="btn" id="undo">Annuler</button><button class="btn pri" id="save"${w.ok ? '' : ' disabled'}>${ic('check')}Enregistrer</button></div>` : ''}`;
 
     el.querySelector('#prv').onclick = () => { if (kind === 'planning') { cursor.m--; if (cursor.m < 0) { cursor.m = 11; cursor.y--; } } else cursor.sy--; draw(); };
@@ -135,20 +151,31 @@ async function view(ctx, kind) {
       el.querySelector('#addB').onclick = add;
       el.querySelector('#addN').onkeydown = (e) => { if (e.key === 'Enter') add(); };
     }
+    const cb = el.querySelector('#crmB');
+    if (cb) cb.onclick = () => {
+      const type = el.querySelector('#crmT').value, date = el.querySelector('#crmD').value;
+      if (!type || !date) { toast('Choisis un type de contrôle et une date'); return; }
+      P.crm.push({ op: 'add', type, date });
+      draw();
+      toast('Visite ajoutée : Enregistrer pour la conserver');
+    };
+    el.querySelectorAll('[data-crm-rm]').forEach((b) => { b.onclick = () => { P.crm.push({ op: 'remove', type: b.dataset.t, date: b.dataset.d }); draw(); }; });
     const u = el.querySelector('#undo');
-    if (u) u.onclick = () => { P.add = []; P.cells.clear(); draw(); };
+    if (u) u.onclick = () => { P.add = []; P.cells.clear(); P.crm = []; draw(); };
     const s = el.querySelector('#save');
     if (s) s.onclick = async () => {
       s.disabled = true; s.textContent = 'Enregistrement…';
       try {
-        await store.savePlanning(kind, site, { add: P.add.slice(), cells: [...P.cells.values()] });
-        P.add = []; P.cells.clear();
+        await store.savePlanning(kind, site, { add: P.add.slice(), cells: [...P.cells.values()], crManual: P.crm.slice() });
+        P.add = []; P.cells.clear(); P.crm = [];
         toast('Planning enregistré');
       } catch (x) { toast('Non enregistré : ' + x.message); }
       draw();
     };
     const t = el.querySelector('th.today');
     if (t) t.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const crPg = el.querySelector('#crpg'), crT = crPg && crPg.querySelector('th.today');
+    if (crT) crPg.scrollLeft = crT.offsetLeft - crPg.clientWidth / 2;
   }
   /* Fenêtre de choix du code (comme GSite) */
   function openPicker(td) {

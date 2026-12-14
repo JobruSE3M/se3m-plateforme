@@ -1,0 +1,434 @@
+
+              RAPPORT DE VÉRIFICATION
+                                                                     SCI BETA
+                                                                     2 RUE BETA
+                                                                     75009 - PARIS
+              Sécurité Incendie en Exploitation
+              Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                  Nombre
+                                                                               d'Installation(s)  Nombre d'Installation(s)
+                     Type d'Installation           Nombre d'Installation(s)
+                                                                                    avec               Non Vérifiée(s)
+                                                                               observation(s)
+            MOYENS DE SECOURS                                5                       1                       0
+           Adresse d'intervention :                                Mission réalisée le 03/09/26
+           SCI BETA
+           3 RUE BETA
+           75002 PARIS                                             Périodicite : 12 mois / Prochaine vérification : 09/27
+           Références SOCOTEC :
+           N° du rapport : 38840/26/9376
+           Date du rapport : 04/09/2026
+           N° d'affaire : 260638840000014/5000
+           Désignation : 75 - PARIS - SCI BETA - BETA
+           N° intervention : 38840260700000000936
+               Présence d'observation(s)
+         1.0.0.0 - MSM740444
+         Agence Équipements Paris
+         Pôle Eqts IDF - SOCOTEC EQUIPEMENTS - 11 Cours Valmy - 92000 VILLE
+         Tél. : (+33)1.55.47.27.24
+         Email : equipements.paris@socotec.com
+         SOCOTEC EQUIPEMENTS - SAS au capital de 8.285.270 euros - 834 096 695 RCS Versailles
+                                                                                 Vérificateur : Agent SOCOTEC
+         Siege social : Immeuble Mirabeau - 5 place des Freres Montgolfier
+                                                                                 Nombre de pages : 11
+         Guyancourt - CS 20732 - 78182 Saint Quentin-en-Yvelines Cedex - FRANCE - www.socotec.fr
+
+
+         CONTENU DU RAPPORT
+           SYNTHESE DE LA VERIFICATION..............................................................................     3
+           VERIFICATION DES INSTALLATIONS........................................................................        5
+           ANNEXES      ...................................................................................................................... 10
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       2/11
+         Lieu de vérification : SCI BETA
+
+
+          I SYNTHESE DE LA VERIFICATION
+               1. SYNTHESE GENERALE
+                                                                                        Nombre
+                       Bâtiment                Type d'Installation  Date de visite                    NON Vérifié   Page
+                                                                                    d'Observation(s)
+                                                                                                                     5
+                                                Colonnes sèches       03/09/2026           0               0
+                                                                                                                     6
+                                               Désenfumage naturel    03/09/2026           0               0
+                                                                                                                     7
+           Bâtiment BETA.                   Extincteurs mobiles    03/09/2026           2               0
+                                                                                                                     8
+                                               Plans et Consignes     03/09/2026           0               0
+                                                                                                                     9
+                                                      SSI             03/09/2026           0               0
+               2. INSTALLATION(S) NON VERIFIEE(S)
+         Les installations concernées par la présente prestation ont pu être vérifiées. Pour connaître les éventuels éléments non vérifiés,
+         se reporter au chapitre Vérification des installations.
+         Afin de respecter les exigences réglementaires, il vous appartient de prendre les mesures nécessaires pour permettre la
+         réalisation des vérifications de cet (ces) éléments, ou de cette (ces) installation(s),
+              3. PRESENTATION DE L           ’ ETABLISSEMENT
+         Classement
+                                                           Code du Travail
+           Origine du Classement                                                 Registre de Sécurité
+           Effectif Global                                                       1
+         Informations complémentaires
+           Surveillance des Installations                                        Service de sécurité de l'établissement
+           Présentation du registre de sécurité                                  OUI
+           Evénements survenus depuis la vérification précédente                 NON
+           Dans l'affirmative, événement(s) déclaré(s)                           Sans Objet
+           Modifications depuis la vérification précédente                       OUI
+           Dans l'affirmative, modification(s) déclarée(s)                       Rénovation complète du bâtiment.
+           Notifications particulières de la Commission de Sécurité              Sans Objet
+           Dans l'affirmative, notification(s) particulière(s) déclarée(s)       Sans Objet
+              4. COMPTE RENDU DE FIN DE MISSION
+         En fin de mission, un compte rendu verbal reprenant les informations essentielles de la vérification a été réalisé par l ’ intervenant
+         auprès de M.MARTIN Technicien de maintenance
+              5. MODALITES DE LA VERIFICATION
+         Accompagnateur : M.MARTIN Technicien de maintenance.
+               Le référentiel par rapport auquel s ’ exerce l ’ intervention de SOCOTEC Equipements est constitué par les dispositions
+         techniques relatives aux moyens de secours, d ’ alarme et de protection contre l ’ incendie figurant dans les textes suivants :
+             -   Pour les Etablissements Recevant du Public (ERP) : Arrêté du 25 Juin 1980 modifié portant application du règlement de
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       3/11
+         Lieu de vérification : SCI BETA
+
+
+         sécurité contre les risques d ’ incendie et de panique dans les ERP.
+             -   Pour les Etablissements qui relèvent du Code du Travail : Articles R.4227-28 à R.4227-41.
+             -   Pour les Bâtiments d ’ Habitation collectives et les parcs de Stationnement couverts associés de surface inférieure à 6000
+         m2 : Arrêté du 31 Janvier 1986 modifié relatif à la protection des Bâtiments ‘ Habitation contre l ’ Incendie.
+              La présente vérification, effectuée dans un établissement en exploitation, a pour but d ’ informer l ’ exploitant de l ’ état des
+         installations par rapport au risque d ’ incendie, afin de lui permettre de remédier aux anomalies constatées.
+             Cette vérification est réalisée par SOCOTEC EQUIPEMENTS en qualité de « technicien compétent » au sens du Règlement
+         de Sécurité ERP.
+            Cette vérification ne se substitue pas aux vérifications réglementaires réalisées à l ’ occasion de travaux neufs, d ’ aménagements
+         ou de modifications.
+             La vérification a été effectuée par :
+             -   un examen des documents afférents à l ’ exploitation, à l ’ entretien et à la maintenance :
+                   o    livret des consignes et des procédures d ’ exploitation
+                   o    registre de contrôles de sécurité, d ’ entretien (vérification, maintenance, … )
+                   o    procès-verbaux des essais réalisés par l ’ entreprise de maintenance.
+             -   un examen visuel des parties accessibles ou rendues accessibles à la demande du vérificateur,
+             -   des essais de fonctionnement comportant :
+                   o   l ’ examen du résultat des essais figurant sur les fiches d ’ autocontrôle établies par les entreprises de maintenance
+         (Documents remis au vérificateur par l ’ exploitant lors de la vérification pour la totalité des installations et équipements) ;
+                   o    la vérification par sondage du fonctionnement des installations et équipements.
+             La liste des points de vérification figure en annexe du présent rapport.
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       4/11
+         Lieu de vérification : SCI BETA
+
+
+         II VERIFICATION DES INSTALLATIONS
+              1 Bâtiment BETA. / Colonnes sèches
+         Description
+                                                           Colonnes sèches
+           Année de Mise en service                                              inconnue
+           Dossier Technique
+                                                                                 3 escaliers: avec une colonne sèche descendante
+                                                                                 par escalier.
+           Document(s) justifiant la conformité de l ’ installation présenté(s)  Non
+           Autre(s) document(s) présenté(s)                                      Registre de sécurité.
+           Particularité(s) de l ’ installation / Dérogation(s) accordée(s) à la conception
+           Autre(s) information(s)
+           Typologie de l ’ installation                                         Infrastructure,Superstructure
+           Etendue                                                               les 3 cages d'escalier du bâtiment.
+           Modification(s) déclarée(s) avec impact sur la conformité de l ’ installation Aucune
+           Type d ’ Investigation mise en œ uvre                                 Complète
+           Périmètre de la mission                                               Sans essai ni mesure hydraulique
+         Résultat de la vérification
+         Les vérifications réalisées dans les limites de la présente mission n ’ ont pas mis en évidence d ’ anomalie ou de
+         défectuosité.
+         Parties ou éléments non vérifiés
+         La vérification a pu être menée sur la totalité de l ’ installation.
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       5/11
+         Lieu de vérification : SCI BETA
+
+
+              2 Bâtiment BETA. / Désenfumage naturel
+         Description
+                                                         Désenfumage naturel
+           Année de Mise en service                                              inconnue
+           Dossier Technique
+                                                                                 3 cages d'escalier.
+           Document(s) justifiant la conformité de l ’ installation présenté(s)  Non
+           Autre(s) document(s) présenté(s)                                      Registre de sécurité.
+           Particularité(s) de l ’ installation / Dérogation(s) accordée(s) à la conception
+           Autre(s) information(s)
+           Asservissements associés
+           Etendue                                                               3 Cage d'escalier
+           Origine de la télécommande                                            DCM
+           Energie de la télécommande                                            Pneumatique
+           Nombre de ZF                                                          3
+           Conduit
+           Amenées d ’ Air Neuf                                                  Porte
+           Evacuation de fumées                                                  Exutoire
+           Modification(s) déclarée(s) avec impact sur la conformité de l ’ installation Aucune
+           Type d ’ Investigation mise en œ uvre                                 Complète
+         Résultat de la vérification
+         Les vérifications réalisées dans les limites de la présente mission n ’ ont pas mis en évidence d ’ anomalie ou de
+         défectuosité.
+         Parties ou éléments non vérifiés
+         Lors de la vérification, certaines parties ou certains éléments de l ’ installation n ’ ont pas pu être vérifiés pour les
+         raisons suivantes :
+                                                   Elément(s)
+               Localisation Géographique                            Nature du NV                  Motivation
+                                                 non Vérifié(s)
+                                                                                          En l'absence de cartouche CO2
+           Bâtiment BETA./Niveau 0/3 cages                                           (alimentation pneumatique de sécurité)
+                                                3 cages d'escalier.      NVE
+           d'escalier.                                                                     de rechange, la vérification du
+                                                                                       désenfumage naturel n'a pu être réalisé.
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       6/11
+         Lieu de vérification : SCI BETA
+
+
+              3 Bâtiment BETA. / Extincteurs mobiles
+         Description
+                                                         Extincteurs mobiles
+           Année de Mise en service                                              2026
+           Dossier Technique
+           Document(s) justifiant la conformité de l ’ installation présenté(s)  Non
+           Autre(s) document(s) présenté(s)                                      Registre de sécurité.
+           Particularité(s) de l ’ installation / Dérogation(s) accordée(s) à la conception
+           Autre(s) information(s)
+           Etendue                                                               Ensemble du bâtiment.
+           Agent(s) Extincteur(s)                                                Eau pulvérisée avec additif,CO2
+           Modification(s) déclarée(s) avec impact sur la conformité de l ’ installation Extincteurs neuf
+           Type d ’ Investigation mise en œ uvre                                 Complète
+         Résultat de la vérification
+         Les vérifications réalisées dans les limites de la présente mission ont mis en évidence des anomalies ou défectuosités
+         auxquelles il y a lieu de remédier dans les meilleurs délais.
+            Localisation / Equipement                               Eléments vérifiés
+                                                                                                                     N°
+                                                        Observation
+           Bâtiment BETA. / Niveau 0 INSTALLATION / Mise en oeuvre
+           03/09/2026 - Déjà signalé : non.
+                                                                                                                      1
+           Extincteur(s) non accroché(s) . / Accrocher l' (les) extincteur(s) à un élément fixe de la construction, avec une hauteur de la
+           poignée de portage à 1,20 m du sol.
+           Bâtiment BETA. / Niveau 0 INSTALLATION / Mise en oeuvre
+           03/09/2026 - Déjà signalé : non.
+                                                                                                                      2
+           Défaut de signalisation pour les extincteurs situé dans les locaux fermé. / Assurer ou améliorer la signalisation de l' (des)
+           appareil(s) non directement visible(s).
+         Parties ou éléments non vérifiés
+         La vérification a pu être menée sur la totalité de l ’ installation.
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       7/11
+         Lieu de vérification : SCI BETA
+
+
+              4 Bâtiment BETA. / Plans et Consignes
+         Description
+                                                          Plans et Consignes
+           Typologie des Consignes                                               Consignes Générales
+           Typologie des Plans                                                   Plans d'Evacuation
+           Autre(s) document(s) présenté(s)                                      Registe de sécurité.
+           Autre(s) information(s)
+           Type d ’ Investigation mise en œ uvre                                 Complète
+         Résultat de la vérification
+         Les vérifications réalisées dans les limites de la présente mission n ’ ont pas mis en évidence d ’ anomalie ou de
+         défectuosité.
+         Parties ou éléments non vérifiés
+         La vérification a pu être menée sur la totalité de l ’ installation.
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       8/11
+         Lieu de vérification : SCI BETA
+
+
+              5 Bâtiment BETA. / SSI
+         Description
+                                                                 SSI
+           Année de Mise en service                                              2026
+           Dossier Technique
+                                                                                 Bâtiment BETA, Celui-ci se divise en deux
+                                                                                 partie coté RUE ^du R+5 au sous-sol 2 et côté cours
+                                                                                 du R+4 au RDJ.
+           Document(s) justifiant la conformité de l ’ installation présenté(s)  Non
+           Autre(s) document(s) présenté(s)
+           Particularité(s) de l ’ installation / Dérogation(s) accordée(s) à la conception
+           Autre(s) information(s)
+           Asservissement                                                        Déverrouillage de l'(des) issue(s) de secours
+           Typologie de l ’ installation                                         SSI A
+           Typologie de la surveillance                                          Totale
+           Etendue                                                               Ensemble du bâtiment.
+           Equipements de répétition                                             Tableau Répétiteur de Confort
+           Nombre de ZA                                                          1
+           Temporisation en minutes                                              0
+           Nombre de ZDM                                                         1
+           Nombre de ZDA                                                         1
+           Nombre de ZC                                                          1
+           Nombre de ZF                                                          1
+           Modification(s) déclarée(s) avec impact sur la conformité de l ’ installation Remplacement du Système de sécurité incendie.
+           Type d ’ Investigation mise en œ uvre                                 Complète
+         Résultat de la vérification
+         Les vérifications réalisées dans les limites de la présente mission n ’ ont pas mis en évidence d ’ anomalie ou de
+         défectuosité.
+         Parties ou éléments non vérifiés
+         Lors de la vérification, certaines parties ou certains éléments de l ’ installation n ’ ont pas pu être vérifiés pour les
+         raisons suivantes :
+                                                   Elément(s)
+               Localisation Géographique                            Nature du NV                  Motivation
+                                                 non Vérifié(s)
+                                                                                        En l'absence de l'accompagnement de
+                                                                                        la société de maintenance en charge
+           Bâtiment BETA./Niveau 0                                    NVE            du système de sécurité et du fait que le
+                                                                                      Système de sécurité incendie soit toujours
+                                                                                      en travaux les essais n'ont pu être réaliser.
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                       9/11
+         Lieu de vérification : SCI BETA
+
+
+         III ANNEXE LISTE DES POINTS DE VERIFICATION DES INSTALLATIONS DE
+         MOYENS DE SECOURS
+             La vérification réalisée par SOCOTEC Equipements en sa qualité d ’ organisme Tierce Partie, a porté sur l ’ état de conservation
+         et de fonctionnement des points suivants(1), dans la limite de la nature du moyens de secours, et de la mission.
+             (1) La liste est donnée à titre indicatif et ne peut être retenue comme la liste exhaustive des points de vérification.
+             La vérification n ’ a pas porté sur la vérification de conformité des installations de moyens de secours
+                                                        Moyens de Secours
+          Alarme et Alerte Intérieure                               Déverrouillage d ’ issues de secours
+          • Etat Général de l ’ installation                        • Etat général
+          • Fonctionnement des diffuseurs d ’ alarme                • Accessibilité
+          • Audibilité et visibilité le cas échéant du signal d ’ évacuation • Fonctionnement sur commande manuelle, automatique le cas
+          • Fonctionnement des dispositifs adaptés aux personnes handicapées échéant
+          • Sous fonctions associées                                • Respect du processus de déverrouillage sur déclenchement de
+          • Report des signalisations le cas échéant.               l ’ Alarme Générale
+          Alerte                                                    • Constat du déverrouillage effectif et de l ’ ouverture effective des issues
+                                                                    • Report des signalisations le cas échéant.
+          • Identification
+          • Emplacement                                             Extincteurs Mobiles
+          • Signalétique                                            • Etat général
+          • Essais de fonctionnement                                • Examen visuel
+          Asservissement(s)                                         • Concordance entre agent extincteur et classe de feu
+                                                                    • Conditions de maintenance et de vérification
+          • Etat Général de l ’ installation
+          • Vérification des scénarii le cas échéant sur commande manuelle et Extinction Automatique Aqua Blue
+          automatique                                               • Etat général
+          • Report des signalisations le cas échéant.               • Fonctionnement de l ’ ordre de percussion des bouteilles sur
+          Bac(s) à Sable                                            commande manuelles et automatiques (si accompagnement par une
+                                                                    personne habilitée à intervenir sur l ’ installation)
+          • Etat général
+                                                                    • Fonctionnement des signalisations lumineuses et sonores
+          • Accessibilité
+                                                                    • Essais des alarmes
+          • Adaptation du produit
+                                                                    • Visite du risque
+          • Visibilité, propreté
+                                                                    Extinction Automatique à Eau de type Sprinkleurs
+          Défense Extérieure Contre l ’ Incendie Bouches Poteaux
+                                                                    • Etat général
+          Hydrants
+                                                                    • Essais de débits des sources d ’ eau
+          • Etat général
+                                                                    • Essais de Fonctionnement des Postes
+          • Accessibilité,
+                                                                    • Essais d ’ écoulement aux points F
+          • Volume de dégagement
+                                                                    • Essais des Alarmes
+          • Ecoulement de l ’ Eau
+                                                                    • Visite du risque
+          • Sur demande spécifique du client, niveau de performance (Débit /
+          Pression)                                                 Extinction  Automatique   à Eau   de  type  Sprinkleurs
+                                                                    Résidentiel
+          Brouillard d ’ Eau
+                                                                    • Etat général
+          • Etat général
+                                                                    • Essais de débits des sources d ’ eau
+          • Essais de débits des sources d ’ eau
+                                                                    • Essais de Fonctionnement des Postes
+          • Essais de Fonctionnement des Postes
+                                                                    • Essais d ’ écoulement aux points F
+          • Essais d ’ écoulement aux points F
+                                                                    • Essais d ’ écoulement aux points F
+          • Essais des Alarmes
+                                                                    • Essais des Alarmes
+          • Visite du risque
+                                                                    • Visite du risque
+          Clapets Coupe-Feu Télécommandés
+                                                                    Extinction Automatique à Gaz
+          • Etat général de l ’ installation
+                                                                    • Etat général
+          • Fonctionnement sur commande manuelle et automatique le cas
+                                                                    • Fonctionnement de l ’ ordre de percussion des bouteilles sur
+          échéant
+                                                                    commande manuelles et automatiques (si accompagnement par une
+          • Report des signalisations le cas échéant
+                                                                    personne habilitée à intervenir sur l ’ installation)
+          Colonnes Humides
+                                                                    • Fonctionnement des signalisations lumineuses et sonores
+          • Etat général
+                                                                    • Essais des alarmes
+          • Repérage, accessibilité des dispositifs de réalimentation
+                                                                    • Visite du risque
+          • Examen des réserves
+                                                                    Grand Secours
+          • Man œ uvre des vannes
+                                                                    • Etat général
+          • Fonctionnement des pompes et surpresseurs
+                                                                    • Fonctionnement des différentes vannes
+          • Relevés des pressions statiques les plus défavorisés
+                                                                    • Essais des sources et Fonctionnement des Pompes et Surpresseurs
+          • Sur demande spécifique du client, essai de débit
+                                                                    • Essais des alarmes
+          Colonnes Sèches
+                                                                    Plan d ’ Evacuation et Consigne de Sécurité
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                      10/11
+         Lieu de vérification : SCI BETA
+
+
+          • Etat général                                            • Etat général
+          • Repérage, accessibilité des dispositifs d ’ alimentation • Présence
+          • Man œ uvre des robinets (purge, vidange) et des vannes (prise de • Validité
+          raccordement)                                             • Complétude
+          • Sur demande  spécifique client, essais hydrostatiques et/ou • Cohérence
+          hydrauliques                                              • Exactitude des informations
+          Désenfumage Mécanique                                     Portes Coupe-Feu à fermeture Automatique
+          • Etat général                                            • Etat général
+          • Identification, Accessibilité des dispositifs de commande • Fonctionnement sur commande manuelle et automatique le cas
+          • Fonctionnement sur commande manuelle et automatique le cas échéant
+          échéant                                                   • Report des signalisations le cas échéant.
+          • Neutralisation le cas échéant                           Robinet d ’ Incendie Armés
+          • Fonctionnement des ventilateurs
+                                                                    • Etat général
+          • Sous fonctions associées
+                                                                    • Conditions d ’ exploitation
+          • Report des signalisations le cas échéant.
+                                                                    • Conditions de maintenance
+          • Sur demande spécifique du client, mesure des débits, vitesse et
+                                                                    • Fonctionnement (organes constitutifs, vannes, surpresseurs)
+          pression.
+                                                                    • Protection contre le gel
+          Désenfumage Naturel                                       • Essais des alarmes
+          • Etat général                                            • Visite du risque
+          • Identification, Accessibilité des dispositifs de commande • Sur demande spécifique du client, mesure des débits, et pression sur
+          • Fonctionnement sur commande manuelle et automatique le cas la base de la mise en œ uvre de la moitié des RIA, avec un minimum
+          échéant                                                   de 2 et un maximum de 4.
+          • Neutralisation le cas échéant                           Système de sécurité Incendie
+          • Sous fonctions associées
+                                                                    • Etat général
+          • Report des signalisations le cas échéant.
+                                                                    • Conditions d ’ exploitation
+          Détection Automatique d ’ Incendie                        • Conditions de Maintenance
+          • Etat général                                            • Vérification des scénarii de mise en sécurité
+          • Essais fonctionnements des Détecteurs                   • Vérification des conditions de réalisation de la fonction Evacuation,
+          • Conditions d ’ exploitation et de maintenance           des dispositifs ainsi que des sous-fonctions associées
+          • Sur demande spécifique client, asservissement(s)        •  Vérification des conditions de réalisation de la fonction
+                                                                    Compartimentage, des dispositifs ainsi que des sous-fonctions
+                                                                    associées
+                                                                    • Vérification des conditions de réalisation de la fonction Désenfumage,
+                                                                    des dispositifs ainsi que des sous-fonctions associées
+         Affaire n° : 260638840000014/5000 / N° du rapport : 38840/26/9376
+         Nature de la mission : Vérification par un Technicien Compétent des moyens de secours, d'alarme et de protection incendie
+                                                                                                                      11/11
+         Lieu de vérification : SCI BETA

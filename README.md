@@ -38,6 +38,7 @@ npm run build
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Socle : coque, connexion, lecture des listes, thèmes, rôles | Livré (lecture seule) |
+| CR | Contrôles réglementaires : import PDF (BV, Socotec, Qualiconsult), suivi des rapports et observations (`src/cr/`, `scripts/cr-lists.md`) | Branche `cr-controles-reglementaires`, démo seulement |
 | 2 | Gestion de site : Nouvel événement (4 types, tous les champs), Planning, Planning SST | Livré (écritures ouvertes site par site, config WRITES) |
 | 3 | Données : historique, devis, Envoi GMAO, import | À faire |
 | 4 | Compteurs unifiés | À faire |

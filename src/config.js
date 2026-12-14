@@ -31,6 +31,9 @@ export const LISTS = {
   studioComments: { name: 'GS_StudioComments', lot: 5, label: 'Commentaires RS' },
   stock: { name: 'GS_Stock', lot: 6, label: 'Stock par site' },
   tasks: { name: 'GS_Taches', lot: 6, label: 'Suivi RA → RS' },
+  crRapports: { name: 'GS_CR_Rapports', lot: 'CR', label: 'Contrôles réglementaires : rapports' },
+  crObs: { name: 'GS_CR_Observations', lot: 'CR', label: 'Contrôles réglementaires : observations' },
+  crSites: { name: 'GS_CR_Sites', lot: 'CR', label: 'Contrôles réglementaires : noms de site' },
 };
 
 /* Colonnes de GS_Taches (créée à la main par Joe) : Title = intitulé de la tâche */

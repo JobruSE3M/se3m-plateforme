@@ -7,7 +7,7 @@ import { createFakeGraphFetch } from '../src/core/fake-graph.js';
 describe('droits par rôle', () => {
   it('admin voit tout', () => {
     expect(can('admin', 'data:gmao')).toBe(true);
-    expect(menuFor('admin').map((a) => a.id)).toEqual(['home', 'site', 'rep', 'data']);
+    expect(menuFor('admin').map((a) => a.id)).toEqual(['home', 'site', 'rep', 'cr', 'data']);
   });
   it('RS : écrans masqués', () => {
     ['site:new', 'site:ronde', 'site:admin', 'data:gmao', 'data:import'].forEach((r) => expect(can('rs', r)).toBe(false));

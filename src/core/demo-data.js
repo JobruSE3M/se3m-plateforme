@@ -90,6 +90,17 @@ export const DEMO_LISTS = {
     { Title: 'DI-2030', EnsembleImmobilier: 'Site Démo A', Etat: 'Clôturée', Priorite: 'Normale', CreeLe: ago(12), CategorieMotif: 'CVC', Motif: 'Trop chaud salle 3' },
     { Title: 'DI-2044', EnsembleImmobilier: 'Site Démo B', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(0), CategorieMotif: 'Serrurerie', Motif: 'Porte parking bloquée' },
   ], GS_Gmao_Prev: [], GS_StudioComments: [],
+  GS_CR_Rapports: [
+    { Title: 'Socotec|DEMO/25/001', Client: 'Site Démo A', NomRapport: 'SCI DEMO A', Organisme: 'Socotec', TypeControle: 'Sécurité Incendie en Exploitation', NumRapport: 'DEMO/25/001', DateVisite: '2025-12-15', AvisGeneral: 'Non satisfaisant', NbObs: 2, ProchaineVisite: '2026-12-01' },
+    { Title: 'BV|DEMO-GAZ-1', Client: 'Site Démo A', NomRapport: 'Site Démo A', Organisme: 'BV', TypeControle: 'Gaz combustibles', NumRapport: 'DEMO-GAZ-1', DateVisite: '2026-05-20', AvisGeneral: 'Non satisfaisant', NbObs: 1 },
+    { Title: 'Qualiconsult|DEMO-LEV', Client: 'Site Démo B', NomRapport: 'SCI DEMO B', Organisme: 'Qualiconsult', TypeControle: 'Levage — Nacelle', NumRapport: 'DEMO-LEV', DateVisite: '2026-07-01', AvisGeneral: 'Satisfaisant', NbObs: 0 },
+  ],
+  GS_CR_Observations: [
+    { Title: 'Socotec-DEMO/25/001-01', RapportKey: 'Socotec|DEMO/25/001', Client: 'Site Démo A', Organisme: 'Socotec', TypeControle: 'Sécurité Incendie en Exploitation', Localisation: 'Bâtiment A / Niveau 0', Constat: 'Extincteur(s) non accroché(s).', Preconisation: 'Accrocher les extincteurs à 1,20 m du sol.', DatePremierSignalement: '2025-12-15', Recurrente: 'Non', Statut: 'Ouvert' },
+    { Title: 'Socotec-DEMO/25/001-02', RapportKey: 'Socotec|DEMO/25/001', Client: 'Site Démo A', Organisme: 'Socotec', TypeControle: 'Sécurité Incendie en Exploitation', Localisation: 'Bâtiment A / R+1', Constat: 'Plan d\'évacuation absent.', Preconisation: 'Afficher le plan.', DatePremierSignalement: '2025-12-15', Recurrente: 'Non', Statut: 'Levé', DateLevee: '2026-02-10' },
+    { Title: 'XX/200526/000001/0', RapportKey: 'BV|DEMO-GAZ-1', Client: 'Site Démo A', Organisme: 'BV', TypeControle: 'Gaz combustibles', Localisation: 'CHAUFFERIE', Constat: 'Le carnet de maintenance ne nous a pas été présenté.', DatePremierSignalement: '2024-05-20', Recurrente: 'Oui', Statut: 'En cours', DevisRef: 'D-DEMO-12' },
+  ],
+  GS_CR_Sites: [{ Title: 'SCI DEMO A', Client: 'Site Démo A' }],
 };
 import { GMAO_TYPES } from './gmao.js';
 const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));

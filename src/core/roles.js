@@ -24,6 +24,12 @@ export const APPS = [
     ],
   },
   {
+    id: 'cr', label: 'Contrôles réglementaires', icon: 'shield', views: [
+      { id: 'suivi', label: 'Suivi des contrôles', icon: 'list' },
+      { id: 'import', label: 'Importer des rapports', icon: 'up' },
+    ],
+  },
+  {
     id: 'data', label: 'Données', icon: 'database', views: [
       { id: 'hist', label: 'Historique des données', icon: 'list' },
       { id: 'coh', label: 'Cohérence SST', icon: 'check' },
@@ -38,7 +44,7 @@ export const APPS = [
 const RIGHTS = {
   admin: null, // tout
   user: ['home:dash', 'site:new', 'site:plan', 'site:sst', 'site:ronde', 'site:conso', 'site:syno', 'site:stock', 'data:hist', 'data:coh'],
-  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'site:syno', 'site:stock', 'site:tasks', 'rep:list', 'rep:edit', 'data:hist', 'data:coh'],
+  rs: ['home:dash', 'site:plan', 'site:sst', 'site:conso', 'site:syno', 'site:stock', 'site:tasks', 'rep:list', 'rep:edit', 'data:hist', 'data:coh', 'cr:suivi'],
 };
 /* RA (responsable d'affaires) : mêmes droits que RS, sur plusieurs sites (GS_Access). Fonctions propres : plus tard. */
 RIGHTS.ra = RIGHTS.rs;

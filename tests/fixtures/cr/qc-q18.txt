@@ -1,0 +1,95 @@
+
+         Domaine 18                                     Installations électriques
+                                                                                                                 Q 18
+                         COMPTE RENDU DE VERIFICATION PERIODIQUE
+        Organisme
+        Nous, soussignés, organisme de vérification d’installations électriques autorisé* par CNPP Cert. sous le n° 097/18
+        Nom (ou raison sociale)      QUALICONSULT EXPLOITATION
+                                     Agence PARIS GRANDS COMPTES Facilities
+        Etablissement objet de la vérification
+        Nom (ou raison sociale)      SCI GAMMA - TOUR GAMMA - BAT A
+                                     4 Rue Gamma
+                                     92000
+                                     VILLE
+        Nature de l’activité         IMMEUBLE DE BUREAUX
+        Lorsqu’il y a plusieurs bâtiments, préciser la référence du ou des bâtiments concernés
+        Bâtiment Gamma
+        Nous déclarons avoir reçu de l’exploitant ou son représentant :
+          La désignation des locaux à risque d’incendie (par défaut, l’organisme se réfère au guide UTE C 15103) : Non
+          Le document relatif à la protection contre les explosions : Sans objet
+        Vérification des installations électriques réalisée
+        Nous déclarons avoir procédé le  20/03/2026
+        A la vérification des installations électriques conformément au chapitre 2 du référentiel APSAD D18.
+        La vérification a consisté en : - Vérification des installations visibles et accessibles limitées à :
+        Services généraux et parties communes du bâtiment A
+        Une coupure totale a été autorisée par l’exploitant : Oui
+        Type de vérification
+         Vérification périodique annuelle
+        Date de la précédente visite : 06/03/2025
+        Conclusion
+        Nous déclarons que l’installation électrique
+        ne peut pas entraîner de risques d’incendie et d’explosion
+        La vérification a été effectuée                            A : le 30/03/2026
+        Par : Agent QC                                  Cachet de l’organisme de vérification
+        En présence de :                                                       QUALICONSULT EXPLOITATION
+                                                                             Société par Actions Simplifiée au capital de 200.000 €.
+        M. LEROY
+                                                                       R.C.S Versailles 442 848 925 – SIRET 442 848 925 00404 – APE 7120 B
+        Technicien (SE3M)                                                Siège social : 1bis Rue du Petit Clamart – Velizy Plus – Bâtiment E
+                                                                      78140 VELIZY VILLACOUBLAY Tel. : 01.40.83.75.75 – Fax : 01 46 30 39 62
+                * Autorisation délivrée par CNPP Cert, organisme certificateur reconnu par les professionnels de la sécurité et de l’assurance
+                Route de la Chapelle Réanville, CS 22265 F 27950 Saint Marcel. www.cnpp.com
+
+
+                                                                                             Absence    Danger     Danger
+                                                                                               de       signalé      déjà
+                                                       1
+                                         Constatations
+                                                                                             danger      pour la   signalé
+                                                                                                         ère   2
+                                                                                             constaté   1  fois
+       1.  Présence de traces d’échauffement anormal d’une canalisation et/ou d’un              X
+           matériel électrique
+       2.  Absence des moyens de protection des transformateurs (HT/BT, BT/HT,                  X
+           HT/HT)
+       3.  Absence ou inadaptation des dispositifs de protection contre les surintensités       X
+       4.  Dysfonctionnement des dispositifs différentiels a courant résiduel                   X
+       5.  Présence de poussière déposée ou de substances de nature à provoquer un              X
+           danger dans les armoires électriques
+       6.  Inadéquation des matériels ou des canalisations électriques dans les locaux à       SO
+           risque d’incendie et/ou zones à risque d’explosion
+       7.  Défaut de continuité du conducteur de protection dans les locaux à risques          SO
+           d’incendie et/ou zones a risque d’explosion
+       8.  Existence de locaux à risques d’incendie et/ou zones a risque d’explosion pour      SO
+           lesquels l’installation ne répond à aucune des deux conditions suivantes :
+           -   Présence, bonne adaptation, bon fonctionnement du ou des dispositifs
+                                                          er
+               assurant la signalisation ou la coupure au 1 défaut d’isolement
+           -   Protection des circuits alimentant ces locaux ou zones par dispositifs à
+               courant différentiel résiduel de seuil égal à 300 mA
+        1
+         Indiquer à l’aide d’une croix dans les colonnes de droite s’il y a ou non constat de danger.
+        La mention SO signifie « sans objet ». La mention NV signifie « non vérifié » et doit être motivé : vérification partielle et/ou coupure totale non
+        autorisé.
+        2
+         Dans le cas d’une première vérification réalisée par l’organisme, les constats de danger sont mentionnés dans cette colonne.
+        Evènements déclarés depuis la vérification précédente
+        Modification de l’installation
+        Pas de modification signalées ou constatées
+        Incidents
+        Aucun incident déclaré
+        Dispositions pour améliorer les conditions de sécurité
+        Pas de dispositions déclarées par l'exploitant
+        Points de non-conformité ou anomalies constatés et préconisations associées
+        Rappeler le cas échéant, la date à laquelle ils ont été signalés pour la première fois
+        Sans objet
+        Commentaires
+        Préciser notamment à titre informatif si un compte rendu Q19 a été délivré, la présence de procédés photovoltaïques
+        sur le bâtiment, le schéma de liaison à la terre de l’installation électrique (BT)
+               Un compte rendu Q19 a été délivré :  non
+               Présence de procédé photovoltaïque sur le bâtiment :  non
+               Schéma des liaisons a la terre de l’installation électrique BT : TNC/S
+                                                                                                                               Doc Ref Q18 – 01/2014 – Modèle et marque Q18® déposée par le CNPP
+        Ce compte rendu doit être transmis dans un délai de 5 semaines à l’exploitant en 2 exemplaires, l’un destiné à son assureur, l’autre
+           conservé par lui sur le site où la vérification a été effectuée. Ce délai peut être porté à 2 mois lorsque l’installation ne peut pas
+                                              entraîner de risque d’incendie ou d’explosion.
