@@ -125,8 +125,25 @@ export function teamOn(plan, date) {
 }
 
 /* Drapeau « présence du contrôleur » par ligne SST (index de ligne) : plan.needsCr = index triés, sans doublon. Ne touche jamais à cells. */
+/* Type de contrôle déduit du nom d'une prestation SST (accents et casse ignorés) ; null si aucun mot-clé. */
+const CR_KEYWORDS = [
+  ['Sécurité incendie', /\bssi\b|incendie|sprinkler/],
+  ['Moyens de secours', /\bsss\b|moyens de secours/],
+  ['Levage', /ascenseur|levage|nacelle/],
+  ['Gaz', /\bgaz\b/],
+  ['Électricité', /electricite|electrique/],
+];
+export function crTypeOfPrestation(nomPrestation) {
+  const s = String(nomPrestation == null ? '' : nomPrestation).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  for (const [type, re] of CR_KEYWORDS) if (re.test(s)) return type;
+  return null;
+}
+
+/* Drapeau effectif : la case manuelle (plan.needsCr) si elle contient la ligne, sinon le calcul automatique par mots-clés. */
 export function sstNeedsCr(plan, i) {
-  return !!plan && Array.isArray(plan.needsCr) && plan.needsCr.includes(i);
+  if (!plan) return false;
+  if (Array.isArray(plan.needsCr) && plan.needsCr.includes(i)) return true;
+  return Array.isArray(plan.ssts) && crTypeOfPrestation(plan.ssts[i]) !== null;
 }
 
 export function sstSetNeedsCr(plan, i, on) {
