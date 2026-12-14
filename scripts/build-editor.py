@@ -148,6 +148,18 @@ function exportHTML(){const keep=st.page,mode=st.mode;st.sel=null;if(mode!=='pre
  const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
  const doc=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(R.client)} – ${esc(PER[st.per][1])}</title><style>${css}\nbody{background:#eef1f4;padding:16px}.page{margin:0 auto 16px;max-width:1200px!important}</style></head><body class="preview">${h}</body></html>`;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));a.download=`${LIVE.cfgName} – ${PER[st.per][1]}.html`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Export HTML téléchargé')}""")
+# KPI : seuils rouge / orange / vert (demande Joe 14/12). rule = rouge sous ce seuil, ok = vert à partir de ce seuil,
+# entre les deux = orange. ruleDir='down' inverse le sens (plus bas = mieux, ex. DI ouvertes). rule seul = ancien comportement.
+rep("else if(b.type==='kpi'){const r=b.rule&&parseFloat(String(b.value).replace(/\\s/g,'').replace(',','.'))<b.rule;inner=`<div class=\"kl\">${esc(tok(b.title))}</div><div class=\"big\" style=\"color:${r?'#c0101e':(b.color||'#1c2430')}\">",
+    "else if(b.type==='kpi'){const kc=kpiColor(b);inner=`<div class=\"kl\">${esc(tok(b.title))}</div><div class=\"big\" style=\"color:${kc||(b.color||'#1c2430')}\">")
+rep("function blockHTML(b){", """function kpiColor(b){const v=parseFloat(String(b.value).replace(/\\s/g,'').replace(',','.'));if(isNaN(v))return'';const hasR=b.rule!=null&&b.rule!=='',hasO=b.ok!=null&&b.ok!=='';if(!hasR&&!hasO)return'';const dn=b.ruleDir==='down',bad=x=>dn?v>x:v<x,good=x=>dn?v<=x:v>=x;
+ if(hasR&&bad(+b.rule))return'#c0101e';if(hasO)return good(+b.ok)?'#779824':'#d97706';return''}
+function blockHTML(b){""")
+rep("F('Seuil rouge (valeur inférieure à…)','rule',b.rule||'','number')",
+    "S('Sens du KPI','ruleDir',b.ruleDir||'up',[['up','Plus haut = mieux (ex. % terminé)'],['down','Plus bas = mieux (ex. DI ouvertes)']])+F(b.ruleDir==='down'?'🔴 Rouge au-dessus de':'🔴 Rouge en dessous de','rule',b.rule??'','number')+F(b.ruleDir==='down'?'🟢 Vert jusqu’à':'🟢 Vert à partir de','ok',b.ok??'','number')+`<div class=\"hint\">Entre les deux : 🟠 orange. Vide = pas de couleur. Le seuil porte sur le chiffre affiché (98,9 % → 98,9).</div>`")
+rep("['size','topN','max','rule'].includes(d.k)", "['size','topN','max','rule','ok'].includes(d.k)")
+# barre du haut au-dessus des panneaux : sinon le menu Exporter (et SharePoint, Période) passe SOUS le panneau de droite (backdrop-filter = contexte d'empilement) et les clics n'arrivent pas
+rep("header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px}", "header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;position:relative;z-index:40}")
 # impression : toutes les pages
 rep("</style>\n\n</body>", """#printAll{display:none}
 @media print{@page{size:A4 landscape;margin:0}body>*{display:none!important}body>#printAll{display:block!important}#printAll .page{width:100%!important;max-width:none!important;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}html,body{background:#fff!important}}

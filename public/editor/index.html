@@ -22,7 +22,7 @@ button{cursor:pointer}
 .blob{position:fixed;border-radius:50%;filter:blur(120px);pointer-events:none;z-index:0}
 .g{background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--edge);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.07);border-radius:14px}
 .app{position:relative;z-index:1;display:flex;flex-direction:column;gap:12px;padding:12px;min-height:100vh}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;position:relative;z-index:40}
 .brand{display:flex;align-items:center;gap:10px}
 .logo{font-weight:700;letter-spacing:-.02em;font-size:15px}.logo b{color:var(--accT)}
 .crumb{display:flex;flex-direction:column;line-height:1.2}.crumb small{color:var(--mut);font-size:11px}
@@ -341,11 +341,13 @@ function planHTML(){const PLAN=LIVE.plan(st.per);const L=Object.fromEntries(PLAN
  return legendHTML(PLAN.leg)+`<div class="plt-t">${esc(PLAN.title)}</div><table class="plt"><colgroup><col style="width:17%">${'<col>'.repeat(PLAN.n)}</colgroup><tr><th>Employé</th>${Array.from({length:PLAN.n},(_,i)=>`<th>${days[new Date(PLAN.y,PLAN.m,i+1).getDay()]}<br>${i+1}</th>`).join('')}</tr>${PLAN.rows.map(r=>{const[n,c]=r.split('|');return`<tr><td class="nm">${esc(n)}</td>${c.split(',').map(v=>v?`<td style="background:${L[v][2]};color:${L[v][3]}">${v}</td>`:'<td></td>').join('')}</tr>`}).join('')}</table>`}
 function sstHTML(){const SST=LIVE.sst(st.per);const L=Object.fromEntries(SST.leg.map(x=>[x[0],x]));
  return legendHTML(SST.leg,1)+`<div class="plt-t">${esc(SST.title)}</div><table class="plt"><colgroup><col style="width:14%">${'<col>'.repeat(SST.nW)}</colgroup><tr><th rowspan="2">Sous-traitant</th>${SST.months.map(([m,n])=>`<th colspan="${n}">${m}</th>`).join('')}</tr><tr>${Array.from({length:SST.nW},(_,i)=>`<th class="wk">S${i+1}</th>`).join('')}</tr>${SST.rows.map(r=>{const[n,c]=r.split('|');const m={};c.split(',').forEach(x=>{const[i,v]=x.split(':');m[i]=v});return`<tr><td class="nm">${esc(n)}</td>${Array.from({length:SST.nW},(_,i)=>m[i]?`<td style="background:${L[m[i]][2]};color:${L[m[i]][3]}">${m[i]}</td>`:'<td></td>').join('')}</tr>`}).join('')}</table>`}
+function kpiColor(b){const v=parseFloat(String(b.value).replace(/\s/g,'').replace(',','.'));if(isNaN(v))return'';const hasR=b.rule!=null&&b.rule!=='',hasO=b.ok!=null&&b.ok!=='';if(!hasR&&!hasO)return'';const dn=b.ruleDir==='down',bad=x=>dn?v>x:v<x,good=x=>dn?v<=x:v>=x;
+ if(hasR&&bad(+b.rule))return'#c0101e';if(hasO)return good(+b.ok)?'#779824':'#d97706';return''}
 function blockHTML(b){const ed=st.mode!=='preview';let inner='';if(b.src)LIVE.fill(b,st.per,FP(b));
  const tt=b.title?`<div class="bt">${esc(tok(b.title))}</div>`:'';
  if(b.type==='text')inner=`<div class="tx" style="font-size:${(b.size||14)/12.8}cqw;text-align:${b.align||'left'};line-height:${b.lh||1.35};font-weight:${b.head?700:400};color:${b.color||'inherit'}">${tok(b.html)}</div>`;
  else if(b.type==='image')inner=`<div class="pic">${b.img?`<img src="${b.img}" alt="">`:`<span>${esc(b.title||'Image')}<br><small>Ctrl+V ou glisser une image</small></span>`}</div>`;
- else if(b.type==='kpi'){const r=b.rule&&parseFloat(String(b.value).replace(/\s/g,'').replace(',','.'))<b.rule;inner=`<div class="kl">${esc(tok(b.title))}</div><div class="big" style="color:${r?'#c0101e':(b.color||'#1c2430')}">${esc(b.value)}</div>${b.sub?`<div class="kl">${esc(b.sub)}</div>`:''}`}
+ else if(b.type==='kpi'){const kc=kpiColor(b);inner=`<div class="kl">${esc(tok(b.title))}</div><div class="big" style="color:${kc||(b.color||'#1c2430')}">${esc(b.value)}</div>${b.sub?`<div class="kl">${esc(b.sub)}</div>`:''}`}
  else if(b.type==='table'){const cols=b.cols.filter(c=>!(b.hide||[]).includes(c));const idx=cols.map(c=>b.cols.indexOf(c));const rows=b.max?b.rows.slice(0,b.max):b.rows;inner=tt+`<div class="tw"><table class="tb"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${idx.map(i=>`<td title="${esc(r[i])}">${esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="tcount">${rows.length} ligne(s)</div>`}
  else if(b.type==='chart')inner=tt+`<div class="ch" id="ch-${b.id}"></div>`;
  else if(b.type==='com')inner=`<div class="bt">Commentaire</div><div class="ctext" ${(ed||st.rs)&&!b.ok?'contenteditable="true"':''} data-com="${b.id}" data-ph="Le responsable de site écrit son commentaire ici…">${esc(b.html||'')}</div><button class="vb" data-act="valider" data-id="${b.id}">${b.ok?'✓ Validé · Modifier':'Valider'}</button>`;
@@ -421,7 +423,7 @@ data:b=>{let h=F('Titre','title',b.title);
  return h},
 view:b=>{if(b.type==='chart'){if(b.kind==='pie')return C('Donut (trou au centre)','donut',b.donut!==false)+C('Étiquettes de données','labels',b.labels!==false)+S("Contenu de l'étiquette",'pieLabel',b.pieLabel||'',[['','Nom + %'],['pct','% seul'],['val','Valeur seule'],['name','Nom seul'],['nameval','Nom + valeur'],['all','Nom + valeur (%)']])+C('Légende','legend',b.legend===true);
   return S('Forme de la 1re série','stype',b.stype||'bar',[['bar','Barres'],['line','Courbe']])+C('Étiquettes de données','labels',b.labels!==false)+C('Légende','legend',b.legend!==false)+S('Tri des catégories','sort','',[['','Comme la source'],['desc','Valeur décroissante'],['alpha','Alphabétique']])+F('Titre axe Y','ytitle',b.ytitle||'')}
- if(b.type==='kpi')return F('Sous-titre','sub',b.sub||'')+F('Seuil rouge (valeur inférieure à…)','rule',b.rule||'','number');
+ if(b.type==='kpi')return F('Sous-titre','sub',b.sub||'')+S('Sens du KPI','ruleDir',b.ruleDir||'up',[['up','Plus haut = mieux (ex. % terminé)'],['down','Plus bas = mieux (ex. DI ouvertes)']])+F(b.ruleDir==='down'?'🔴 Rouge au-dessus de':'🔴 Rouge en dessous de','rule',b.rule??'','number')+F(b.ruleDir==='down'?'🟢 Vert jusqu’à':'🟢 Vert à partir de','ok',b.ok??'','number')+`<div class="hint">Entre les deux : 🟠 orange. Vide = pas de couleur. Le seuil porte sur le chiffre affiché (98,9 % → 98,9).</div>`;
  if(b.type==='table')return S('Format des dates','df','',[['','15/01/2026'],['m','janv. 2026']])+S('Format des nombres','nf','',[['','1 234'],['e','1 234 €']]);
  if(b.type==='text')return F('Taille du texte (px)','size',b.size||14,'number','min="8"')+S('Alignement','align',b.align||'left',[['left','Gauche'],['center','Centre'],['right','Droite']])+C('Titre (gras)','head',!!b.head)+C('Encadré','card',!!b.card);
  return '<div class="hint">Pas de réglage d\'affichage pour ce bloc.</div>'},
@@ -511,7 +513,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.k==='ptitle'){page().title=t.value;dirty();$('#ptitle').textContent=`Page ${st.page+1} / ${R.pages.length} · ${tok(page().title)}`;return}
  const b=cur();if(!b||!d.k||t.type==='checkbox'||t.tagName==='SELECT')return;
  if(!typing){snap();typing=setTimeout(()=>typing=null,800)}else{clearTimeout(typing);typing=setTimeout(()=>typing=null,800)}
- let v=t.value;if(d.k==='html')v=esc(v).replace(/\n/g,'<br>');if(d.num||['size','topN','max','rule'].includes(d.k))v=v===''?undefined:+v;
+ let v=t.value;if(d.k==='html')v=esc(v).replace(/\n/g,'<br>');if(d.num||['size','topN','max','rule','ok'].includes(d.k))v=v===''?undefined:+v;
  if(d.num){v=Math.max(0,Math.round(v||0));if(d.k==='w')v=Math.max(40,Math.min(1280-b.l,v));if(d.k==='h')v=Math.max(30,Math.min(720-b.t,v))}
  b[d.k]=v;dirty();repaint()});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
