@@ -3,6 +3,7 @@ import { parseBV } from './parse-bv.js';
 import { parseSocotec } from './parse-socotec.js';
 import { parseQualiconsult } from './parse-qualiconsult.js';
 import { isQ18Layout, parseQ18Layout } from './parse-q18.js';
+import { isAerationLayout, parseAeration } from './parse-aeration.js';
 
 const PARSERS = { BV: parseBV, Socotec: parseSocotec, Qualiconsult: parseQualiconsult };
 
@@ -19,6 +20,10 @@ export function parseReport(lines, { hasText = true } = {}) {
   if (isQ18Layout(lines)) {
     const q = parseQ18Layout(lines);
     return q.numRapport && q.dateVisite ? q : { format: 'inconnu', reason: 'Modèle Q18 non reconnu (n° de rapport ou date de visite introuvable)' };
+  }
+  if (isAerationLayout(lines)) {
+    const a = parseAeration(lines);
+    return a.numRapport ? a : { format: 'inconnu', reason: 'Modèle AALT non reconnu (n° de rapport introuvable)' };
   }
   const org = detectOrg(lines);
   if (!org) return { format: 'inconnu', reason: 'Organisme non reconnu (ni Bureau Veritas, ni Socotec, ni Qualiconsult)' };
