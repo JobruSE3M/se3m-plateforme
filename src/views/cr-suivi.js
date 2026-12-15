@@ -6,6 +6,18 @@ import { readOnly } from '../core/roles.js';
 import { ORGS, STATUTS, etatRapport, etatEcheance, prochaineVisite } from '../cr/model.js';
 import { crFor } from '../cr/session.js';
 import { buildAttestationHtml } from '../cr/attestation.js';
+import { genererAttestationPdf } from '../cr/attestation-pdf.js';
+
+/* Lit une ressource (logo) en data URL pour l'inclure dans le PDF */
+async function dataUrlDe(url) {
+  const blob = await (await fetch(url)).blob();
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result);
+    fr.onerror = () => reject(new Error('logo illisible'));
+    fr.readAsDataURL(blob);
+  });
+}
 import { getSignature, saveSignature, removeSignature, lireImageSignature } from '../core/signature-store.js';
 
 const ETAT_TAG = { Conforme: 'okk', Soldé: 'okk', 'En cours': 'wip', 'À traiter': 'urg' };
@@ -84,6 +96,7 @@ export async function crSuivi(ctx) {
       draw();
     }));
     el.querySelectorAll('[data-gen]').forEach((b) => (b.onclick = () => generer(all.find((a) => a.r.key === b.dataset.gen))));
+    el.querySelectorAll('[data-pdf]').forEach((b) => (b.onclick = () => telecharger(all.find((a) => a.r.key === b.dataset.pdf))));
     el.querySelectorAll('[data-sigtoggle]').forEach((b) => (b.onclick = () => { sigOpen = !sigOpen; draw(); }));
     el.querySelectorAll('[data-sigsave]').forEach((b) => (b.onclick = enregistrerSignature));
     el.querySelectorAll('[data-sigdel]').forEach((b) => (b.onclick = retirerSignature));
@@ -118,6 +131,7 @@ export async function crSuivi(ctx) {
       <small class="muted">${n} réserve${n > 1 ? 's' : ''} levée${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}</small>
       <span class="sp"></span>
       <button class="btn" data-gen="${esc(x.r.key)}"${n ? '' : ' disabled'}>Attestation de levée</button>
+      <button class="btn" data-pdf="${esc(x.r.key)}"${n ? '' : ' disabled'}>Télécharger le PDF</button>
     </div>`;
   }
 
@@ -161,13 +175,25 @@ export async function crSuivi(ctx) {
     draw();
   }
 
+  const logoUrl = () => new URL('attestation/logo-se3m.png', document.baseURI).href;
+
+  async function telecharger(x) {
+    if (!x) return;
+    if (!sig || !sig.image) { sigOpen = true; toast('Enregistre d\'abord ta signature'); draw(); return; }
+    const chosen = x.obs.filter((o) => attestable(o) && sel.has(o.id));
+    if (!chosen.length) { toast('Coche au moins une réserve levée'); return; }
+    try {
+      const logoDataUrl = await dataUrlDe(logoUrl());
+      await genererAttestationPdf({ rapport: x.r, observations: chosen, signataire: sig, date: today(), logoDataUrl });
+    } catch (e) { toast('PDF impossible : ' + e.message); }
+  }
+
   function generer(x) {
     if (!x) return;
     if (!sig || !sig.image) { sigOpen = true; toast('Enregistre d\'abord ta signature'); draw(); return; }
     const chosen = x.obs.filter((o) => attestable(o) && sel.has(o.id));
     if (!chosen.length) { toast('Coche au moins une réserve levée'); return; }
-    const logoUrl = new URL('attestation/logo-se3m.png', document.baseURI).href;
-    const html = buildAttestationHtml({ rapport: x.r, observations: chosen, signataire: sig, date: today(), logoUrl });
+    const html = buildAttestationHtml({ rapport: x.r, observations: chosen, signataire: sig, date: today(), logoUrl: logoUrl() });
     const w = window.open('', '_blank');
     if (!w) { toast('Autorise les fenêtres pop-up pour afficher l\'attestation'); return; }
     w.document.open();
