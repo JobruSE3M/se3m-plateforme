@@ -131,7 +131,7 @@ export async function crImport(ctx) {
     const [tc, tl] = TAG[b.state];
     const head = `<h3 style="display:flex;gap:8px;align-items:center">${ic('folder')}<span>${esc(b.path)}</span><span class="sp"></span><span class="tag ${tc}">${tl}</span></h3>`;
     if (!b.parsed) return `<div class="card">${head}${b.msg ? `<p class="muted">${esc(b.msg)}</p>` : ''}${b.state === 'inconnu' ? `<div style="margin-top:8px"><button class="btn" data-manual="${b.id}">${ic('plus')}Saisir à la main</button></div>` : ''}</div>`;
-    if (b.manual) return manualCard(b);
+    if (b.manual && b.state !== 'fait') return manualCard(b);
     const p = b.parsed;
     const opts = `<option value="">Choisir le site GMAO…</option>` + st.sites.map((s) => `<option${s === b.client ? ' selected' : ''}>${esc(s)}</option>`).join('');
     const rows = p.observations.map((o) => {
