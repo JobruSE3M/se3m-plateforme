@@ -40,7 +40,8 @@ export async function crImport(ctx) {
   // Relecture obligatoire : le lecteur propose, l'humain confirme les observations contre le PDF.
   const reviewed = (b) => !b.parsed || !b.parsed.observations.length || !!b.relu;
   // Saisie manuelle : organisme, numéro et date de visite obligatoires avant l'enregistrement.
-  const manualOk = (b) => !b.manual || !!(b.parsed.org && b.parsed.numRapport && b.parsed.dateVisite);
+  // Le type de contrôle est obligatoire : il fixe la périodicité (prochaine visite) et le rapprochement des observations.
+  const manualOk = (b) => !b.manual || !!(b.parsed.org && b.parsed.typeControle && b.parsed.numRapport && b.parsed.dateVisite);
   const ready = (b) => b.state === 'pret' && b.client && !pendingDoubt(b) && reviewed(b) && manualOk(b);
 
   function refreshRefs(b) {
@@ -103,7 +104,8 @@ export async function crImport(ctx) {
     return `<div class="card">${head}
       <div class="row3">
         <div class="f"><label><span class="req">*</span>Organisme</label><select data-m="${b.id}|org">${orgOpts}</select></div>
-        <div class="f"><label>Type de contrôle</label><input data-m="${b.id}|typeControle" value="${esc(p.typeControle)}"></div>
+        <div class="f"><label><span class="req">*</span>Type de contrôle <small class="muted">(fixe la périodicité)</small></label><input list="crTypes" data-m="${b.id}|typeControle" value="${esc(p.typeControle)}" placeholder="ex. Gaz, Chauffage, Électricité, Levage, Sécurité incendie">
+          <datalist id="crTypes"><option value="Gaz"></option><option value="Chauffage"></option><option value="Électricité"></option><option value="Levage"></option><option value="Sécurité incendie"></option><option value="Aération et assainissement"></option><option value="Ventilation"></option><option value="Portes et portails"></option></datalist></div>
         <div class="f"><label><span class="req">*</span>N° rapport</label><input data-m="${b.id}|numRapport" value="${esc(p.numRapport)}"></div>
       </div>
       <div class="row3">
@@ -118,7 +120,7 @@ export async function crImport(ctx) {
       ${p.observations.length ? `<div style="overflow:auto"><table><thead><tr><th>N°</th><th>Localisation / point</th><th>Constat</th><th>1er signalement</th><th></th></tr></thead><tbody>${obsRows}</tbody></table></div>` : '<p class="muted">Aucune observation : le rapport sera enregistré comme conforme.</p>'}
       <button class="btn" data-madd="${b.id}">${ic('plus')}Ajouter une observation</button>
       ${p.observations.length ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-relu="${b.id}"${b.relu ? ' checked' : ''}> J'ai relu chaque observation contre le PDF</label>` : ''}
-      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(!b.client ? 'Choisis le site pour pouvoir enregistrer.' : !manualOk(b) ? 'Organisme, N° de rapport et date de visite sont obligatoires.' : !reviewed(b) ? 'Coche « J\'ai relu » après avoir saisi les observations.' : '')}</small>
+      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(!b.client ? 'Choisis le site pour pouvoir enregistrer.' : !manualOk(b) ? 'Organisme, type de contrôle, N° de rapport et date de visite sont obligatoires.' : !reviewed(b) ? 'Coche « J\'ai relu » après avoir saisi les observations.' : '')}</small>
       <button class="btn pri" data-save="${b.id}"${ready(b) ? '' : ' disabled'}>${ic('check')}Enregistrer</button></div>
     </div>`;
   }
