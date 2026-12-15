@@ -2,6 +2,7 @@
 import { parseBV } from './parse-bv.js';
 import { parseSocotec } from './parse-socotec.js';
 import { parseQualiconsult } from './parse-qualiconsult.js';
+import { isQ18Layout, parseQ18Layout } from './parse-q18.js';
 
 const PARSERS = { BV: parseBV, Socotec: parseSocotec, Qualiconsult: parseQualiconsult };
 
@@ -15,6 +16,10 @@ export function detectOrg(lines) {
 
 export function parseReport(lines, { hasText = true } = {}) {
   if (!hasText) return { format: 'inconnu', reason: 'PDF sans texte (scan)' };
+  if (isQ18Layout(lines)) {
+    const q = parseQ18Layout(lines);
+    return q.numRapport && q.dateVisite ? q : { format: 'inconnu', reason: 'Modèle Q18 non reconnu (n° de rapport ou date de visite introuvable)' };
+  }
   const org = detectOrg(lines);
   if (!org) return { format: 'inconnu', reason: 'Organisme non reconnu (ni Bureau Veritas, ni Socotec, ni Qualiconsult)' };
   try {
