@@ -5,17 +5,20 @@ import { after, clean, findIdx } from './parse-util.js';
 
 const FOOT = /^\s*(\d+\/\d+\s+)?Rapport n°|Doc\. Réf\.|Ce compte rendu doit|entraîner de risque|^\f$|^\s*$/;
 
-export const isQ18Layout = (lines) => lines.some((l) => /Rapport n°\s*:?\s*[\d.\/]+\.Q18/.test(l));
+/* Deux modèles : CNPP « Rapport n° x.Q18 » (BV, Qualiconsult) et Socotec « N° du compte rendu Q18 : x/y/z ». */
+export const isQ18Layout = (lines) => lines.some((l) => /Rapport n°\s*:?\s*[\d.\/]+\.Q18/.test(l) || /N° du compte rendu Q18\s*:/.test(l));
 
 export function parseQ18Layout(lines) {
-  const numRapport = (lines.join('\n').match(/Rapport n°\s*:?\s*([\d.\/]+\.Q18)/) || [])[1] || '';
+  const joined = lines.join('\n');
+  const numRapport = (joined.match(/Rapport n°\s*:?\s*([\d.\/]+\.Q18)/) || [])[1]
+    || (joined.match(/N° du compte rendu Q18\s*:\s*([\d\/]+)/) || [])[1] || '';
   const iEtab = findIdx(lines, /Etablissement objet de la vérification/);
   const nomRapport = iEtab >= 0 ? after(lines.slice(iEtab), /Nom \(ou raison sociale\)/) : '';
   const iOrg = findIdx(lines, /^\s*Organisme\s*$/);
   const orgBlock = lines.slice(iOrg, iEtab > 0 ? iEtab : iOrg + 8).join(' ');
-  const org = /BUREAU VERITAS/i.test(orgBlock) ? 'BV' : /QUALICONSULT/i.test(orgBlock) ? 'Qualiconsult' : 'BV';
-  const dateVisite = parseDateFr((lines.join('\n').match(/avoir procédé le\s+(?:le\s+|du\s+)?(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
-  const dateRapport = parseDateFr((lines.join('\n').match(/effectuée\s+A\s+[^\n]*?le\s+(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
+  const org = /BUREAU VERITAS/i.test(orgBlock) ? 'BV' : /QUALICONSULT/i.test(orgBlock) ? 'Qualiconsult' : /SOCOTEC/i.test(orgBlock) ? 'Socotec' : 'BV';
+  const dateVisite = parseDateFr((joined.match(/avoir procédé,?\s+(?:le\s+|du\s+)?(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
+  const dateRapport = parseDateFr((joined.match(/effectuée\s+A\s+[^\n]*?le\s+(\d{2}\/\d{2}\/\d{4})/) || joined.match(/\bA\s+[A-ZÉ ]+\s+le\s+(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
 
   const observations = [];
   let cur = null;

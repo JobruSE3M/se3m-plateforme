@@ -19,6 +19,12 @@ export function splitConstat(t) {
   return m ? [clean(m[1]).replace(/\s+\.$/, '.'), clean(m[2])] : [clean(t), ''];
 }
 
+/* Date de fin de mission : « Mission réalisée le X » ou « Mission réalisée du X au Y » (on garde Y). */
+export function missionEnd(lines) {
+  const m = lines.join('\n').match(/Mission réalisée\s+(?:le|du)\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+au\s+(\d{1,2}\/\d{1,2}\/\d{2,4}))?/);
+  return m ? (m[2] || m[1]) : '';
+}
+
 export function parseSocotec(lines) {
   const warnings = [];
   const numRapport = after(lines, /N° du rapport\s*:/);
@@ -68,7 +74,7 @@ export function parseSocotec(lines) {
     nomRapport: iAddr >= 0 ? clean((lines[iAddr + 1] || '').split(/\s{2,}/).filter(Boolean)[0]) : '',
     typeControle: iType >= 0 ? clean(lines[iType].split(/\s{2,}/).filter(Boolean)[0]) : '',
     numRapport,
-    dateVisite: parseDateFr(after(lines, /Mission réalisée le/)),
+    dateVisite: parseDateFr(missionEnd(lines)),
     dateRapport: parseDateFr(after(lines, /Date du rapport\s*:/)),
     avisGeneral: observations.length ? 'Non satisfaisant' : 'Satisfaisant',
     prochaineVisite: pv[1] ? `${pv[2].length === 2 ? '20' + pv[2] : pv[2]}-${pv[1]}-01` : null,
