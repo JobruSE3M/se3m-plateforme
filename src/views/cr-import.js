@@ -37,7 +37,9 @@ export async function crImport(ctx) {
     }
   }
   const pendingDoubt = (b) => b.parsed.observations.some((o) => b.matches[o.n] && b.matches[o.n].kind === 'doute' && !(o.n in b.links));
-  const ready = (b) => b.state === 'pret' && b.client && !pendingDoubt(b);
+  // Relecture obligatoire : le lecteur propose, l'humain confirme les observations contre le PDF.
+  const reviewed = (b) => !b.parsed || !b.parsed.observations.length || !!b.relu;
+  const ready = (b) => b.state === 'pret' && b.client && !pendingDoubt(b) && reviewed(b);
   const dup = (b) => cr.rapports.some((r) => r.key === `${b.parsed.org}|${b.parsed.numRapport}`);
 
   async function addFiles(files) {
@@ -106,7 +108,8 @@ export async function crImport(ctx) {
         <div class="f"><label>Lien Dropbox du PDF (facultatif)</label><input data-url="${b.id}" value="${esc(b.pdfUrl || '')}" placeholder="https://www.dropbox.com/…"${b.state === 'fait' ? ' disabled' : ''}></div>
       </div>
       ${p.observations.length ? `<div style="overflow:auto"><table><thead><tr><th>N°</th><th>Localisation / point</th><th>Constat / préconisation</th><th>1er signalement</th><th>Suivi</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Aucune observation : le rapport sera enregistré comme conforme.</p>'}
-      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(b.msg || (!b.client ? 'Choisis le site pour pouvoir enregistrer.' : pendingDoubt(b) ? 'Tranche les observations « À confirmer ».' : ''))}</small>
+      ${p.observations.length && b.state === 'pret' ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-relu="${b.id}"${b.relu ? ' checked' : ''}> J'ai relu chaque observation contre le PDF</label>` : ''}
+      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(b.msg || (!b.client ? 'Choisis le site pour pouvoir enregistrer.' : pendingDoubt(b) ? 'Tranche les observations « À confirmer ».' : !reviewed(b) ? 'Coche « J\'ai relu » après avoir vérifié les observations.' : ''))}</small>
       ${b.state === 'pret' ? `<button class="btn pri" data-save="${b.id}"${ready(b) ? '' : ' disabled'}>${ic('check')}Enregistrer</button>` : ''}</div>
     </div>`;
   }
@@ -134,6 +137,7 @@ export async function crImport(ctx) {
     const byId = (id) => batch.find((x) => x.id === id);
     el.querySelectorAll('[data-site]').forEach((s) => (s.onchange = () => { const b = byId(s.dataset.site); b.client = s.value; b.links = {}; computeMatches(b); draw(); }));
     el.querySelectorAll('[data-url]').forEach((i) => (i.onchange = () => { byId(i.dataset.url).pdfUrl = i.value.trim(); }));
+    el.querySelectorAll('[data-relu]').forEach((c) => (c.onchange = () => { byId(c.dataset.relu).relu = c.checked; draw(); }));
     el.querySelectorAll('[data-same]').forEach((x) => (x.onclick = () => { const [id, n] = x.dataset.same.split(':'); const b = byId(id); const c = b.matches[n].candidate; b.links[n] = { refOrigine: c.refObs, datePremierSignalement: c.datePremierSignalement }; draw(); }));
     el.querySelectorAll('[data-new]').forEach((x) => (x.onclick = () => { const [id, n] = x.dataset.new.split(':'); byId(id).links[n] = null; draw(); }));
     el.querySelectorAll('[data-save]').forEach((x) => (x.onclick = () => save(byId(x.dataset.save))));
