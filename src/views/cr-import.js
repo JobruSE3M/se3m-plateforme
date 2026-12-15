@@ -65,7 +65,10 @@ export async function crImport(ctx) {
         if (p.format === 'inconnu') { b.state = 'inconnu'; b.msg = p.reason; }
         else {
           b.parsed = p;
-          b.client = resolveSite(p.nomRapport, cr.sites) || siteFromPath(b.path, st.sites);
+          // Site = celui affiché en haut (le portail sur lequel on est). Le site lu dans le rapport ne sert qu'à avertir en cas d'écart.
+          const guess = resolveSite(p.nomRapport, cr.sites) || siteFromPath(b.path, st.sites);
+          b.client = st.site || guess;
+          b.siteWarn = guess && st.site && guess !== st.site ? guess : null;
           b.state = dup(b) ? 'fait' : 'pret';
           if (b.state === 'fait') b.msg = 'Déjà importé : ignoré.';
           computeMatches(b);
@@ -145,6 +148,7 @@ export async function crImport(ctx) {
     const pv = prochaineVisite(p);
     return `<div class="card">${head}
       ${p.warnings.map((w) => `<div class="msg warn">${ic('alert')}<div>${esc(w)}</div></div>`).join('')}
+      ${b.siteWarn ? `<div class="msg warn">${ic('alert')}<div>Ce rapport semble être du site « ${esc(b.siteWarn)} », mais tu es sur « ${esc(st.site)} ». Il sera enregistré pour « ${esc(b.client)} » : change le site si ce n'est pas le bon.</div></div>` : ''}
       <div class="row3">
         <div class="f"><label>Organisme</label><input disabled value="${esc(ORGS[p.org])}"></div>
         <div class="f"><label>Type de contrôle</label><input disabled value="${esc(p.typeControle)}"></div>
@@ -190,7 +194,7 @@ export async function crImport(ctx) {
     el.querySelectorAll('[data-relu]').forEach((c) => (c.onchange = () => { byId(c.dataset.relu).relu = c.checked; draw(); }));
     el.querySelectorAll('[data-manual]').forEach((x) => (x.onclick = () => {
       const b = byId(x.dataset.manual);
-      b.manual = true; b.state = 'pret'; b.msg = ''; b.links = {}; b.relu = false;
+      b.manual = true; b.state = 'pret'; b.msg = ''; b.links = {}; b.relu = false; b.client = st.site || b.client;
       b.parsed = { org: '', typeControle: '', numRapport: '', dateVisite: null, dateRapport: null, avisGeneral: '', nomRapport: '', prochaineVisite: null, observations: [], warnings: [] };
       b.matches = {};
       draw();
