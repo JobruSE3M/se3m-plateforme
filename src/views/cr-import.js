@@ -6,6 +6,8 @@ import { parseReport } from '../cr/parse.js';
 import { ORGS, normText, prochaineVisite, obsRef } from '../cr/model.js';
 import { matchObs, resolveSite } from '../cr/match.js';
 import { crFor } from '../cr/session.js';
+import { loadXlsx, readWorkbook } from '../core/xlsx-load.js';
+import { isBvLinkHeaders, parseBvLinkRows } from '../cr/parse-bv-xlsx.js';
 
 let batch = [];   // { id, name, path, state: 'lecture'|'pret'|'inconnu'|'fait'|'erreur', parsed, client, pdfUrl, links, matches, msg }
 
@@ -52,31 +54,64 @@ export async function crImport(ctx) {
   }
   const dup = (b) => cr.rapports.some((r) => r.key === `${b.parsed.org}|${b.parsed.numRapport}`);
 
+  function receive(b, p, client) {
+    b.parsed = p;
+    b.client = client;
+    b.state = dup(b) ? 'fait' : 'pret';
+    if (b.state === 'fait') b.msg = 'Déjà importé : ignoré.';
+    computeMatches(b);
+  }
+
   async function addFiles(files) {
     const pdfs = [...files].filter((f) => /\.pdf$/i.test(f.name));
-    if (!pdfs.length) { toast('Aucun PDF dans la sélection'); return; }
+    const xlsx = [...files].filter((f) => /\.xlsx$/i.test(f.name));
+    if (!pdfs.length && !xlsx.length) { toast('Aucun PDF ni export Excel dans la sélection'); return; }
     const items = pdfs.map((f) => ({ id: Math.random().toString(36).slice(2), name: f.name, path: f.webkitRelativePath || f.name, file: f, state: 'lecture' }));
     batch = [...items, ...batch];
     draw();
+    for (const f of xlsx) await addXlsx(f);
     for (const b of items) {
       try {
         const { lines, hasText } = await pdfToLines(await b.file.arrayBuffer());
         const p = parseReport(lines, { hasText });
         if (p.format === 'inconnu') { b.state = 'inconnu'; b.msg = p.reason; }
         else {
-          b.parsed = p;
           // Site = celui affiché en haut (le portail sur lequel on est). Le site lu dans le rapport ne sert qu'à avertir en cas d'écart.
           const guess = resolveSite(p.nomRapport, cr.sites) || siteFromPath(b.path, st.sites);
-          b.client = st.site || guess;
+          receive(b, p, st.site || guess);
           b.siteWarn = guess && st.site && guess !== st.site ? guess : null;
-          b.state = dup(b) ? 'fait' : 'pret';
-          if (b.state === 'fait') b.msg = 'Déjà importé : ignoré.';
-          computeMatches(b);
         }
       } catch (e) { b.state = 'erreur'; b.msg = e.message; }
       delete b.file;
       draw();
     }
+  }
+
+  /* Export Excel BV Link : un export = plusieurs rapports (un par N° d'intervention), chacun avec son site lu dans la colonne Site. */
+  async function addXlsx(file) {
+    const base = { id: Math.random().toString(36).slice(2), name: file.name, path: file.name };
+    try {
+      const X = await loadXlsx();
+      const wb = await readWorkbook(file);
+      const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null });
+      if (!rows.length || !isBvLinkHeaders(Object.keys(rows[0]))) {
+        batch.unshift({ ...base, state: 'inconnu', msg: 'Excel non reconnu : seuls les exports BV Link (Liste des observations et réserves) sont lus.' });
+        draw();
+        return;
+      }
+      const { reports, skipped } = parseBvLinkRows(rows);
+      const nouveaux = reports.map((p) => {
+        const b = { ...base, id: Math.random().toString(36).slice(2), path: `${file.name} · ${p.numRapport} · ${p.nomRapport}`, state: 'lecture' };
+        receive(b, p, resolveSite(p.nomRapport, cr.sites) || '');
+        if (!b.client) b.msg = `Site « ${p.nomRapport} » introuvable dans les sites GMAO : choisis-le.`;
+        return b;
+      });
+      batch.unshift(...nouveaux);
+      if (skipped) toast(`${skipped} ligne${skipped > 1 ? 's' : ''} écartée${skipped > 1 ? 's' : ''} (KO - Doublon ou ligne vide)`);
+    } catch (e) {
+      batch.unshift({ ...base, state: 'erreur', msg: e.message });
+    }
+    draw();
   }
 
   async function save(b) {
@@ -174,8 +209,8 @@ export async function crImport(ctx) {
     el.innerHTML = `<div class="form" style="max-width:1100px">
       ${w.ok ? '' : `<div class="note">${ic('lock')}${esc(w.why)}</div>`}
       <div class="card" id="drop" style="text-align:center;border-style:dashed">
-        <p>${ic('up', 22)}<br>Glisse ici des rapports PDF (Bureau Veritas, Socotec, Qualiconsult), ou :</p>
-        <label class="btn">${ic('plus')}Choisir des fichiers<input type="file" id="fFiles" accept=".pdf,application/pdf" multiple hidden></label>
+        <p>${ic('up', 22)}<br>Glisse ici des rapports PDF (Bureau Veritas, Socotec, Qualiconsult) ou un export Excel BV Link, ou :</p>
+        <label class="btn">${ic('plus')}Choisir des fichiers<input type="file" id="fFiles" accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden></label>
         <label class="btn">${ic('folder')}Choisir un dossier<input type="file" id="fDir" webkitdirectory multiple hidden></label>
         <p class="muted"><small>Les PDF restent sur ton PC : ils sont lus dans le navigateur, seules les données sont enregistrées. Un rapport déjà importé est ignoré.</small></p>
       </div>

@@ -56,7 +56,7 @@ export function createCrStore(graph, store) {
       const row = {
         ...o, rapportKey: key, client, org: parsed.org, typeControle: parsed.typeControle,
         refOrigine: link.refOrigine || '', datePremierSignalement: link.datePremierSignalement || o.datePremierSignalement,
-        recurrente: !!(link.refOrigine || o.dejaSignale), statut: 'Ouvert',
+        recurrente: !!(link.refOrigine || o.dejaSignale), statut: o.dateLevee ? 'Levé' : 'Ouvert',
       };
       const r = await graph.createItem(LISTS.crObs.name, obsToSP(row));
       cr.observations.push(obsFromSP(r.id, obsToSP(row)));
