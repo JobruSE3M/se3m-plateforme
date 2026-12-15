@@ -24,7 +24,10 @@ export const SE3M_LIGNES = [
    observations : réserves levées à attester (dans l'ordre affiché)
    signataire : { nom, fonction, image } (image = data URL PNG/JPG de la signature et du cachet)
    date : date de l'attestation (YYYY-MM-DD) */
-export function buildAttestationHtml({ rapport, observations, signataire, date }) {
+export function buildAttestationHtml({ rapport, observations, signataire, date, logoUrl = '' }) {
+  const logo = logoUrl
+    ? `<img class="logo" src="${esc(logoUrl)}" alt="SE3M">`
+    : '<div class="entete">SE3M</div>';
   const lignes = observations.map((o, i) => `
       <tr><td class="n">${i + 1}</td>
           <td>${esc(o.constat)}</td>
@@ -38,8 +41,10 @@ export function buildAttestationHtml({ rapport, observations, signataire, date }
 <style>
   @page { size: A4; margin: 18mm 20mm 22mm; }
   body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #111; margin: 0; }
-  .lieu { text-align: right; font-family: 'Times New Roman', serif; font-size: 12pt; }
-  .entete { font-weight: 700; color: #1f3d7a; font-size: 14pt; letter-spacing: 1px; margin-bottom: 6px; }
+  .haut { display: flex; justify-content: space-between; align-items: flex-start; }
+  .lieu { text-align: right; font-family: 'Times New Roman', serif; font-size: 12pt; margin-left: auto; }
+  .logo { height: 48px; }
+  .entete { font-weight: 700; color: #1f3d7a; font-size: 14pt; letter-spacing: 1px; }
   .cadre { border: 1px solid #111; text-align: center; padding: 16px 12px; margin: 28px 0 26px; }
   .cadre b { display: block; font-size: 12pt; }
   table { width: 100%; border-collapse: collapse; margin-top: 14px; }
@@ -53,7 +58,7 @@ export function buildAttestationHtml({ rapport, observations, signataire, date }
   .pied { margin-top: 40px; border-top: 1px solid #9b1c2c; padding-top: 6px; font-size: 8pt; color: #1f3d7a; line-height: 1.35; }
 </style></head>
 <body>
-  <div class="lieu">A PUTEAUX, le ${esc(dateLongueFr(date))}</div>
+  <div class="haut">${logo}<div class="lieu">A PUTEAUX, le ${esc(dateLongueFr(date))}</div></div>
   <div class="cadre">
     <b>Attestation de levée de réserve</b>
     <b>Suivant Référence du rapport ${esc(rapport.numRapport || '')}</b>

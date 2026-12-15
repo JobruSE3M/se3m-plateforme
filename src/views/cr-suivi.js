@@ -166,7 +166,8 @@ export async function crSuivi(ctx) {
     if (!sig || !sig.image) { sigOpen = true; toast('Enregistre d\'abord ta signature'); draw(); return; }
     const chosen = x.obs.filter((o) => attestable(o) && sel.has(o.id));
     if (!chosen.length) { toast('Coche au moins une réserve levée'); return; }
-    const html = buildAttestationHtml({ rapport: x.r, observations: chosen, signataire: sig, date: today() });
+    const logoUrl = new URL('attestation/logo-se3m.png', document.baseURI).href;
+    const html = buildAttestationHtml({ rapport: x.r, observations: chosen, signataire: sig, date: today(), logoUrl });
     const w = window.open('', '_blank');
     if (!w) { toast('Autorise les fenêtres pop-up pour afficher l\'attestation'); return; }
     w.document.open();
