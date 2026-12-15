@@ -145,7 +145,7 @@ export async function crSuivi(ctx) {
       if (!image) { toast('Charge l\'image de la signature et du cachet'); return; }
       sig = { nom, fonction, image };
       await saveSignature(st.email, sig);
-      sigOpen = false;
+      sigOpen = true; // le panneau reste ouvert pour voir la signature enregistrée
       toast('Signature enregistrée sur cet appareil');
     } catch (e) { toast(e.message); }
     draw();
