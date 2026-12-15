@@ -186,10 +186,10 @@ export async function crImport(ctx) {
       ${b.siteWarn ? `<div class="msg warn">${ic('alert')}<div>Ce rapport semble être du site « ${esc(b.siteWarn)} », mais tu es sur « ${esc(st.site)} ». Il sera enregistré pour « ${esc(b.client)} » : change le site si ce n'est pas le bon.</div></div>` : ''}
       <div class="row3">
         <div class="f"><label>Organisme</label><input disabled value="${esc(ORGS[p.org])}"></div>
-        <div class="f"><label>Type de contrôle</label><input disabled value="${esc(p.typeControle)}"></div>
-        <div class="f"><label>N° rapport</label><input disabled value="${esc(p.numRapport)}"></div>
-        <div class="f"><label>Date de visite</label><input disabled value="${frDate(p.dateVisite)}"></div>
-        <div class="f"><label>Avis</label><input disabled value="${esc(p.avisGeneral)}"></div>
+        <div class="f"><label>Type de contrôle</label><input data-m="${b.id}|typeControle" value="${esc(p.typeControle)}"${b.state === 'fait' ? ' disabled' : ''}></div>
+        <div class="f"><label>N° rapport</label><input data-m="${b.id}|numRapport" value="${esc(p.numRapport)}"${b.state === 'fait' ? ' disabled' : ''}></div>
+        <div class="f"><label>Date de visite</label><input type="date" data-m="${b.id}|dateVisite" value="${p.dateVisite || ''}"${b.state === 'fait' ? ' disabled' : ''}></div>
+        <div class="f"><label>Avis</label><select data-m="${b.id}|avisGeneral"${b.state === 'fait' ? ' disabled' : ''}>${AVIS.map((a) => `<option value="${a}"${p.avisGeneral === a ? ' selected' : ''}>${a || 'Choisir…'}</option>`).join('')}</select></div>
         <div class="f"><label>Prochaine visite</label><input disabled value="${frDate(pv) || 'à saisir'}"></div>
       </div>
       <div class="row2">
