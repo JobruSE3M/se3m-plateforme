@@ -17,7 +17,7 @@ export function parseQ18Layout(lines) {
   const iOrg = findIdx(lines, /^\s*Organisme\s*$/);
   const orgBlock = lines.slice(iOrg, iEtab > 0 ? iEtab : iOrg + 8).join(' ');
   const org = /BUREAU VERITAS/i.test(orgBlock) ? 'BV' : /QUALICONSULT/i.test(orgBlock) ? 'Qualiconsult' : /SOCOTEC/i.test(orgBlock) ? 'Socotec' : 'BV';
-  const dateVisite = parseDateFr((joined.match(/avoir procédé,?\s+(?:le\s+|du\s+)?(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
+  const dateVisite = parseDateFr((joined.match(/avoir procédé,?\s+(?:le\s+)?(?:le\s+|du\s+)?(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
   const dateRapport = parseDateFr((joined.match(/effectuée\s+A\s+[^\n]*?le\s+(\d{2}\/\d{2}\/\d{4})/) || joined.match(/\bA\s+[A-ZÉ ]+\s+le\s+(\d{2}\/\d{2}\/\d{4})/) || [])[1]);
 
   const observations = [];

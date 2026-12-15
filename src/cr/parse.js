@@ -4,6 +4,7 @@ import { parseSocotec } from './parse-socotec.js';
 import { parseQualiconsult } from './parse-qualiconsult.js';
 import { isQ18Layout, parseQ18Layout } from './parse-q18.js';
 import { isAerationLayout, parseAeration } from './parse-aeration.js';
+import { isRvreChLayout, parseRvreCh } from './parse-rvre-ch.js';
 
 const PARSERS = { BV: parseBV, Socotec: parseSocotec, Qualiconsult: parseQualiconsult };
 
@@ -20,6 +21,10 @@ export function parseReport(lines, { hasText = true } = {}) {
   if (isQ18Layout(lines)) {
     const q = parseQ18Layout(lines);
     return q.numRapport && q.dateVisite ? q : { format: 'inconnu', reason: 'Modèle Q18 non reconnu (n° de rapport ou date de visite introuvable)' };
+  }
+  if (isRvreChLayout(lines)) {
+    const r = parseRvreCh(lines);
+    return r.numRapport ? r : { format: 'inconnu', reason: 'Modèle RVRE CH non reconnu (référence introuvable)' };
   }
   if (isAerationLayout(lines)) {
     const a = parseAeration(lines);
