@@ -41,6 +41,17 @@ export function parseQ18Layout(lines) {
   }
   flush();
 
+  // Modèle Socotec : pas de « Code Obs. », les points sont lignes « JJ/MM/AAAA : texte » sous « Observations ».
+  if (!observations.length && org === 'Socotec') {
+    const iObs = findIdx(lines, /^\s*Observations\s/);
+    for (let i = Math.max(iObs, 0); i < lines.length && iObs >= 0; i++) {
+      const m = lines[i].match(/^\s*(\d{2}\/\d{2}\/\d{4})\s*:\s*(.+)$/);
+      if (!m) continue;
+      const n = observations.length + 1;
+      observations.push({ n, codeObs: null, refObs: obsRef(org, numRapport, n), localisation: '', pointVerifie: '', constat: clean(m[2]), preconisation: '', datePremierSignalement: parseDateFr(m[1]), dejaSignale: null });
+    }
+  }
+
   return {
     org, nomRapport: clean(nomRapport), typeControle: 'Électricité (Q18)', numRapport, dateVisite, dateRapport,
     avisGeneral: observations.length ? 'Non satisfaisant' : 'Satisfaisant', prochaineVisite: null, observations, warnings: [],

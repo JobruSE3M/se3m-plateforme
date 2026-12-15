@@ -25,6 +25,56 @@ export function missionEnd(lines) {
   return m ? (m[2] || m[1]) : '';
 }
 
+/* Autres mises en page Socotec (moyens de secours, SSI, désenfumage triennal) : le N° d'observation est un
+   nombre calé à droite en fin de ligne ; le texte de l'observation suit sur les lignes suivantes. */
+const NUM_RIGHT = /^(.*?\S)\s+(\d{1,2})\s*$/;   // numéro en fin de ligne, après du texte (colonne N°)
+const NUM_ALONE = /^\s{60,}(\d{1,2})\s*$/;      // numéro seul, calé à droite
+const NUM_STOP = /^\s*(III\s+ANNEXE|IV\s+ANNEXE|4\.\s+(SYNTHESE|NATURE)|8\.\s+ANNEXE)/;
+const NUM_NOISE = /^\s*(Affaire n°|Nature de la mission|Lieu de vérification|\d+\/\d+\s*$|Parties ou éléments non vérifiés|N°\s*$|Observation\s*$)|^\f$|^\s*$/;
+
+export function numberedObservations(lines, numRapport) {
+  const iSection = lines.findIndex((l) => /^\s*(II VERIFICATION DES INSTALLATIONS|3\. OBSERVATIONS SUR LES ELEMENTS VERIFIES)\s*$/.test(l));
+  if (iSection < 0) return [];
+  // Les tableaux commencent à l'entête « Localisation » (avant, ce sont des descriptions avec des chiffres).
+  const iStart = lines.findIndex((l, i) => i > iSection && /^\s*Localisation\b/.test(l));
+  if (iStart < 0) return [];
+  const out = [];
+  let cur = null;
+  const flush = () => { if (cur) { cur.constat = clean(cur.text.join(' ')); out.push(cur); cur = null; } };
+  for (let i = iStart + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (NUM_STOP.test(l)) break;
+    const m = l.match(NUM_RIGHT) || l.match(NUM_ALONE);
+    const num = m && Number(m[m.length - 1]);
+    if (m && num > 0 && !/\d+\/\d+/.test(l)) { flush(); cur = { n: num, codeObs: null, text: [] }; continue; }
+    if (cur && !NUM_NOISE.test(l)) cur.text.push(l.trim());
+  }
+  flush();
+  return out.map((o) => ({
+    n: o.n, codeObs: null, refObs: obsRef('Socotec', numRapport, o.n), localisation: '', pointVerifie: '',
+    constat: o.constat, preconisation: '', datePremierSignalement: null, dejaSignale: null,
+  }));
+}
+
+/* Rapport électrique R.4226-16 (chapitre I) : « 2 16/12/2025 : texte » ; la date est celle du premier signalement
+   (ou la date de fin d'intervention pour une observation nouvelle). */
+export function electricObservations(lines, numRapport) {
+  const out = [];
+  const seen = new Set();
+  for (const l of lines) {
+    const m = l.match(/^\s*(\d{1,2})\s+(\d{2}\/\d{2}\/\d{4})\s*:\s*(.+)$/);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (seen.has(n)) continue;
+    seen.add(n);
+    out.push({
+      n, codeObs: null, refObs: obsRef('Socotec', numRapport, n), localisation: '', pointVerifie: '',
+      constat: clean(m[3]), preconisation: '', datePremierSignalement: parseDateFr(m[2]), dejaSignale: null,
+    });
+  }
+  return out;
+}
+
 export function parseSocotec(lines) {
   const warnings = [];
   const numRapport = after(lines, /N° du rapport\s*:/);
@@ -68,6 +118,8 @@ export function parseSocotec(lines) {
     if (cur) cur.text.push(clean(l));
   }
   flush();
+  if (observations.length === 0) observations.push(...numberedObservations(lines, numRapport));
+  if (observations.length === 0) observations.push(...electricObservations(lines, numRapport));
 
   return {
     org: 'Socotec',
