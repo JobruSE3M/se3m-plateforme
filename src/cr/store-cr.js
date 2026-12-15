@@ -68,9 +68,8 @@ export function createCrStore(graph, store) {
   async function updateObs(obsId, patch) {
     const o = cr.observations.find((x) => x.id === obsId);
     if (!o) throw new WriteError('Observation introuvable');
-    const c = store.canWrite(o.client);
+    const c = store.canWrite(o.client, 'cr');
     if (!c.ok) throw new WriteError(c.why);
-    if (store.role !== 'admin') throw new WriteError('Mise à jour réservée aux admins.');
     const next = { ...o, ...patch };
     if (next.statut === 'Levé' && !next.dateLevee) next.dateLevee = today();
     if (next.statut !== 'Levé') next.dateLevee = '';

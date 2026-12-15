@@ -66,7 +66,7 @@ export function defaultRights(role) {
   return Object.fromEntries(list.map((r) => [r, defaultReadOnly(role, r) ? 'r' : 'w']));
 }
 function defaultReadOnly(role, route) {
-  if (isRs(role)) return !['site:plan', 'site:sst', 'site:stock', 'site:tasks'].includes(route); // le RS gère son stock (Joe 11/12)
+  if (isRs(role)) return !['site:plan', 'site:sst', 'site:stock', 'site:tasks', 'cr:suivi'].includes(route); // le RS gère son stock (Joe 11/12) ; RA/RS mettent à jour l'état des réserves (Joe 15/12)
   return route.startsWith('data:');
 }
 
@@ -106,6 +106,7 @@ export function canWriteKind(role, kind, custom) {
   const r = rightsFor(role, custom);
   if (kind === 'stock') return r['site:stock'] === 'w';
   if (kind === 'task') return r['site:tasks'] === 'w';
+  if (kind === 'cr') return r['cr:suivi'] === 'w'; // état et devis des réserves (Suivi des contrôles)
   return kind === 'planning' ? r['site:plan'] === 'w' || r['site:sst'] === 'w' : r['site:new'] === 'w' || r['data:hist'] === 'w';
 }
 

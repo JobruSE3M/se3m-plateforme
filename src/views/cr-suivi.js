@@ -23,7 +23,7 @@ const attestable = (o) => o.statut === 'Levé' && !o.reprise;
 export async function crSuivi(ctx) {
   const { store, st, el, toast, graph, route } = ctx;
   const crs = crFor(graph, store);
-  const ro = readOnly(store.role, route) || store.role !== 'admin';
+  const ro = readOnly(store.role, route, store.rights);
   const peutAttester = ['ra', 'admin'].includes(store.role);
   el.innerHTML = '<div class="sk"></div><div class="sk"></div>';
   try { await crs.loadCR(); } catch (e) {
