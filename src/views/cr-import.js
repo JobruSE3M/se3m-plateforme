@@ -41,7 +41,9 @@ export async function crImport(ctx) {
   const reviewed = (b) => !b.parsed || !b.parsed.observations.length || !!b.relu;
   // Saisie manuelle : organisme, numéro et date de visite obligatoires avant l'enregistrement.
   // Le type de contrôle est obligatoire : il fixe la périodicité (prochaine visite) et le rapprochement des observations.
-  const manualOk = (b) => !b.manual || !!(b.parsed.org && b.parsed.typeControle && b.parsed.numRapport && b.parsed.dateVisite);
+  // Un rapport déjà enregistré (même organisme et même N°) ne peut pas être ressaisi.
+  const dupManual = (b) => !!(b.manual && b.parsed.org && b.parsed.numRapport && cr.rapports.some((r) => r.key === `${b.parsed.org}|${b.parsed.numRapport}`));
+  const manualOk = (b) => !b.manual || !!(b.parsed.org && b.parsed.typeControle && b.parsed.numRapport && b.parsed.dateVisite && !dupManual(b));
   const ready = (b) => b.state === 'pret' && b.client && !pendingDoubt(b) && reviewed(b) && manualOk(b);
 
   function refreshRefs(b) {
@@ -120,7 +122,7 @@ export async function crImport(ctx) {
       ${p.observations.length ? `<div style="overflow:auto"><table><thead><tr><th>N°</th><th>Localisation / point</th><th>Constat</th><th>1er signalement</th><th></th></tr></thead><tbody>${obsRows}</tbody></table></div>` : '<p class="muted">Aucune observation : le rapport sera enregistré comme conforme.</p>'}
       <button class="btn" data-madd="${b.id}">${ic('plus')}Ajouter une observation</button>
       ${p.observations.length ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-relu="${b.id}"${b.relu ? ' checked' : ''}> J'ai relu chaque observation contre le PDF</label>` : ''}
-      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(!b.client ? 'Choisis le site pour pouvoir enregistrer.' : !manualOk(b) ? 'Organisme, type de contrôle, N° de rapport et date de visite sont obligatoires.' : !reviewed(b) ? 'Coche « J\'ai relu » après avoir saisi les observations.' : '')}</small>
+      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(!b.client ? 'Choisis le site pour pouvoir enregistrer.' : dupManual(b) ? 'Ce rapport (même organisme et même N°) est déjà enregistré.' : !manualOk(b) ? 'Organisme, type de contrôle, N° de rapport et date de visite sont obligatoires.' : !reviewed(b) ? 'Coche « J\'ai relu » après avoir saisi les observations.' : '')}</small>
       <button class="btn pri" data-save="${b.id}"${ready(b) ? '' : ' disabled'}>${ic('check')}Enregistrer</button></div>
     </div>`;
   }
