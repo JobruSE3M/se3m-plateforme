@@ -154,5 +154,23 @@ rep("</style>\n\n</body>", """#printAll{display:none}
 </style>
 
 </body>""")
+# ---------- fonctions du premier outil (scripts/editor-plus.js) ----------
+rep("if(b.src)LIVE.fill(b,st.per,FP(b));", "if(b.src&&b.mode!=='manual')fillBlock(b);")
+i = s.index(" else if(b.type==='kpi'){const r="); j = s.index(" else if(b.type==='chart')inner=tt+")
+s = s[:i] + " else if(b.type==='kpi')inner=kpiHTML(b);\n else if(b.type==='table')inner=tt+tableHTML(b);\n" + s[j:]
+rep("function chartOpt(b){", "function chartOptBase(b){")
+rep("c.setOption(chartOpt(b));CH[b.id]=c", "c.setOption(chartOpt(b));CH[b.id]=c;wireChart(b,c)")
+rep("const all=[...c,...d];", "const all=[...c,...d,...levelCols(b.src).filter(x=>!d.includes(x))];")
+i = s.index("<label class=\"chk\"><input type=\"checkbox\"> Figer"); j = s.index("<label class=\"chk\"><input type=\"checkbox\" data-set=\"footer\"")
+s = s[:i] + "\x24{cumulUI()}\n " + s[j:]
+rep("data-toast=\"Images allégées\"", "data-act=\"shrink\"")
+rep("data-toast=\"Suppression d'une config : dans SharePoint (GS_StudioConfigs)\"", "data-act=\"delcfg\"")
+rep(">Créer le rapport</button>", ">Repartir du modèle SE3M</button>")
+rep(">Réinitialiser la maquette</button>", ">Repartir du modèle SE3M</button>")
+rep("data-toast=\"Envoi GMAO : menu Données › Envoi GMAO de la plateforme\"", "data-act=\"envoi\"")
+rep("data-toast=\"Déconnexion : depuis la plateforme (menu du compte)\"", "data-act=\"logout\"")
+rep("</style>\n\n</body>", ".tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}body.preview .ch{cursor:pointer}\n</style>\n\n</body>")
+PLUS = (pathlib.Path(__file__).resolve().parent / 'editor-plus.js').read_text(encoding='utf-8')
+rep("\nboot();\n", "\n" + PLUS + "\nboot();\n")
 OUT.write_text(s, encoding='utf-8')
 print('OK', OUT, len(s))

@@ -31,22 +31,33 @@
   const site = q.get('site') || (HOST && HOST.site) || '';
   const shortSite = String(site).replace(/\s*-\s*\d{3,6}\s*$/, '').trim();
   const code = (/(\d{3,6})\s*$/.exec(site) || [])[1] || '';
-  const today = new Date(), Y = today.getFullYear(), M = today.getMonth();
   const mEnd = (y, m) => new Date(y, m + 1, 0);
-  const PER = {};
-  { const p = new Date(Y, M - 1, 1); PER.prev = ['Mois précédent (auto)', `${MOISL[p.getMonth()]} ${p.getFullYear()}`, p, mEnd(p.getFullYear(), p.getMonth())]; }
-  PER.cur = ['Mois en cours', `${MOISL[M]} ${Y}`, new Date(Y, M, 1), mEnd(Y, M)];
-  { const q0 = Math.floor(M / 3) - 1, y = q0 < 0 ? Y - 1 : Y, qq = (q0 + 4) % 4; PER.q = ['Trimestre précédent', `T${qq + 1} ${y}`, new Date(y, qq * 3, 1), mEnd(y, qq * 3 + 2)]; }
-  PER.y = ['Année précédente', String(Y - 1), new Date(Y - 1, 0, 1), new Date(Y - 1, 11, 31)];
-  PER.all = ['Toutes les données', 'toutes périodes', null, null];
-  Object.values(PER).forEach((p) => { p.splice(2, 0, p[2] ? `${fd(p[2])} → ${fd(p[3])}` : 'toutes les données'); });
+  const PER = {}, opts = { formats: {}, cumStart: 0 };
+  let today = new Date();
+  function computePer(ref) {
+    today = ref;
+    const Y = ref.getFullYear(), M = ref.getMonth();
+    { const p = new Date(Y, M - 1, 1); PER.prev = ['Mois précédent (auto)', `${MOISL[p.getMonth()]} ${p.getFullYear()}`, p, mEnd(p.getFullYear(), p.getMonth())]; }
+    PER.cur = ['Mois en cours', `${MOISL[M]} ${Y}`, new Date(Y, M, 1), mEnd(Y, M)];
+    { const q0 = Math.floor(M / 3) - 1, y = q0 < 0 ? Y - 1 : Y, qq = (q0 + 4) % 4; PER.q = ['Trimestre précédent', `T${qq + 1} ${y}`, new Date(y, qq * 3, 1), mEnd(y, qq * 3 + 2)]; }
+    PER.y = ['Année précédente', String(Y - 1), new Date(Y - 1, 0, 1), new Date(Y - 1, 11, 31)];
+    PER.all = ['Toutes les données', 'toutes périodes', null, null];
+    Object.values(PER).forEach((p) => { p.splice(2, 0, p[2] ? `${fd(p[2])} → ${fd(p[3])}` : 'toutes les données'); });
+  }
+  computePer(new Date());
+  function setOptions(R) {
+    opts.formats = (R && R.formats) || {};
+    opts.cumStart = +((R && R.cumStart) || 0);
+    computePer((R && R.refDate && pdate(R.refDate)) || new Date());
+  }
   /* PER[k] = [libellé, nom, texte plage, début, fin] */
   const endOf = (per) => PER[per][4] || today;
-  const cumulTxt = (per) => { const e = endOf(per); return `01/01/${e.getFullYear()} → ${fd(e)}`; };
+  const cumulFrom = (e) => new Date(e.getFullYear() - (opts.cumStart > e.getMonth() ? 1 : 0), opts.cumStart, 1);
+  const cumulTxt = (per) => { const e = endOf(per); return `${fd(cumulFrom(e))} → ${fd(e)}`; };
   function rangeOf(per, range, shift = 0) {
     const p = PER[per]; let a = p[3], b = p[4];
     if (range === 'all') return [null, null];
-    if (range === 'cumul') { b = endOf(per); a = new Date(b.getFullYear(), 0, 1); }
+    if (range === 'cumul') { b = endOf(per); a = cumulFrom(b); }
     if (!a) return [null, null];
     if (shift) { a = new Date(a.getFullYear() + shift, a.getMonth(), a.getDate()); b = new Date(b.getFullYear() + shift, b.getMonth(), b.getDate()); }
     return [a, b];
@@ -147,28 +158,72 @@
     const [a, z] = rangeOf(per, b.range, shift), dc = SRC[n].date;
     const wh = Array.isArray(b.where) ? b.where : String(b.where || '').split('\n');
     const conds = [...(pageFilters || []), ...wh].filter((x) => String(x).trim()).map(cond);
-    return (DATA[n] || []).filter((r) => { const d = r[dc]; if (a && (!d || d < a || d > z)) return false; return conds.every((f) => f(r)); });
+    return (DATA[n] || []).filter((r) => { const d = r[dc]; if (a && dc && (!d || d < a || d > z)) return false; return conds.every((f) => f(r)); });
   }
   const agg = (rows, a, col) => { if (!a || a === 'count') return rows.length; const v = rows.map((r) => num(get(r, col))).filter((x) => x != null); const s = v.reduce((t, x) => t + x, 0); return a === 'avg' ? (v.length ? s / v.length : 0) : s; };
   function groups(rows, col) { const m = new Map(); rows.forEach((r) => { const k = String(show(get(r, col)) || '∅'); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return m; }
 
-  /* ---------- calcul d'un bloc (écrit rows / data / x / series / value) ---------- */
-  function fill(b, per, pageFilters) {
-    if (!b.src || !SRC[b.src]) return;
+  /* ---------- filtrage au clic, seuils, formats ---------- */
+  const keyOf = (r, col) => String(show(get(r, col)) || '∅');
+  const pred = (col, keys) => (r) => keys.includes(keyOf(r, col));
+  function ruleColor(rules, v) {
+    if (v == null || isNaN(v)) return '';
+    const hit = (rules || []).find((r) => r.op === '<' ? v < +r.v : r.op === '<=' ? v <= +r.v : r.op === '>' ? v > +r.v : r.op === '>=' ? v >= +r.v : r.op === 'between' ? v >= +r.v && v <= +r.v2 : false);
+    return hit ? hit.color : '';
+  }
+  function fmtCell(v, f, b) {
+    if (!f) return show(v, b);
+    if (v == null || v === '') return '';
+    if (f === 'date') { const d = pdate(v); return d ? fd(d) : String(v); }
+    const n = typeof v === 'number' ? v : num(v);
+    if (f === 'text' || n == null) return String(show(v));
+    return fr(n, 2) + (f === 'eur' ? ' €' : f === 'pct' ? ' %' : f === 'dur' ? ' h' : '');
+  }
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const cumulate = (v) => { let t = 0; return v.map((x) => round2(t += x)); };
+  const cmpRaw = (x, y) => (typeof x === 'number' && typeof y === 'number') || (isDate(x) && isDate(y)) ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'fr', { numeric: true });
+
+  function table(b, rows, mark) {
+    const cols = b.cols && b.cols.length ? b.cols : (b.cols = colsOf(b.src));
+    const formats = opts.formats[b.src] || {}, cell = (c, v) => (c === 'Nombre' ? String(v) : fmtCell(v, formats[c], b));
+    let out = cols, list;
+    if (b.groupBy || cols.includes('Nombre')) {
+      const keys = b.groupBy ? [b.groupBy, b.groupBy2].filter(Boolean) : cols.filter((c) => c !== 'Nombre');
+      const sums = b.groupBy ? cols.filter((c) => !keys.includes(c) && c !== 'Nombre' && (DATA[b.src] || []).some((r) => typeof get(r, c) === 'number')) : [];
+      if (b.groupBy) out = [...keys, ...sums, ...(b.addCount || cols.includes('Nombre') ? ['Nombre'] : [])];
+      const m = new Map();
+      rows.forEach((r) => { const id = JSON.stringify(keys.map((c) => show(get(r, c)))); if (!m.has(id)) m.set(id, []); m.get(id).push(r); });
+      list = [...m.values()].map((rs) => {
+        const raw = { Nombre: rs.length };
+        keys.forEach((c) => { raw[c] = get(rs[0], c); });
+        sums.forEach((c) => { raw[c] = round2(agg(rs, b.agg || 'sum', c)); });
+        return { raw, mark: !mark || rs.some(mark) };
+      });
+      if (!b.sortCol) list.sort(b.groupBy ? (x, y) => cmpRaw(x.raw[keys[0]], y.raw[keys[0]]) : (x, y) => y.raw.Nombre - x.raw.Nombre);
+    } else {
+      const dc = SRC[b.src].date;
+      list = rows.slice().sort((x, y) => (y[dc] || 0) - (x[dc] || 0)).map((r) => ({ raw: Object.fromEntries([...cols, b.sortCol].filter(Boolean).map((c) => [c, get(r, c)])), mark: !mark || mark(r) }));
+    }
+    if (b.sortCol) list.sort((x, y) => cmpRaw(x.raw[b.sortCol], y.raw[b.sortCol]) * (b.sortDir === 'desc' ? -1 : 1));
+    b.outCols = out;
+    b.rows = list.map((l) => out.map((c) => cell(c, l.raw[c])));
+    if (mark) b.marks = list.map((l) => l.mark); else delete b.marks;
+  }
+
+  /* ---------- calcul d'un bloc (écrit rows / data / x / series / value) ----------
+     sel = sélection d'un graphique cliqué : { src, from, pred } ; elle agit sur les autres blocs de la même source. */
+  function fill(b, per, pageFilters, sel) {
+    if (b.mode === 'manual' || !b.src || !SRC[b.src]) return;
     const rows = rowsFor(b, per, pageFilters);
-    if (b.type === 'table') {
-      const cols = b.cols && b.cols.length ? b.cols : (b.cols = colsOf(b.src));
-      if (cols.includes('Nombre')) {
-        const keys = cols.filter((c) => c !== 'Nombre'), m = new Map();
-        rows.forEach((r) => { const k = keys.map((c) => show(get(r, c))); const id = JSON.stringify(k); m.set(id, (m.get(id) || 0) + 1); });
-        b.rows = [...m].sort((x, y) => y[1] - x[1]).map(([k, n]) => { const v = JSON.parse(k); return cols.map((c) => c === 'Nombre' ? String(n) : v[keys.indexOf(c)]); });
-      } else {
-        const dc = SRC[b.src].date;
-        b.rows = rows.slice().sort((x, y) => (y[dc] || 0) - (x[dc] || 0)).map((r) => cols.map((c) => show(get(r, c), b)));
-      }
+    const mark = sel && sel.src === b.src && sel.from !== b.id ? sel.pred : null;
+    if (b.type === 'table') table(b, rows, mark);
+    else if (b.type === 'chart' && b.kind === 'gauge') {
+      b.gval = round2(agg(mark ? rows.filter(mark) : rows, b.agg || 'sum', b.val));
     } else if (b.type === 'chart' && b.kind === 'pie') {
-      const col = b.cat || colsOf(b.src)[0];
-      b.data = [...groups(rows, col)].map(([k, rs]) => [k, Math.round(agg(rs, b.val ? (b.agg === 'count' ? 'count' : b.agg || 'sum') : 'count', b.val === 'm' ? 'Montant HT' : b.val) * 100) / 100]).filter((x) => x[1]);
+      const col = b.cat || colsOf(b.src)[0], val = b.val === 'm' ? 'Montant HT' : b.val;
+      const how = b.val ? (b.agg === 'count' ? 'count' : b.agg || 'sum') : 'count';
+      b.data = [...groups(rows, col)].map(([k, rs]) => [k, round2(agg(rs, how, val))]).filter((x) => x[1]);
+      if (mark) { const g = groups(rows.filter(mark), col); b.hl = Object.fromEntries(b.data.map(([k]) => [k, round2(agg(g.get(k) || [], how, val))])); } else delete b.hl;
     } else if (b.type === 'chart') {
       const col = b.xcol || colsOf(b.src)[0];
       const byMonth = /\(mois\)$/.test(col) || (b.gran === 'm' && isDate((DATA[b.src][0] || {})[col]));
@@ -179,24 +234,49 @@
       const g0 = groups(rows, xc);
       if (!byMonth) { keys = [...g0.keys()]; const s0 = series[0]; keys.sort(b.sort === 'alpha' ? (x, y) => x.localeCompare(y, 'fr') : (x, y) => agg(g0.get(y), s0.agg, s0.col) - agg(g0.get(x), s0.agg, s0.col)); }
       series.forEach((s) => {
-        let g = g0;
-        if (s.n1) { g = groups(rowsFor(b, per, pageFilters, -1), xc); if (byMonth) { const sh = new Map(); g.forEach((v, k) => { const [y, m] = k.split('-'); sh.set(`${+y + 1}-${m}`, v); }); g = sh; } }
-        s.data = keys.map((k) => Math.round(agg(g.get(k) || [], s.agg, s.col) * 100) / 100);
+        const shift = s.n1 ? -1 : -(+s.cmp || 0);
+        let base = rows;
+        if (shift) base = rowsFor(b, per, pageFilters, shift);
+        const values = (list) => {
+          let g = groups(list, xc);
+          if (shift && byMonth) g = new Map([...g].map(([k, v]) => { const [y, m] = k.split('-'); return [`${+y - shift}-${m}`, v]; }));
+          const v = keys.map((k) => round2(agg(g.get(k) || [], s.agg, s.col)));
+          return s.cum ? cumulate(v) : v;
+        };
+        s.data = values(base);
+        if (mark) s.hl = values(base.filter(mark)); else delete s.hl;
       });
+      b.keys = keys;
       b.x = byMonth ? keys.map(monthLbl) : keys;
     } else if (b.type === 'kpi') {
-      const a = b.agg || 'count'; let v;
-      if (a === 'pct') { const f = cond(b.pct); v = rows.length ? fr(rows.filter(f).length / rows.length * 100) + ' %' : '–'; }
-      else { const x = agg(rows, a, b.col); v = fr(x, a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : ''); }
+      const a = b.agg || 'count', only = (list) => (mark ? list.filter(mark) : list), mine = only(rows); let v;
+      if (a === 'pct') { const f = cond(b.pct); v = mine.length ? fr(mine.filter(f).length / mine.length * 100) + ' %' : '–'; }
+      else { const x = agg(mine, a, b.col); v = fr(x, a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : ''); }
       b.value = v;
-      if (b.cmp === 'n1' || b.cmp === 'n2') { const r1 = rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); }
+      if (mark) b.selected = true; else delete b.selected;
+      if (b.cmp === 'n1' || b.cmp === 'n2') { const r1 = only(rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2)); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); }
     }
   }
   /* rien de calculé dans la config enregistrée */
   function strip(R) {
     const c = JSON.parse(JSON.stringify(R));
-    c.pages.forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (!b.src || !SRC[b.src]) return; delete b.rows; delete b.data; delete b.x; if (b.type === 'kpi') { delete b.value; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => delete s.data); }));
+    c.pages.forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
     return c;
+  }
+
+  /* ---------- fichiers Excel / CSV importés (enregistrés avec le rapport) ---------- */
+  const FILE_MAX = 3000;
+  function parseSheet(grid) {
+    const filled = (grid || []).filter((r) => r && r.some((v) => v != null && v !== ''));
+    const cols = (filled[0] || []).map((c, i) => String(c ?? '').trim() || `Colonne ${i + 1}`);
+    const body = filled.slice(1, FILE_MAX + 1);
+    const dates = cols.filter((c, i) => body.some((r) => isDate(r[i])) && body.every((r) => r[i] == null || r[i] === '' || isDate(r[i])));
+    const rows = body.map((r) => Object.fromEntries(cols.map((c, i) => [c, dates.includes(c) ? (isDate(r[i]) ? `${r[i].getFullYear()}-${pad(r[i].getMonth() + 1)}-${pad(r[i].getDate())}` : '') : (r[i] ?? '')])));
+    return { cols, dates, rows, truncated: filled.length - 1 > FILE_MAX };
+  }
+  function addFile(name, file) {
+    SRC[name] = { file: true, date: file.dates[0] || null, mine: () => true, row: (r) => r };
+    DATA[name] = file.rows.map((r) => Object.fromEntries(file.cols.map((c) => [c, file.dates.includes(c) ? pdate(r[c]) : r[c]])));
   }
 
   /* ---------- plannings ---------- */
@@ -220,10 +300,11 @@
   const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
   async function loadCfg() { if (!q.get('cfg')) return null; try { return await API('configs/' + encodeURIComponent(q.get('cfg'))); } catch (e) { return null; } }
   const saveCfg = (R) => API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
+  const deleteCfg = () => API('configs/' + encodeURIComponent(cfgName), { method: 'DELETE' });
   const configs = () => API('configs').catch(() => []);
   const comments = (per) => API(`comments?rapport=${encodeURIComponent(cfgName)}&periode=${encodeURIComponent(PER[per][1])}`).catch(() => ({}));
   const saveComment = (per, bloc, texte, valide) => API('comments', { method: 'POST', body: JSON.stringify({ rapport: cfgName, periode: PER[per][1], bloc, texte, valide }) });
   const status = () => API('sp/status').catch(() => ({ connected: false }));
 
-  window.LIVE = { HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
+  window.LIVE = { pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
 })();
