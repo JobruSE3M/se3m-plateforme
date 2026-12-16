@@ -2,6 +2,8 @@
    Lit les listes SharePoint du site via window.StudioAPI (webapi.js du studio, jeton de la plateforme),
    calcule les blocs (tableaux, graphiques, KPI, plannings) et enregistre le rapport dans GS_StudioConfigs. */
 (function () {
+  // En-tête : menus déroulants au-dessus de la page et des volets ; SharePoint, Exporter, Enregistrer à droite.
+  document.head.insertAdjacentHTML('beforeend', '<style>header{position:relative;z-index:30}.acts{flex:1 1 auto}.acts [data-pop=spPop],body.rs .acts [data-pop=expPop]{margin-left:auto}#perPop{left:0;right:auto}.pop.g{background:var(--on)}@media(max-width:760px){.acts [data-pop=perPop]{flex:1 1 calc(100% - 100px)}}</style>');
   const API = (p, o) => window.StudioAPI(p, o);
   let HOST = null; try { HOST = window.parent !== window && window.parent.SE3M_HOST; } catch (e) { HOST = null; }
   const q = new URLSearchParams(location.search);
