@@ -3,6 +3,7 @@ import { $, $$, esc, ls, toast } from './dom.js';
 import { ic } from './icons.js';
 import { applyTheme, toggleTheme } from './theme.js';
 import { APPS, can, menuFor, ROLE_LABEL } from '../core/roles.js';
+import { preloadEditor } from '../core/preload.js';
 
 export function createShell({ store, views, demo, onLogout }) {
   const st = store.st;
@@ -64,7 +65,17 @@ export function createShell({ store, views, demo, onLogout }) {
   }
   // liste des sites rafraîchie quand l'Administration ajoute / supprime un site ou change des accès
   window.addEventListener('se3m-sites', siteOptions);
-  $('#site').onchange = (e) => { st.site = e.target.value; ls.set('site', st.site); render(); };
+  $('#site').onchange = (e) => { st.site = e.target.value; ls.set('site', st.site); render(); preloadSoon(); };
+
+  /* rapports lus en avance, quelques secondes après l'écran affiché (ou le changement de site) */
+  let preloadTimer;
+  function preloadSoon() {
+    clearTimeout(preloadTimer);
+    preloadTimer = setTimeout(() => preloadEditor({
+      host: window.SE3M_HOST, site: st.site, allowed: can(store.role, 'rep:edit', store.rights),
+      small: matchMedia('(max-width: 760px)').matches, doc: document, base: import.meta.env.BASE_URL,
+    }), 3000);
+  }
 
   /* ---------- rôles ---------- */
   function applyRole() {
@@ -193,5 +204,6 @@ export function createShell({ store, views, demo, onLogout }) {
   siteOptions();
   applyTheme();
   go(cur.app, cur.v);
+  preloadSoon();
   return { render, go, setSp, get spState() { return spState; } };
 }

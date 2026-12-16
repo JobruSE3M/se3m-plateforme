@@ -15,7 +15,7 @@ function open(host, api, page = {}) {
   return Object.assign(window.LIVE, { toastEl: toast });
 }
 const api = (numero) => async (p) => {
-  if (p === 'rows?list=GS_Devis') return [{ Site: SITE, Numero: numero }];
+  if (p.startsWith('rows?list=GS_Devis&')) return [{ Site: SITE, Numero: numero }];
   return p.startsWith('rows?') ? [] : { plan: {}, sst: {} };
 };
 const never = () => new Promise(() => {});

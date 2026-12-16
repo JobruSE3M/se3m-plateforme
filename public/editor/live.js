@@ -28,7 +28,7 @@
   function isoWeek(date) { const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())); const day = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return [d.getUTCFullYear(), Math.ceil(((d - y0) / 864e5 + 1) / 7)]; }
 
   /* ---------- site et périodes ---------- */
-  const site = (HOST && HOST.site) || q.get('site') || '';
+  const site = q.get('site') || (HOST && HOST.site) || '';
   const shortSite = String(site).replace(/\s*-\s*\d{3,6}\s*$/, '').trim();
   const code = (/(\d{3,6})\s*$/.exec(site) || [])[1] || '';
   const today = new Date(), Y = today.getFullYear(), M = today.getMonth();
@@ -55,10 +55,10 @@
   /* ---------- sources ---------- */
   const yn = (v) => (v === true || /^(oui|true|1|yes)$/i.test(String(v ?? '').trim()) ? 'Oui' : 'Non');
   const SRC = {
-    GS_Devis: { date: 'Date', mine: (f) => String(f.Site || '').trim() === site, row: (f) => ({ 'Numéro': f.Numero || f['Numéro'] || f.Title || '', Objet: f.Objet || '', Statut: f.Statut || '', Date: pdate(f.DateDevis || f.Date), 'Montant HT': num(f.MontantHT ?? f['Montant HT']), 'Type devis': f.Typedevis || f['Type devis'] || '', Client: f.Client || f['Client/Prospect'] || '' }) },
-    GS_Entries: { date: 'Date', mine: (f) => String(f.Client || '').trim() === site, row: (f) => ({ Date: pdate(f.DateDebut), 'Date fin': pdate(f.DateFin), Type: f.EntryType || '', Localisation: f.Localisation || '', 'Opérations': f.Operations || '', Operations: f.Operations || '', Actions: f.Actions || '', Commentaire: f.Commentaire || '', 'Impact énergétique': yn(f.Impact), HeureAppel: f.HeureAppel || '', HeureArrivee: f.HeureArrivee || '', HeureDepart: f.HeureDepart || '', Societe: f.Societe || '', Lot: f.Lot || f.LotTechnique || '', Intervenant: f.Intervenant || '' }) },
-    GS_Gmao_Corr: { date: 'Créé le', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => ({ id: f.Title || '', 'Créé le': pdate(f.CreeLe), 'Catégorie de motif': f.CategorieMotif || '', Motif: f.Motif || '', Localisation: f.Localisation || '', Etat: f.Etat || '', 'Priorité': f.Priorite || '', Demandeur: f.Demandeur || '', 'Équipement': f.Equipement || '', "Durée d'intervention effective": num(f.DureeInterventionEffective) }) },
-    GS_Gmao_Prev: { date: 'Date prévue', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return { id: f.Title || '', Semaine: f.Semaine || '', 'Date prévue': m ? weekMonday(+m[2], +m[1]) : pdate(f.DateRealisation), Etat: f.Etat || '', Gamme: f.NomGamme || '', 'Code gamme': f.CodeGamme || '', Famille: f.Famille || '', Localisation: f.Localisation || '', 'Équipement': f.LibelleEquipement || '', 'Temps prévu': num(f.TempsPrevu), 'Temps réel': num(f.TempsReel), 'Date de réalisation': pdate(f.DateRealisation) }; } },
+    GS_Devis: { col: 'Site', date: 'Date', mine: (f) => String(f.Site || '').trim() === site, row: (f) => ({ 'Numéro': f.Numero || f['Numéro'] || f.Title || '', Objet: f.Objet || '', Statut: f.Statut || '', Date: pdate(f.DateDevis || f.Date), 'Montant HT': num(f.MontantHT ?? f['Montant HT']), 'Type devis': f.Typedevis || f['Type devis'] || '', Client: f.Client || f['Client/Prospect'] || '' }) },
+    GS_Entries: { col: 'Client', date: 'Date', mine: (f) => String(f.Client || '').trim() === site, row: (f) => ({ Date: pdate(f.DateDebut), 'Date fin': pdate(f.DateFin), Type: f.EntryType || '', Localisation: f.Localisation || '', 'Opérations': f.Operations || '', Operations: f.Operations || '', Actions: f.Actions || '', Commentaire: f.Commentaire || '', 'Impact énergétique': yn(f.Impact), HeureAppel: f.HeureAppel || '', HeureArrivee: f.HeureArrivee || '', HeureDepart: f.HeureDepart || '', Societe: f.Societe || '', Lot: f.Lot || f.LotTechnique || '', Intervenant: f.Intervenant || '' }) },
+    GS_Gmao_Corr: { col: 'EnsembleImmobilier', date: 'Créé le', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => ({ id: f.Title || '', 'Créé le': pdate(f.CreeLe), 'Catégorie de motif': f.CategorieMotif || '', Motif: f.Motif || '', Localisation: f.Localisation || '', Etat: f.Etat || '', 'Priorité': f.Priorite || '', Demandeur: f.Demandeur || '', 'Équipement': f.Equipement || '', "Durée d'intervention effective": num(f.DureeInterventionEffective) }) },
+    GS_Gmao_Prev: { col: 'EnsembleImmobilier', date: 'Date prévue', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return { id: f.Title || '', Semaine: f.Semaine || '', 'Date prévue': m ? weekMonday(+m[2], +m[1]) : pdate(f.DateRealisation), Etat: f.Etat || '', Gamme: f.NomGamme || '', 'Code gamme': f.CodeGamme || '', Famille: f.Famille || '', Localisation: f.Localisation || '', 'Équipement': f.LibelleEquipement || '', 'Temps prévu': num(f.TempsPrevu), 'Temps réel': num(f.TempsReel), 'Date de réalisation': pdate(f.DateRealisation) }; } },
   };
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
   const DATA = {}, ERR = {};
@@ -66,8 +66,21 @@
   /* Données gardées dans la plateforme (SE3M_HOST) : à la réouverture, affichage immédiat puis relecture en fond. */
   const keep = HOST ? (HOST.editorCache || (HOST.editorCache = {})) : {};
   const PLANS_PATH = 'sp/plannings?fresh=1';
-  const rowsPath = (n) => 'rows?list=' + encodeURIComponent(n);
-  const read = async (path) => { const d = await API(path); keep[path] = JSON.stringify(d); return d; };
+  const rowsPath = (n) => 'rows?list=' + encodeURIComponent(n) + '&col=' + SRC[n].col + '&site=' + encodeURIComponent(site);
+  /* lecture anticipée (preload.html) : les lectures en cours sont partagées avec l'éditeur ouvert entre-temps */
+  const early = q.has('preload');
+  const fetchText = (path) => API(path).then((d) => JSON.stringify(d));
+  const read = (path) => {
+    const shared = !early && HOST && HOST.editorPreload && HOST.editorPreload[path];
+    const text = shared ? shared.catch(() => fetchText(path)) : fetchText(path);
+    if (early && HOST) {
+      const pending = HOST.editorPreload || (HOST.editorPreload = {});
+      pending[path] = text;
+      const done = () => { delete pending[path]; };
+      text.then(done, done);
+    }
+    return text.then((s) => { keep[path] = s; return JSON.parse(s); });
+  };
   const put = (n, all) => { DATA[n] = all.filter(SRC[n].mine).map(SRC[n].row); delete ERR[n]; };
   const putPlans = (p) => { PLANS = p; };
   async function loadSrc(n) {
@@ -111,7 +124,7 @@
     const known = PARTS.filter((x) => keep[x.path]);
     known.forEach((x) => x.use(JSON.parse(keep[x.path])));
     await Promise.all(PARTS.filter((x) => !known.includes(x)).map((x) => x.get()));
-    if (known.length) { window.LIVE.fresh = refresh(known); window.LIVE.fresh.then(showFresh); }
+    if (known.length && !early) { window.LIVE.fresh = refresh(known); window.LIVE.fresh.then(showFresh); }
   }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);

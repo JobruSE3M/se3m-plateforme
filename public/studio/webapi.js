@@ -61,7 +61,9 @@
   async function req(method, url, body, tries) {
     const tk = await token();
     const full = url.startsWith('http') ? url : C.graphBase + url;
-    const r = await fetch(full, { method, headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const headers = { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' };
+    if (/filter=/i.test(full)) headers.Prefer = 'HonorNonIndexedQueriesWarningMayFailRandomly';  /* filtre sur une colonne non indexée */
+    const r = await fetch(full, { method, headers, body: body ? JSON.stringify(body) : undefined });
     if ((r.status === 429 || r.status === 503) && (tries || 0) < 6) {
       await new Promise(ok => setTimeout(ok, (+r.headers.get('Retry-After') || 2) * 1000));
       return req(method, url, body, (tries || 0) + 1);
@@ -79,10 +81,10 @@
     }
     return st.lists[nom];
   }
-  async function items(nom, select) {
+  async function items(nom, select, filtre) {
     const lid = await listId(nom);
     if (!lid) throw new Error(`Liste « ${nom} » introuvable sur le site SharePoint`);
-    let url = `/sites/${await siteId()}/lists/${lid}/items?$expand=${encodeURIComponent(select ? 'fields($select=' + select + ')' : 'fields')}&$top=999`, out = [];
+    let url = `/sites/${await siteId()}/lists/${lid}/items?$expand=${encodeURIComponent(select ? 'fields($select=' + select + ')' : 'fields')}&$top=999` + (filtre ? '&$filter=' + encodeURIComponent(filtre) : ''), out = [];
     while (url) { const r = await req('GET', url); out = out.concat((r.value || []).map(i => [i.id, i.fields || {}])); url = r['@odata.nextLink']; }
     return out;
   }
@@ -342,8 +344,11 @@
     }
     if (p === 'sp/import') return importList(q.list);
     if (p === 'rows') {  /* éditeur Atelier : lignes brutes, champs sous leur nom affiché quand le nom interne est field_N (listes créées depuis Excel) */
-      const map = {}; (await columns(q.list)).forEach(c => { if (c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
-      return (await items(q.list)).map(([, f]) => Object.fromEntries(Object.entries(f).map(([k, v]) => [map[k] || k, v])));
+      const map = {}, cols = await columns(q.list); cols.forEach(c => { if (c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
+      const col = q.site && cols.find(c => c.name === q.col || c.displayName === q.col);  /* seulement les lignes du site */
+      let lignes = null;
+      if (col) try { lignes = await items(q.list, null, `fields/${col.name} eq '${q.site.replace(/'/g, "''")}'`); } catch (e) { /* refusé (liste > 5000 sans index) : liste entière */ }
+      return (lignes || await items(q.list)).map(([, f]) => Object.fromEntries(Object.entries(f).map(([k, v]) => [map[k] || k, v])));
     }  /* éditeur Atelier : lignes brutes (champs internes) */
     if (p === 'upload') {
       const name = q.name, tb = parseWorkbook(o.body);
