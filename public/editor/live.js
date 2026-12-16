@@ -63,11 +63,56 @@
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
   const DATA = {}, ERR = {};
   let PLANS = { plan: {}, sst: {} };
+  /* Données gardées dans la plateforme (SE3M_HOST) : à la réouverture, affichage immédiat puis relecture en fond. */
+  const keep = HOST ? (HOST.editorCache || (HOST.editorCache = {})) : {};
+  const PLANS_PATH = 'sp/plannings?fresh=1';
+  const rowsPath = (n) => 'rows?list=' + encodeURIComponent(n);
+  const read = async (path) => { const d = await API(path); keep[path] = JSON.stringify(d); return d; };
+  const put = (n, all) => { DATA[n] = all.filter(SRC[n].mine).map(SRC[n].row); delete ERR[n]; };
+  const putPlans = (p) => { PLANS = p; };
   async function loadSrc(n) {
-    try { const all = await API('rows?list=' + encodeURIComponent(n)); const S = SRC[n]; DATA[n] = all.filter(S.mine).map(S.row); delete ERR[n]; }
+    try { put(n, await read(rowsPath(n))); }
     catch (e) { DATA[n] = []; ERR[n] = e.message; }
   }
-  async function load() { await Promise.all([...Object.keys(SRC).map(loadSrc), API('sp/plannings?fresh=1').then((p) => { PLANS = p; }).catch(() => {})]); }
+  const PARTS = [
+    ...Object.keys(SRC).map((n) => ({ path: rowsPath(n), use: (d) => put(n, d), get: () => loadSrc(n) })),
+    { path: PLANS_PATH, use: putPlans, get: () => read(PLANS_PATH).then(putPlans).catch(() => {}) },
+  ];
+  async function refresh(parts) {
+    let changed = false, failed = false;
+    await Promise.all(parts.map(async (x) => {
+      const before = keep[x.path];
+      try { const d = await read(x.path); if (keep[x.path] !== before) { x.use(d); changed = true; } }
+      catch (e) { failed = true; }
+    }));
+    return { changed, failed };
+  }
+  let opened = false, pressed = false;
+  if (document.addEventListener) {
+    document.addEventListener('pointerdown', () => { pressed = true; }, true);
+    document.addEventListener('pointerup', () => { pressed = false; }, true);
+    document.addEventListener('pointercancel', () => { pressed = false; }, true);
+  }
+  /* redessine quand le rapport est prêt et que personne n'est en train de saisir ou de déplacer un bloc.
+     La page n'expose que render (son état est dans un bloc) : tant que le rapport n'est pas prêt, render échoue et on réessaie. */
+  function showFresh(r, tries = 0) {
+    if (!(r.changed || r.failed) || tries > 600) return;
+    const again = () => void setTimeout(() => showFresh(r, tries + 1), 500);
+    const el = document.activeElement;
+    if (pressed || (el && (el.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)))) return again();
+    try { if (r.changed) window.render(); } catch (e) { return again(); }
+    const t = document.getElementById('toast');
+    t.textContent = r.failed ? 'Actualisation impossible : données de la dernière lecture' : 'Données mises à jour';
+    t.classList?.add('on'); setTimeout(() => t.classList?.remove('on'), 2200);
+  }
+  async function load() {
+    if (opened) return void await Promise.all(PARTS.map((x) => x.get()));
+    opened = true;
+    const known = PARTS.filter((x) => keep[x.path]);
+    known.forEach((x) => x.use(JSON.parse(keep[x.path])));
+    await Promise.all(PARTS.filter((x) => !known.includes(x)).map((x) => x.get()));
+    if (known.length) { window.LIVE.fresh = refresh(known); window.LIVE.fresh.then(showFresh); }
+  }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
   function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations')) : Object.keys(SRC[n].row({})); }
