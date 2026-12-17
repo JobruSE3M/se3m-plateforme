@@ -7,6 +7,8 @@
   const API = (p, o) => window.StudioAPI(p, o);
   let HOST = null; try { HOST = window.parent !== window && window.parent.SE3M_HOST; } catch (e) { HOST = null; }
   const q = new URLSearchParams(location.search);
+  // Export présentation : rapport et données figés, embarqués dans le fichier (pas de SharePoint)
+  const SNAP = window.SE3M_SNAPSHOT_TXT ? JSON.parse(window.SE3M_SNAPSHOT_TXT, (k, v) => (v && typeof v === 'object' && '__d' in v ? new Date(v.__d) : v)) : null;
   const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const MOISC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const pad = (n) => String(n).padStart(2, '0');
@@ -129,7 +131,13 @@
     t.textContent = r.failed ? 'Actualisation impossible : données de la dernière lecture' : 'Données mises à jour';
     t.classList?.add('on'); setTimeout(() => t.classList?.remove('on'), 2200);
   }
+  function applySnap() {
+    Object.keys(SNAP.SRC).forEach((n) => { SRC[n] = { ...SNAP.SRC[n], mine: () => true, row: (r) => r }; });
+    Object.keys(SNAP.DATA).forEach((n) => { DATA[n] = SNAP.DATA[n]; });
+    putPlans(SNAP.PLANS);
+  }
   async function load() {
+    if (SNAP) { applySnap(); return; }
     if (opened) return void await Promise.all(PARTS.map((x) => x.get()));
     opened = true;
     const known = PARTS.filter((x) => keep[x.path]);
@@ -298,7 +306,7 @@
 
   /* ---------- configs ---------- */
   const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
-  async function loadCfg() { if (!q.get('cfg')) return null; try { return await API('configs/' + encodeURIComponent(q.get('cfg'))); } catch (e) { return null; } }
+  async function loadCfg() { if (SNAP) return SNAP.R; if (!q.get('cfg')) return null; try { return await API('configs/' + encodeURIComponent(q.get('cfg'))); } catch (e) { return null; } }
   const saveCfg = (R) => API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
   const deleteCfg = () => API('configs/' + encodeURIComponent(cfgName), { method: 'DELETE' });
   const configs = () => API('configs').catch(() => []);
@@ -306,5 +314,11 @@
   const saveComment = (per, bloc, texte, valide) => API('comments', { method: 'POST', body: JSON.stringify({ rapport: cfgName, periode: PER[per][1], bloc, texte, valide }) });
   const status = () => API('sp/status').catch(() => ({ connected: false }));
 
-  window.LIVE = { pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
+  // Photo des données pour l'export présentation (les fonctions ne sont pas copiées, les dates sont gardées)
+  function snapshot() {
+    const meta = {};
+    Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
+    return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName };
+  }
+  window.LIVE = { snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
 })();
