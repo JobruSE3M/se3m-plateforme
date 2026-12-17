@@ -1,7 +1,7 @@
 /* Accueil : salutation, 4 chiffres, « À traiter », Aujourd'hui sur site, Sous-traitants de la semaine. */
 import { esc, frDate, longDate } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { can, isRs } from '../core/roles.js';
+import { can } from '../core/roles.js';
 import { raHome } from './ra-home.js';
 import { teamOn, sstOnWeek, sstOverdue, lowStock, taskOpen, taskLate, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
 
@@ -55,21 +55,17 @@ export async function home(ctx) {
   const sst = sstOnWeek(planningSst[site], today);
 
   // À traiter : passages SST prévus à confirmer, puis actions à prévoir des faits marquants (90 derniers jours)
-  const lim = new Date(today); lim.setDate(lim.getDate() - 90);
-  const limIso = lim.toISOString().slice(0, 10);
   const late = sstOverdue(planningSst[site], today);
-  // RS : pas de faits marquants saisis (ce sont des événements déjà faits), seulement ce qui reste à faire
-  const faits = isRs(role) ? [] : mine.filter((e) => e.type === 'Fait marquant' && e.actions.trim() && e.dateDebut >= limIso).slice(0, 5);
-  // RS : ce qui a été clôturé ces 14 derniers jours sur le site
+  // Même vue pour tous les rôles : pas de faits marquants saisis (déjà faits), seulement ce qui reste à faire
+  // + ce qui a été clôturé ces 14 derniers jours sur le site
   const d14 = new Date(today); d14.setDate(d14.getDate() - 14);
   const d14Iso = d14.toISOString().slice(0, 10);
-  const recent = isRs(role) ? tasks.filter((t) => t.site === site && (t.rs === 'Fait' || t.ra === 'Validée') && String(t.at || '').slice(0, 10) >= d14Iso).slice(0, 5) : [];
+  const recent = tasks.filter((t) => t.site === site && (t.rs === 'Fait' || t.ra === 'Validée') && String(t.at || '').slice(0, 10) >= d14Iso).slice(0, 5);
   const T = [
     ...myTasks.map((t) => ({ u: taskLate(t, today) ? 1 : 0, i: 'check', t: t.title, m: `Suivi · ${t.site}${t.due ? ' · pour le ' + frDate(t.due) : ''} · ${t.rs}`, tag: taskLate(t, today) ? '<span class="tag urg">En retard</span>' : t.prio !== 'Normale' ? `<span class="tag ${t.prio === 'Haute' ? 'urg' : 'neu'}">${t.prio}</span>` : '<span class="tag">Tâche</span>', b: ['Ouvrir', 'site:tasks'] })),
     ...(low.length ? [{ u: 1, i: 'wrench', t: `${low.length} article${low.length > 1 ? 's' : ''} sous le seuil de stock`, m: low.slice(0, 3).map((s) => `${s.article} (${s.qty})`).join(' · ') + (low.length > 3 ? '…' : ''), tag: '<span class="tag urg">Stock</span>', b: ['Stock', 'site:stock'] }] : []),
     ...late.map((x) => ({ u: 1, i: 'wrench', t: `Passage de ${x.name.split(' - ')[0]} non confirmé`, m: `${x.code === 'R' ? 'Replanifié' : 'Prévu'} semaine ${x.week} (du ${String(x.start.getDate()).padStart(2, '0')}/${String(x.start.getMonth() + 1).padStart(2, '0')}) · passer en F ou replanifier`, tag: '<span class="tag urg">En retard</span>', b: ['Planning SST', 'site:sst'] })),
     ...sst.filter((x) => x.code === 'P').map((x) => ({ i: 'wrench', t: 'Confirmer le passage de ' + x.name.split(' - ')[0], m: 'Sous-traitant · prévu cette semaine', tag: '<span class="tag">Prévu</span>', b: ['Planning SST', 'site:sst'] })),
-    ...faits.map((e) =>({ i: 'alert', t: e.actions.length > 80 ? e.actions.slice(0, 80) + '…' : e.actions, m: `Action à prévoir · ${e.localisation || 'site'} · ${frDate(e.dateDebut)}`, tag: '<span class="tag t-fm">Fait marquant</span>', b: ['Voir', 'data:hist'] })),
   ].filter((x) => can(role, x.b[1], store.rights));
 
   el.innerHTML = hello + `
@@ -87,7 +83,7 @@ export async function home(ctx) {
   <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
    <div class="card"><h3>Aujourd'hui sur site<span class="sp"></span>${can(role, 'site:plan', store.rights) ? '<a data-go="site:plan">Planning</a>' : ''}</h3><div class="list">${team.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, PLAN_CODES)}</div>`).join('') || '<p class="muted">Personne de planifié aujourd\'hui.</p>'}</div></div>
    <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span>${can(role, 'site:sst', store.rights) ? '<a data-go="site:sst">Planning SST</a>' : ''}</h3><div class="list">${sst.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, SST_CODES)}</div>`).join('') || '<p class="muted">Aucun passage prévu cette semaine.</p>'}</div></div>
-   ${isRs(role) ? `<div class="card"><h3>Événements récents<span class="sp"></span><small class="muted" style="font-weight:400">14 derniers jours</small></h3><div class="list">${recent.map((t) => `<div class="it"><span>${esc(t.title)}</span><small class="muted">${esc(t.rs === 'Fait' ? 'Fait' : 'Validé par le RA')}</small></div>`).join('') || '<p class="muted">Rien de clôturé ces 14 derniers jours.</p>'}</div></div>` : ''}
+   <div class="card"><h3>Événements récents<span class="sp"></span><small class="muted" style="font-weight:400">14 derniers jours</small></h3><div class="list">${recent.map((t) => `<div class="it"><span>${esc(t.title)}</span><small class="muted">${esc(t.rs === 'Fait' ? 'Fait' : 'Validé par le RA')}</small></div>`).join('') || '<p class="muted">Rien de clôturé ces 14 derniers jours.</p>'}</div></div>
   </div>
  </div>`;
 }
