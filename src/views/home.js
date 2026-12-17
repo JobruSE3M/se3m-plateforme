@@ -80,10 +80,10 @@ export async function home(ctx) {
    ${T.length ? T.map((x) => `<div class="row"><span class="ic${x.u ? ' u' : ''}">${ic(x.i)}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.m)}</small></div>${x.tag}<button class="btn" data-go="${x.b[1]}">${x.b[0]}</button></div>`).join('')
     : '<div class="empty"><b>Rien à traiter</b>Les actions à prévoir des faits marquants et les passages de sous-traitants à confirmer apparaîtront ici.</div>'}
   </div>
+  <div class="card"><h3>Événements récents<span class="sp"></span><small class="muted" style="font-weight:400">14 derniers jours</small></h3><div class="list">${recent.map((t) => `<div class="it"><span>${esc(t.title)}</span><small class="muted">${esc(t.rs === 'Fait' ? 'Fait' : 'Validé par le RA')}</small></div>`).join('') || '<p class="muted">Rien de clôturé ces 14 derniers jours.</p>'}</div></div>
   <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
    <div class="card"><h3>Aujourd'hui sur site<span class="sp"></span>${can(role, 'site:plan', store.rights) ? '<a data-go="site:plan">Planning</a>' : ''}</h3><div class="list">${team.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, PLAN_CODES)}</div>`).join('') || '<p class="muted">Personne de planifié aujourd\'hui.</p>'}</div></div>
    <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span>${can(role, 'site:sst', store.rights) ? '<a data-go="site:sst">Planning SST</a>' : ''}</h3><div class="list">${sst.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, SST_CODES)}</div>`).join('') || '<p class="muted">Aucun passage prévu cette semaine.</p>'}</div></div>
-   <div class="card"><h3>Événements récents<span class="sp"></span><small class="muted" style="font-weight:400">14 derniers jours</small></h3><div class="list">${recent.map((t) => `<div class="it"><span>${esc(t.title)}</span><small class="muted">${esc(t.rs === 'Fait' ? 'Fait' : 'Validé par le RA')}</small></div>`).join('') || '<p class="muted">Rien de clôturé ces 14 derniers jours.</p>'}</div></div>
   </div>
  </div>`;
 }
