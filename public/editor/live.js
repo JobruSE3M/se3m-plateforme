@@ -138,9 +138,6 @@
   }
   async function load() {
     if (SNAP) { applySnap(); return; }
-    await Promise.all([loadRows(), loadSyno()]);
-  }
-  async function loadRows() {
     if (opened) return void await Promise.all(PARTS.map((x) => x.get()));
     opened = true;
     const known = PARTS.filter((x) => keep[x.path]);
@@ -308,25 +305,42 @@
   }
 
   /* ---------- synoptique (calculé et dessiné par la plateforme) ---------- */
-  let synoOk = false;
-  async function loadSyno() {
-    if (SNAP || !HOST || !HOST.synoptic) return;
-    try { await HOST.synoptic.load(); synoOk = true; } catch (e) { synoOk = false; }
+  // Compteurs lus seulement si un rapport contient un bloc Synoptique, sans retarder le reste
+  let synoOk = false, synoFail = false, synoRead = null;
+  function loadSyno() {
+    if (SNAP || !HOST || !HOST.synoptic) return Promise.resolve();
+    return synoRead || (synoRead = HOST.synoptic.load().then(() => { synoOk = true; }, () => { synoFail = true; }));
   }
+  const synoBlocks = (R) => ((R && R.pages) || []).flatMap((p) => p.blocks.filter((b) => b.type === 'syno'));
+  const synoReady = (R) => (synoBlocks(R).length ? loadSyno() : Promise.resolve());
   const synoMsg = (t) => `<div class="hint">${t}</div>`;
   function synoArgs(b, per) {
     const e = endOf(per);
     return { site, energy: b.energy || '', bat: b.bat || 'all', root: b.root || '', period: `${e.getFullYear()}-${pad(e.getMonth() + 1)}-01` };
   }
-  const synoKey = (a) => JSON.stringify([a.energy, a.bat, a.root, a.period]);
+  // export : retrouvé par choix de période, pas par date (le fichier peut être ouvert un autre mois)
+  const synoKey = (a, per) => JSON.stringify([a.energy, a.bat, a.root, per]);
   function syno(b, per) {
-    if (SNAP) return (SNAP.SYNO || {})[synoKey(synoArgs(b, per))] || synoMsg('Réglage non disponible dans l’export.');
-    return synoOk ? HOST.synoptic.svg(synoArgs(b, per)) : synoMsg('Compteurs indisponibles.');
+    if (SNAP) return (SNAP.SYNO || {})[synoKey(synoArgs(b, per), per)] || synoMsg('Réglage non disponible dans l’export.');
+    if (!HOST || !HOST.synoptic || synoFail) return synoMsg('Compteurs indisponibles.');
+    if (!synoOk) { loadSyno().then(() => showFresh({ changed: true })); return synoMsg('Lecture des compteurs…'); }
+    return HOST.synoptic.svg(synoArgs(b, per));
   }
-  const synoOptions = () => (synoOk ? HOST.synoptic.options(site) : { energies: [], bats: [], roots: [] });
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const EN = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR' };
+  /* listes du panneau : [libellé, clé, valeur, options], tout échappé */
+  function synoFields(b) {
+    const o = synoOk ? HOST.synoptic.options(site) : { energies: [], bats: [], roots: [] };
+    const list = (l) => l.map(([v, t]) => [esc(v), esc(t)]);
+    return [
+      ['Énergie', 'energy', esc(b.energy), list([['', 'Automatique'], ...o.energies.map((e) => [e, EN[e] || e])])],
+      ['Bâtiment', 'bat', esc(b.bat || 'all'), list([['all', 'Tous les bâtiments'], ...o.bats.map((x) => [x, x]), ...(o.bats.length ? [['__none__', 'Sans bâtiment']] : [])])],
+      ['Affichage', 'root', esc(b.root), list([['', 'Arbre complet'], ...o.roots.filter((r) => !b.energy || r.energy === b.energy).map((r) => [r.id, r.name + ' et ses sous-compteurs'])])],
+    ];
+  }
   function synoSnap(R) {
     const out = {};
-    ((R && R.pages) || []).forEach((p) => p.blocks.forEach((b) => { if (b.type === 'syno') Object.keys(PER).forEach((per) => { out[synoKey(synoArgs(b, per))] = syno(b, per); }); }));
+    synoBlocks(R).forEach((b) => Object.keys(PER).forEach((per) => { out[synoKey(synoArgs(b, per), per)] = syno(b, per); }));
     return out;
   }
 
@@ -346,5 +360,5 @@
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
     return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { syno, synoOptions, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
+  window.LIVE = { syno, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
 })();

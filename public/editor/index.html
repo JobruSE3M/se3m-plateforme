@@ -424,7 +424,7 @@ data:b=>{let h=F('Titre','title',b.title);
  else if(b.type==='table')h+=S('Source de ce bloc','src',b.src,SRCS)+`<div><div class="k">Colonnes (cocher pour afficher)</div>${b.cols.map(c=>`<label class="chk card" style="margin:3px 0;padding:6px 8px"><input type="checkbox" data-col="${esc(c)}" ${(b.hide||[]).includes(c)?'':'checked'}> ⠿ ${esc(c)}</label>`).join('')}</div>`+F('Nombre de lignes max (vide = toutes)','max',b.max||'','number','min="1"')+FILT(b);
  else if(b.type==='text'||b.type==='com')h=`<label class="f">Texte<textarea data-k="html" rows="5">${esc((b.html||'').replace(/<br>/g,'\n'))}</textarea></label><div class="hint">Jetons : {{mois}}, {{periode}}, {{client}}…</div>`;
  else if(b.type==='image')h+=`<label class="btn" style="justify-content:center">Choisir un fichier (logo…)<input type="file" accept="image/*" data-img="1" hidden></label><div class="hint">Ou Ctrl+V d'une image copiée.</div>`;
- else if(b.type==='syno'){const o=LIVE.synoOptions(),EN={ELECTRICITE:'Électricité',GAZ:'Gaz','CHALEUR/FROID':'Chaud / froid','EAU FROIDE':'Eau froide','EAU INCENDIE':'Eau incendie',ECS:'ECS','FIOUL/GNR':'Fioul / GNR'};h+=S('Énergie','energy',b.energy||'',[['','Automatique'],...o.energies.map(e=>[e,EN[e]||e])])+S('Bâtiment','bat',b.bat||'all',[['all','Tous les bâtiments'],...o.bats.map(x=>[x,x])])+S('Affichage','root',b.root||'',[['','Arbre complet'],...o.roots.filter(r=>!b.energy||r.energy===b.energy).map(r=>[r.id,r.name+' et ses sous-compteurs'])])+`<div class="hint">Liens réglés dans Gestion de site › Synoptique.</div>`}
+ else if(b.type==='syno')h+=LIVE.synoFields(b).map(f=>S(...f)).join('')+`<div class="hint">Liens réglés dans Gestion de site › Synoptique.</div>`;
  else if(b.type==='plan'||b.type==='sst')h+=S('Site du planning','site','e',[['e',LIVE.site]])+`<div class="hint">Lu depuis ${b.type==='sst'?'GS_PlanningSst':'GS_Planning'} (SharePoint).</div>`;
  return h},
 view:b=>{if(b.type==='chart'){if(b.kind==='pie')return C('Donut (trou au centre)','donut',b.donut!==false)+C('Étiquettes de données','labels',b.labels!==false)+S("Contenu de l'étiquette",'pieLabel',b.pieLabel||'',[['','Nom + %'],['pct','% seul'],['val','Valeur seule'],['name','Nom seul'],['nameval','Nom + valeur'],['all','Nom + valeur (%)']])+C('Légende','legend',b.legend===true)+legendPosUI(b)+labelsUI(b)+clientsUI(b);
@@ -754,6 +754,7 @@ async function exportHTML(){
  const keep=st.page,mode=st.mode;st.sel=null;if(mode!=='preview')setMode('preview');
  toast('Préparation de la présentation…');
  try{
+  await LIVE.synoReady(R);
   const snap={...LIVE.snapshot(R),R:JSON.parse(JSON.stringify(R))};
   const json=JSON.stringify(snap,function(k,v){const o=this[k];return o instanceof Date?{__d:o.getTime()}:v});
   const clone=document.documentElement.cloneNode(true);clone.querySelectorAll('#presBar,style[data-pres]').forEach(x=>x.remove());clone.querySelectorAll('script').forEach(x=>{if(x.textContent.includes('SE3M_SNAPSHOT_TXT'))x.remove()});

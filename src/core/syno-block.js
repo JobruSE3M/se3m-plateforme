@@ -28,7 +28,7 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
   const readings = data.readings || [], gc = data.generalConsumptions || [];
   const hasOwn = (id) => readings.some((r) => r.meterId === id);
   const view = withLinks(ms, links, hasOwn);
-  const X = energyIndex({ meters: withLinks(data.meters || [], links, hasOwn), readings, generalConsumptions: gc });
+  const X = energyIndex({ meters: view, readings, generalConsumptions: gc });
   let { roots } = buildTree(view, links);
   // un compteur choisi d'une autre énergie que celle demandée est ignoré ; un compteur disparu donne le message
   if (root && !(picked && picked.energyType !== en)) {
@@ -76,7 +76,8 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
 /* Exposé à l'iframe de l'éditeur (window.SE3M_HOST.synoptic) */
 export function synoHost(store, st) {
   return {
-    load: async () => { await Promise.all(['meters', 'readings', 'generalConsumptions'].map((k) => store.load(k))); },
+    // comme l'écran Synoptique : les consommations générales sont facultatives
+    load: async () => { await Promise.all([store.load('meters'), store.load('readings'), Promise.resolve(store.load('generalConsumptions')).catch(() => [])]); },
     options: (site) => synoOptions(st, site),
     svg: (opts) => synoSvg(st, opts),
   };

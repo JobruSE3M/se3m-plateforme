@@ -35,6 +35,16 @@ describe('bloc synoptique : dessin', () => {
     expect(synoSvg(data, { ...o, root: 'absent' })).toContain(EMPTY);
     expect(synoSvg({ ...data, meters: data.meters.map((m) => ({ ...m, linkedMeters: [] })) }, o)).toContain(EMPTY);
   });
+  it('filtre bâtiment : mêmes chiffres que l’écran (sous-compteurs du bâtiment seulement)', () => {
+    const meters = [meter('p', 'B1 – P', ['a', 'b']), meter('a', 'B1 – A'), meter('b', 'B2 – B')];
+    const d = { meters: meters.map((m) => (m.id === 'p' ? { ...m, isCalculated: true } : m)), readings: readings.filter((r) => r.meterId === 'a' || r.meterId === 'b'), generalConsumptions: [] };
+    const svg = synoSvg(d, { ...o, bat: 'B1' });
+    expect(svg).not.toContain('980');
+  });
+  it('liste des consommations générales absente : le bloc fonctionne quand même', async () => {
+    const host = synoHost({ load: async (k) => { if (k === 'generalConsumptions') throw new Error('404'); } }, data);
+    await expect(host.load()).resolves.toBeUndefined();
+  });
   it('les noms sont échappés', () => {
     const meters = data.meters.map((m) => (m.id === 'a' ? { ...m, name: 'A<&"' } : m));
     expect(synoSvg({ ...data, meters }, o)).toContain('A&lt;&amp;&quot;');
@@ -53,32 +63,55 @@ describe('bloc synoptique : dessin', () => {
 /* ---------- côté éditeur (live.js) ---------- */
 const src = readFileSync(new URL('../public/editor/live.js', import.meta.url), 'utf-8');
 function open(synoptic) {
-  const window = { parent: { SE3M_HOST: { site: 'S', synoptic } }, StudioAPI: async () => [] };
-  new Function('window', 'location', 'document', src)(window, { search: '' }, { head: { insertAdjacentHTML() {} } });
+  const window = { parent: { SE3M_HOST: { site: 'S', synoptic } }, StudioAPI: async () => [], render() {} };
+  const document = { head: { insertAdjacentHTML() {} }, activeElement: null, getElementById: () => ({}) };
+  new Function('window', 'location', 'document', src)(window, { search: '' }, document);
   window.LIVE.setOptions({ refDate: '2026-12-15' });
   return window.LIVE;
 }
-const fake = { load: async () => {}, options: () => ({ energies: [], bats: [], roots: [] }), svg: (x) => `<svg>${x.period}|${x.site}</svg>` };
 const block = { type: 'syno', energy: '', bat: 'all', root: '' };
+const R = { pages: [{ blocks: [block] }] };
+const lists = { energies: ['EAU FROIDE'], bats: ['B "1"'], roots: [{ id: 'g', name: '<img src=x>', energy: 'EAU FROIDE' }] };
+let loads = 0;
+const fake = { load: async () => { loads++; }, options: () => lists, svg: (x) => `<svg>${x.period}|${x.site}</svg>` };
 
 describe('bloc synoptique : éditeur', () => {
   it('sans la plateforme ou si la lecture échoue : message', async () => {
     expect(open(undefined).syno(block, 'prev')).toContain('Compteurs indisponibles');
     const L = open({ ...fake, load: async () => { throw new Error('403'); } });
-    await L.load();
+    await L.synoReady(R);
     expect(L.syno(block, 'prev')).toContain('Compteurs indisponibles');
+  });
+  it('les compteurs ne sont lus que si un bloc synoptique existe', async () => {
+    loads = 0;
+    const L = open(fake);
+    await L.load();
+    await L.synoReady({ pages: [{ blocks: [] }] });
+    expect(loads).toBe(0);
+    expect(L.syno(block, 'prev')).toContain('Lecture des compteurs');
+    await L.synoReady(R);
+    expect(loads).toBe(1);
   });
   it('dessine le dernier mois de la période', async () => {
     const L = open(fake);
-    await L.load();
+    await L.synoReady(R);
     expect(L.syno(block, 'prev')).toBe('<svg>2026-11-01|S</svg>');
     expect(L.syno(block, 'q')).toBe('<svg>2026-09-01|S</svg>');
   });
-  it('l’export fige un dessin par bloc et par période', async () => {
+  it('l’export fige un dessin par période, retrouvé quelle que soit la date d’ouverture', async () => {
     const L = open(fake);
-    await L.load();
-    const snap = L.snapshot({ pages: [{ blocks: [block] }] });
-    expect(Object.values(snap.SYNO)).toContain('<svg>2026-11-01|S</svg>');
-    expect(Object.values(snap.SYNO)).toContain('<svg>2026-09-01|S</svg>');
+    await L.synoReady(R);
+    const snap = L.snapshot(R);
+    expect(snap.SYNO[JSON.stringify(['', 'all', '', 'prev'])]).toBe('<svg>2026-11-01|S</svg>');
+    expect(snap.SYNO[JSON.stringify(['', 'all', '', 'q'])]).toBe('<svg>2026-09-01|S</svg>');
+  });
+  it('listes du panneau : noms échappés, choix « Sans bâtiment »', async () => {
+    const L = open(fake);
+    await L.synoReady(R);
+    const fields = L.synoFields({ ...block, bat: 'B "1"' });
+    expect(JSON.stringify(fields)).not.toContain('<img');
+    const bat = fields.find((x) => x[1] === 'bat');
+    expect(bat[2]).toBe('B &quot;1&quot;');
+    expect(bat[3].map((o) => o[0])).toEqual(['all', 'B &quot;1&quot;', '__none__']);
   });
 });
