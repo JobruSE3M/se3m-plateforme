@@ -1,0 +1,87 @@
+# Patch notes SE3M plateforme
+
+Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été poussé (date, puis le commit court).
+
+## Sommaire
+1. [Suivi (RA → RS)](#suivi-ra--rs)
+2. [Accueil](#accueil)
+3. [Historique](#historique)
+4. [Contrôles réglementaires (CR)](#contrôles-réglementaires-cr)
+5. [Planning et Planning SST](#planning-et-planning-sst)
+6. [Éditeur de rapports et export présentation](#éditeur-de-rapports-et-export-présentation)
+7. [Gestion de site : Stock](#gestion-de-site--stock)
+8. [Administration](#administration)
+9. [Envoi GMAO](#envoi-gmao)
+10. [Application, téléphone et performances](#application-téléphone-et-performances)
+
+---
+
+## Suivi (RA → RS)
+- 2026-12-11 : rubrique « Tâches » renommée « Suivi ». Le RA crée et assigne une tâche au RS, avec échéance, priorité Basse / Normale / Haute et détail (91e7cc5, f633bda, c17e347).
+- 2026-12-11 : deux statuts, RS (À faire / En cours / Fait) et RA (À voir, Vu, Validée, À reprendre). Le RS ne voit que son statut.
+- 2026-12-11 : journal de suivi relu avant chaque écriture (665bddb).
+- 2026-12-11 : onglet « Terminés » (RA : validés ; RS : faits ou validés) (c91ea98).
+
+## Accueil
+- 2026-12-11 : accueil RA multi-sites : DI ouvertes, devis en attente, SST en retard, stock sous le seuil, ouverture d'un site et retour « Tous mes sites » (0a59035).
+- 2026-12-11 : DI Archivé et Terminé comptées comme closes ; priorité « Haute » au lieu de « urgentes » (cc1b540).
+- 2026-12-17 : bloc « Événements récents » (14 jours, tâches clôturées du site), même vue pour admin, technicien et RS (0db9757, a7ff9db, 81936be).
+- 2026-12-17 : Événements récents seul sous « À traiter », le reste à droite (1f6e2d0).
+
+## Historique
+- 2026-12-11 : filtre sur chaque colonne (événements, devis, DI, préventif), avec =, >, <, vide ; export et compteurs suivent les filtres (4c83dc9).
+- 2026-12-11 : puces DI correctif et Préventif (GS_Gmao_Corr / GS_Gmao_Prev), recherche, année, export (8eab9ae).
+- 2026-12-11 : DI et O.E.P. lus par nom affiché, pour les listes créées depuis Excel (54b9026).
+- 2026-12-11 : chargement plus rapide, listes préchargées en arrière-plan (7952109).
+- 2026-12-11 : devis : objet affiché en entier (515c51f).
+- 2026-12-18 : historique DI / Préventif : l'admin saisit ou corrige le temps ; l'envoi GMAO ne remplace jamais une saisie manuelle (4dccc99).
+
+## Contrôles réglementaires (CR)
+- 2026-12-15 : lecteurs de rapports Bureau Veritas, Socotec et Qualiconsult (RVRE CH, AALT, Q18), dont les variantes (c07ec9f, 07400bc, 36abfa4, 5d7636a, 87b0a55, b611eb7, ce98a52).
+- 2026-12-15 : import avec saisie manuelle pour les rapports non reconnus ; relecture obligatoire avant enregistrement ; refus d'un doublon (a5ee918, c3af70f, 7ddd3ca, 6617218).
+- 2026-12-15 : import : N° de rapport, type de contrôle, date de visite et avis modifiables sur la carte (a4ca840).
+- 2026-12-15 : attestation de levée de réserves, téléchargement PDF A4, logo SE3M, signature photo redimensionnée (9ac1efc, aef3da8, 5aabcc7, 4bfcc06, 516b870).
+- 2026-12-15 : RA et RS mettent à jour l'état et le devis des réserves (b556e0e).
+- 2026-12-14 : passages des contrôles par semaine ; alerte maintenance SST sans passage du contrôleur (987e7b7, 427df3e, 1011c75).
+
+## Planning et Planning SST
+- 2026-12-14 : saisie manuelle d'une visite de contrôle (ajout, retrait, fusion), réservée à l'admin et au RA (62107df, fca9d8d).
+- 2026-12-14 : planning CR sous le planning SST, en lecture seule (459ad3e).
+- 2026-12-14 : drapeau « présence du contrôleur » par ligne (0887407, 906a069).
+- 2026-12-12 : planning et Planning SST sur téléphone : légende masquée, cases plus grandes, choix du code en feuille du bas (fa88422).
+- 2026-12-14 : la barre d'onglets du Suivi sur téléphone garde sa position (21a6651).
+
+## Éditeur de rapports et export présentation
+- 2026-12-17 : export présentation entièrement modifiable (menus, graphiques, couleurs) ; ré-export sans doublons (ba43792).
+- 2026-12-17 : export HTML = éditeur complet avec données figées, une page à la fois (9efb371).
+- 2026-12-17 : barre de navigation de l'export au-dessus des messages (ee4a7fd).
+- 2026-12-17 : couleur rattachée à chaque client, position et couleur des étiquettes, taille, unité, position de la légende (62610c6).
+- 2026-12-16 : filtrage au clic, seuils de couleur, séries libres, tableaux regroupés, jauge et options d'axes, import Excel / CSV (a14c740).
+- 2026-12-16 : données gardées en mémoire, affichage immédiat à la réouverture (aac9455) ; lignes du seul site demandées à SharePoint (d788665).
+- 2026-12-16 : SharePoint, Exporter et Enregistrer à droite ; menus au-dessus de la page (3f5a9b1).
+- 2026-12-11 : devis lus depuis GS_Devis créée dans Excel (6128488, 7a8353d).
+
+## Gestion de site : Stock
+- 2026-12-11 : stock par site (GS_Stock), entrée et sortie rapides, 28 catégories + « Autre : précision », alerte sur l'accueil sous le seuil (62b22f4).
+- 2026-12-11 : si GS_Stock est absente, marche à suivre au lieu d'un bouton de création (11de783).
+
+## Administration
+- 2026-12-11 : droits par écran propres à chaque compte (GS_Access.ModulesJSON) (d42d73c).
+- 2026-12-11 : rôle RA (mêmes droits que RS, plusieurs sites via GS_Access) (715e2b7).
+- 2026-12-11 : recherche sur Sites et Comptes, suppression d'un compte (confirmée) (49642ee).
+- 2026-12-11 : case « Tous les sites » dans les accès (0d27827).
+- 2026-12-11 : sélecteur « Voir comme » (RS, RA, Technicien) (49642ee).
+- 2026-12-11 : sélecteur de site rafraîchi dès qu'un accès change, sans recharger (578630b).
+- 2026-12-11 : toutes les listes SharePoint lues à l'ouverture, avec état et nombre de lignes (711817a, e67a0fb).
+
+## Envoi GMAO
+- 2026-12-11 : durées NouvelAtrium converties en heures (776912b).
+- 2026-12-18 : l'envoi GMAO ne remplace jamais une saisie manuelle (colonne TempsSaisi) (4dccc99).
+
+## Application, téléphone et performances
+- 2026-12-11 : application installable sur iPhone et Android : manifeste, icônes SE3M, theme-color (f7e3cf0).
+- 2026-12-11 : données à jour sans F5 : relecture en fond toutes les 5 min et au retour sur l'onglet (3681565).
+- 2026-12-11 : consommations et synoptique : couleur par fluide (b23b300, 5da335d).
+- 2026-12-12 : identifiants SharePoint mémorisés, listes de l'accueil lues en parallèle (2c13daf).
+- 2026-12-11 : bouton Vue RS / admin fixe au-dessus du nom (e539d79).
+- 2026-12-11 : enregistrement ouvert à tous les sites (6a40e65).
