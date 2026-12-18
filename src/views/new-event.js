@@ -22,6 +22,7 @@ export function newEvent(ctx) {
     const cls = err[k] ? ' class="err"' : '';
     let inp;
     if (t === 'ta') inp = `<textarea id="f_${k}" rows="2"${cls}>${esc(v)}</textarea>`;
+    else if (t === 'nature') inp = `<select id="f_${k}"${cls}><option value="">— à choisir —</option><option${v === 'Préventif' ? ' selected' : ''}>Préventif</option><option${v === 'Correctif' ? ' selected' : ''}>Correctif</option></select>`;
     else if (t === 'oui-non') inp = `<select id="f_${k}"${cls}><option${v !== 'Oui' ? ' selected' : ''}>Non</option><option${v === 'Oui' ? ' selected' : ''}>Oui</option></select>`;
     else inp = `<input id="f_${k}" type="${t}" value="${esc(v)}"${cls}>`;
     return `<div class="f"><label for="f_${k}">${req ? '<span class="req">*</span>' : ''}${esc(label)}</label>${inp}${err[k] ? `<small class="ferr">${esc(err[k])}</small>` : ''}</div>`;
@@ -61,6 +62,7 @@ export function newEvent(ctx) {
   function draw(err = {}) {
     const F = EVENT_FIELDS[draft.type].slice();
     if (draft.type === 'Sous-traitant' && st.entryCols && st.entryCols.AvisRecu) F.push(['avisRecu', 'Avis de passage reçu', 0, 'oui-non']);
+    if (draft.type === 'Sous-traitant' && st.entryCols && st.entryCols.NaturePassage) F.push(['nature', 'Nature de la visite', 1, 'nature']);
     const link = draft.type === 'Sous-traitant' && st.entryCols && st.entryCols.LienAvis === 'text';
     const big = F.filter((f) => f[3] === 'ta'), small = F.filter((f) => f[3] !== 'ta');
     const calc = draft.type === 'Astreinte'
@@ -166,6 +168,7 @@ export function newEvent(ctx) {
     const e = { ...draft, client: st.site, dateFin: draft.dateFin || draft.dateDebut };
     if (e.type === 'Sous-traitant' && String(e.lienAvis || '').trim()) e.avisRecu = 'Oui'; // un lien = avis reçu
     const err = validateEntry(e);
+    if (e.type === 'Sous-traitant' && st.entryCols && st.entryCols.NaturePassage && !e.nature) err.nature = 'Nature de la visite : champ obligatoire.';
     if (Object.keys(err).length) { draw(err); toast('Champ obligatoire manquant'); return; }
     const b = el.querySelector('#saveE');
     b.disabled = true;

@@ -150,6 +150,7 @@ export function entryFromSP(id, f) {
     user: f.UserId || '',
     avisRecu: f.AvisRecu === undefined ? '' : (toBool(f.AvisRecu) ? 'Oui' : 'Non'),
     lienAvis: typeof f.LienAvis === 'object' && f.LienAvis ? (f.LienAvis.Url || '') : (f.LienAvis || ''),
+    nature: f.NaturePassage || '',
   };
 }
 
@@ -159,6 +160,7 @@ export function optionalEntryFields(e, cols = {}) {
   const out = {};
   if (cols.AvisRecu) out.AvisRecu = toBool(e.avisRecu) ? 'Oui' : 'Non';
   if (cols.LienAvis === 'text' && e.lienAvis) out.LienAvis = String(e.lienAvis).trim();
+  if (cols.NaturePassage && e.nature) out.NaturePassage = e.nature;
   return out;
 }
 

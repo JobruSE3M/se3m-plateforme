@@ -106,7 +106,7 @@ import { GMAO_TYPES } from './gmao.js';
 const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));
 export const DEMO_COLUMNS = {
   GS_Devis: gcols('devis'), GS_Gmao_Corr: gcols('di'), GS_Gmao_Prev: gcols('oep'),
-  GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }],
+  GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }, { name: 'NaturePassage', choice: { choices: ['Préventif', 'Correctif'] } }],
   GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],
   GS_Access: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'ClientsJSON', displayName: 'ClientsJSON', text: {} }, { name: 'ModulesJSON', displayName: 'ModulesJSON', text: {} }],
 };

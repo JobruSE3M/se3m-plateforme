@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toBool, entryToSP, entryFromSP, normRole, teamOn, sstOnWeek, sstWeekKey, accessFromSP } from '../src/core/lists.js';
+import { toBool, entryToSP, entryFromSP, optionalEntryFields, normRole, teamOn, sstOnWeek, sstWeekKey, accessFromSP } from '../src/core/lists.js';
 
 describe('Impact (bug GSite)', () => {
   it('« Non » en texte reste Non', () => {
@@ -15,7 +15,12 @@ describe('GS_Entries', () => {
   it('aller-retour sans perte de champ', () => {
     const e = { id: 'e1', dateDebut: '2026-12-09', dateFin: '2026-12-09', client: 'ESSEC', type: 'Astreinte', localisation: 'L', operations: 'O', actions: 'A', commentaire: 'C', impact: false, cri: '12', intervenant: 'I', lotTechnique: 'CVC', heureAppel: '22:00', heureArrivee: '22:30', heureDepart: '23:00', societe: 'S', lot: 'Lot', user: 'u@se3m.fr' };
     const back = entryFromSP('9', entryToSP(e));
-    expect(back).toEqual({ ...e, spId: '9', avisRecu: '', lienAvis: '' });
+    expect(back).toEqual({ ...e, spId: '9', avisRecu: '', lienAvis: '', nature: '' });
+  });
+  it('NaturePassage (Préventif / Correctif) : écrit seulement si la colonne existe', () => {
+    expect(optionalEntryFields({ nature: 'Correctif' }, {})).toEqual({});
+    expect(optionalEntryFields({ nature: 'Correctif' }, { NaturePassage: true })).toEqual({ NaturePassage: 'Correctif' });
+    expect(entryFromSP('1', { NaturePassage: 'Préventif' }).nature).toBe('Préventif');
   });
   it('dates SharePoint ISO -> YYYY-MM-DD', () => {
     expect(entryFromSP('1', { DateDebut: '2026-12-09T00:00:00Z' }).dateDebut).toBe('2026-12-09');

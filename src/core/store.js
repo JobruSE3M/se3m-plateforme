@@ -91,6 +91,7 @@ export function createStore(graph, email, writes = WRITES) {
     const cols = graph.columns(LISTS.entries.name).then((cs) => cs.forEach((c) => {
       if (c.name === 'AvisRecu') st.entryCols.AvisRecu = true;
       if (c.name === 'LienAvis') st.entryCols.LienAvis = c.hyperlinkOrPicture ? 'hyperlink' : 'text';
+      if (c.name === 'NaturePassage') st.entryCols.NaturePassage = true;
     }), () => { /* liste illisible : champs facultatifs masqués */ });
     await Promise.all([load('users'), load('access'), load('clients'), cols]);
     st.realRole = roleOf(st.email, st.users);
