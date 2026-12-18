@@ -5,6 +5,7 @@ import { ic } from '../ui/icons.js';
 import { meterGrid } from './meter-grid.js';
 import { cfApply, cfRow, cfBind, cfActive } from '../ui/colfilter.js';
 import { readOnly } from '../core/roles.js';
+import { TIME_FIELD, parseHours } from '../core/gmao.js';
 import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, DEVIS_TYPES, devisState, suggestDevisType } from '../core/lists.js';
 
 const TCLS = { 'Fait marquant': 't-fm', Information: 't-in', Astreinte: 't-as', 'Sous-traitant': 't-st' };
@@ -84,8 +85,8 @@ export async function history(ctx) {
   /* Puces DI correctif / Préventif : exports NouvelAtrium (GS_Gmao_Corr / GS_Gmao_Prev), lecture seule.
      Rattachement au site par le code en fin d'« Ensemble immobilier » (ex. 9516), sinon par le nom. */
   const GM = {
-    di: { key: 'gmaoCorr', date: (f) => String(f.CreeLe || '').slice(0, 10), cols: [['Créé le', (f) => frDate(String(f.CreeLe || '').slice(0, 10)), 'num'], ['N°', (f) => esc(f.Title)], ['Catégorie', (f) => esc(f.CategorieMotif)], ['Motif', (f) => esc(f.Motif), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Durée (h)', (f) => esc(f.DureeInterventionEffective ?? ''), 'num']], txt: (f) => [f.Title, f.CategorieMotif, f.Motif, f.Localisation, f.Etat, f.Description] },
-    pv: { key: 'gmaoPrev', date: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return m ? `${m[2]}-S${m[1].padStart(2, '0')}` : String(f.DateRealisation || '').slice(0, 10); }, cols: [['Semaine', (f) => esc(f.Semaine), 'num'], ['Gamme', (f) => esc(f.NomGamme), 'ell'], ['Équipement', (f) => esc(f.LibelleEquipement || f.CodeEquipement), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Temps réel (h)', (f) => esc(f.TempsReel ?? ''), 'num'], ['Réalisé le', (f) => frDate(String(f.DateRealisation || '').slice(0, 10)), 'num']], txt: (f) => [f.Title, f.NomGamme, f.LibelleEquipement, f.CodeEquipement, f.Localisation, f.Etat, f.Mainteneurs] },
+    di: { key: 'gmaoCorr', date: (f) => String(f.CreeLe || '').slice(0, 10), cols: [['Créé le', (f) => frDate(String(f.CreeLe || '').slice(0, 10)), 'num'], ['N°', (f) => esc(f.Title)], ['Catégorie', (f) => esc(f.CategorieMotif)], ['Motif', (f) => esc(f.Motif), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Durée (h)', (f) => esc(f.DureeInterventionEffective ?? ''), 'num', 'di']], txt: (f) => [f.Title, f.CategorieMotif, f.Motif, f.Localisation, f.Etat, f.Description] },
+    pv: { key: 'gmaoPrev', date: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return m ? `${m[2]}-S${m[1].padStart(2, '0')}` : String(f.DateRealisation || '').slice(0, 10); }, cols: [['Semaine', (f) => esc(f.Semaine), 'num'], ['Gamme', (f) => esc(f.NomGamme), 'ell'], ['Équipement', (f) => esc(f.LibelleEquipement || f.CodeEquipement), 'ell'], ['Localisation', (f) => esc(f.Localisation), 'ell'], ['État', (f) => esc(f.Etat)], ['Temps réel (h)', (f) => esc(f.TempsReel ?? ''), 'num', 'oep'], ['Réalisé le', (f) => frDate(String(f.DateRealisation || '').slice(0, 10)), 'num']], txt: (f) => [f.Title, f.NomGamme, f.LibelleEquipement, f.CodeEquipement, f.Localisation, f.Etat, f.Mainteneurs] },
   };
   // regex du code site compilée une fois par site (au lieu d'une par ligne : des milliers de lignes de préventif)
   let smKey = null, smRe = null;
@@ -109,6 +110,9 @@ export async function history(ctx) {
     const f = cfOf(chip), getters = G.cols.map((c) => c[1]), rows0 = rows;
     rows = cfApply(rows0, getters, f);
     const shown = rows.slice(0, 500);
+    // admin : la colonne du temps (4e élément = type GMAO) devient une case de saisie ; filtres et export gardent la valeur simple
+    const canTime = store.canWriteGmao().ok && store.canWrite(st.site).ok;
+    const cell = (c, f) => (canTime && c[3] ? `<input class="locin" data-time="${esc(f.spId)}" data-kind="${c[3]}" value="${esc(f[TIME_FIELD[c[3]]] ?? '')}" placeholder="—" aria-label="${c[0]}" style="width:80px;min-width:0;text-align:right">` : c[1](f));
     el.innerHTML = `
     <div class="card" style="padding:0">
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -121,8 +125,8 @@ export async function history(ctx) {
           <button class="btn" id="hx">${ic('down')}Exporter</button>
         </div>
       </div>
-      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} ligne${rows.length > 1 ? 's' : ''}${rows.length > 500 ? ' (500 premières affichées, tout dans l\'export)' : ''} · ${esc(st.site)} · export NouvelAtrium (Données › Envoi GMAO), lecture seule${CFCLEAR(f)}.</p>
-      ${rows0.length ? `<div style="overflow:auto"><table><thead><tr>${G.cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr>${cfRow(rows0, getters, f, chip)}</thead><tbody>${shown.map((f) => `<tr>${G.cols.map((c) => `<td class="${c[2] || ''}">${c[1](f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${rows.length} ligne${rows.length > 1 ? 's' : ''}${rows.length > 500 ? ' (500 premières affichées, tout dans l\'export)' : ''} · ${esc(st.site)} · export NouvelAtrium (Données › Envoi GMAO), ${canTime ? 'temps modifiable (ex. 1:30 ou 1,5)' : 'lecture seule'}${CFCLEAR(f)}.</p>
+      ${rows0.length ? `<div style="overflow:auto"><table><thead><tr>${G.cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr>${cfRow(rows0, getters, f, chip)}</thead><tbody>${shown.map((f) => `<tr>${G.cols.map((c) => `<td class="${c[2] || ''}">${cell(c, f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
         : `<div class="empty">${ic('list', 26)}<b>Aucune ligne</b>${all.length ? 'Rien pour ce filtre.' : "Aucune ligne de ce site dans l'export NouvelAtrium. Vérifie que le nom du site finit par le même code que l'« Ensemble immobilier » (ex. … - 9516), puis passe par Données › Envoi GMAO."}</div>`}
     </div>`;
     el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { chip = b.dataset.c; draw(); }));
@@ -130,6 +134,20 @@ export async function history(ctx) {
     hq.oninput = () => { q = hq.value; const pos = hq.selectionStart; draw(); const n = el.querySelector('#hq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
     el.querySelector('#hx').onclick = () => exportCsv(rows, G.cols);
+    el.querySelectorAll('[data-time]').forEach((i) => {
+      const row = all.find((x) => String(x.spId) === i.dataset.time), kind = i.dataset.kind;
+      const current = () => String(row[TIME_FIELD[kind]] ?? '');
+      i.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); i.blur(); } if (ev.key === 'Escape') { i.value = current(); i.blur(); } };
+      i.onchange = async () => {
+        const v = parseHours(i.value);
+        if (v === undefined) { toast('Temps illisible : écris 1:30 ou 1,5'); i.value = current(); return; }
+        if (String(v ?? '') === current()) { i.value = current(); return; }
+        i.disabled = true; setSp('load');
+        try { await store.saveGmaoTime(kind, row, v, st.site); setSp('ok'); i.value = current(); i.classList.add('saved'); toast('Temps enregistré'); }
+        catch (x) { setSp('err'); i.value = current(); toast(x.message || 'Échec de l\'enregistrement'); }
+        i.disabled = false;
+      };
+    });
     cfBind(el, f, draw);
   }
 

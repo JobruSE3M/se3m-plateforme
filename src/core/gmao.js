@@ -117,6 +117,17 @@ function toHours(v) {
 }
 const isDur = (src) => /Temps|Durée/.test(src);
 
+/* Temps modifiable à la main par un admin. TIME_MARK = colonne « qui a saisi » : remplie, l'envoi GMAO ne touche plus au temps. */
+export const TIME_FIELD = { di: 'DureeInterventionEffective', oep: 'TempsReel' };
+export const TIME_MARK = 'TempsSaisi';
+/* « 1:30 », « 1h30 », « 1,5 » -> heures ; vide -> null ; illisible -> undefined */
+export function parseHours(v) {
+  const s = String(v ?? '').trim().toLowerCase().replace(/h$/, '').replace('h', ':');
+  if (!s) return null;
+  if (!/^(\d+:[0-5]\d|\d+([.,]\d+)?)$/.test(s)) return undefined;
+  return toHours(s);
+}
+
 /* Objets lus dans l'Excel -> lignes SharePoint (noms internes du modèle) */
 export function toSpRows(kind, records) {
   const t = GMAO_TYPES[kind];
@@ -184,6 +195,7 @@ export function diffRows(kind, rows, existing, internal = null) {
     usable.forEach((n) => {
       if (n === 'Title') return;
       if (PROTECTED.has(n)) return;
+      if (n === TIME_FIELD[kind] && I(TIME_MARK) && normV(ex.fields[I(TIME_MARK)], 'text') !== null) return; // saisi à la main
       if (normV(r[n], typ[n]) !== normV(ex.fields[I(n)], typ[n])) patch[I(n)] = r[n];
     });
     if (Object.keys(patch).length) updates.push({ key: r.Title, id: ex.id, fields: patch });
@@ -205,5 +217,7 @@ export function resolveColumns(kind, cols) {
     else missing.push(n);
   });
   internal.Title = 'Title';
+  const mark = cols.find((c) => c.name === TIME_MARK || String(c.displayName || '').trim() === TIME_MARK);
+  if (mark) internal[TIME_MARK] = mark.name;
   return { internal, missing: missing.filter((m) => m !== 'Title') };
 }

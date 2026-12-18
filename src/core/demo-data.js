@@ -89,7 +89,10 @@ export const DEMO_LISTS = {
     { Title: 'DI-2038', EnsembleImmobilier: 'Site Démo A', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(3), CategorieMotif: 'Électricité', Motif: 'Éclairage HS couloir' },
     { Title: 'DI-2030', EnsembleImmobilier: 'Site Démo A', Etat: 'Clôturée', Priorite: 'Normale', CreeLe: ago(12), CategorieMotif: 'CVC', Motif: 'Trop chaud salle 3' },
     { Title: 'DI-2044', EnsembleImmobilier: 'Site Démo B', Etat: 'Nouvelle', Priorite: 'Normale', CreeLe: ago(0), CategorieMotif: 'Serrurerie', Motif: 'Porte parking bloquée' },
-  ], GS_Gmao_Prev: [], GS_StudioComments: [],
+  ], GS_Gmao_Prev: [
+    { Title: 'OEP-501', EnsembleImmobilier: 'Site Démo A', Semaine: '48 / 2026', NomGamme: 'Entretien CTA', LibelleEquipement: 'CTA 01', Etat: 'Réalisé', TempsReel: 1.5, DateRealisation: ago(14) },
+    { Title: 'OEP-502', EnsembleImmobilier: 'Site Démo A', Semaine: '50 / 2026', NomGamme: 'Contrôle pompes', LibelleEquipement: 'Pompe chauffage', Etat: 'À faire' },
+  ], GS_StudioComments: [],
   GS_CR_Rapports: [
     { Title: 'Socotec|DEMO/25/001', Client: 'Site Démo A', NomRapport: 'SCI DEMO A', Organisme: 'Socotec', TypeControle: 'Sécurité Incendie en Exploitation', NumRapport: 'DEMO/25/001', DateVisite: '2025-12-15', AvisGeneral: 'Non satisfaisant', NbObs: 2, ProchaineVisite: '2026-12-01' },
     { Title: 'BV|DEMO-GAZ-1', Client: 'Site Démo A', NomRapport: 'Site Démo A', Organisme: 'BV', TypeControle: 'Gaz combustibles', NumRapport: 'DEMO-GAZ-1', DateVisite: '2026-05-20', AvisGeneral: 'Non satisfaisant', NbObs: 1 },
@@ -105,7 +108,7 @@ export const DEMO_LISTS = {
 import { GMAO_TYPES } from './gmao.js';
 const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));
 export const DEMO_COLUMNS = {
-  GS_Devis: gcols('devis'), GS_Gmao_Corr: gcols('di'), GS_Gmao_Prev: gcols('oep'),
+  GS_Devis: gcols('devis'), GS_Gmao_Corr: [...gcols('di'), { name: 'TempsSaisi', displayName: 'TempsSaisi', text: {} }], GS_Gmao_Prev: [...gcols('oep'), { name: 'TempsSaisi', displayName: 'TempsSaisi', text: {} }],
   GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }, { name: 'NaturePassage', choice: { choices: ['Préventif', 'Correctif'] } }],
   GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],
   GS_Access: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'ClientsJSON', displayName: 'ClientsJSON', text: {} }, { name: 'ModulesJSON', displayName: 'ModulesJSON', text: {} }],

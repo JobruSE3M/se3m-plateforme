@@ -2,7 +2,7 @@
 import { LISTS, WRITES } from '../config.js';
 import { userFromSP, accessFromSP, modulesFromSP, stockFromSP, stockToSP, taskFromSP, logLine, clientsFromSP, entryFromSP, entryToSP, optionalEntryFields, planningFromSP, applyPlanningChanges, devisFromSP } from './lists.js';
 import { roleOf, sitesFor, parseModules, canWriteKind, canAssignTasks } from './roles.js';
-import { GMAO_TYPES, diffRows, resolveColumns } from './gmao.js';
+import { GMAO_TYPES, TIME_FIELD, TIME_MARK, diffRows, resolveColumns } from './gmao.js';
 import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
 
 export class WriteError extends Error {}
@@ -268,6 +268,21 @@ export function createStore(graph, email, writes = WRITES) {
     if (st.realRole !== 'admin' || st.previewRs) return { ok: false, why: 'Envoi réservé aux administrateurs.' };
     return { ok: true };
   }
+  /* Temps d'une DI ou d'un préventif saisi à la main (admin) : la ligne est marquée pour que l'envoi GMAO ne l'écrase plus */
+  async function saveGmaoTime(kind, row, hours, site) {
+    const c = canWriteGmao();
+    if (!c.ok) throw new WriteError(c.why);
+    guard(site);
+    const name = LISTS[GMAO_TYPES[kind].list].name, field = TIME_FIELD[kind];
+    const { internal } = resolveColumns(kind, await graph.columns(name));
+    if (!internal[field]) throw new WriteError(`Colonne « ${field} » absente de ${name}.`);
+    if (!internal[TIME_MARK]) throw new WriteError(`Ajoute la colonne « ${TIME_MARK} » (texte) à la liste ${name} avant de saisir.`);
+    const mark = hours == null ? null : st.email;
+    await graph.updateItem(name, row.spId, { [internal[field]]: hours, [internal[TIME_MARK]]: mark });
+    row[field] = hours;
+    row[TIME_MARK] = mark;
+    return row;
+  }
   async function gmaoPrepare(kind, rows) {
     const t = GMAO_TYPES[kind], name = LISTS[t.list].name;
     const [cols, existing] = await Promise.all([graph.columns(name), graph.items(name)]);
@@ -407,7 +422,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };
