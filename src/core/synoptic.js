@@ -16,6 +16,9 @@ export function buildTree(meters, links) {
   return { roots, loose, childOf };
 }
 
+/* Compteurs vus avec les liens donnés : un parent sans relevé propre est calculé (Σ) */
+export const withLinks = (meters, links, hasOwn) => meters.map((m) => { const k = links.get(m.id) || []; return { ...m, isGeneral: k.length > 0 || m.isGeneral, linkedMeters: k, isCalculated: k.length ? !hasOwn(m.id) : m.isCalculated }; });
+
 /* Bilan d'un nœud sur un mois : conso propre (relevée) vs somme des enfants */
 export function balance(X, m, kids, period, readOnlyOwn) {
   const own = readOnlyOwn ? meterConso(X, m, period) : chartConso(X, m, period);

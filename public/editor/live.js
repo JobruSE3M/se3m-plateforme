@@ -138,6 +138,9 @@
   }
   async function load() {
     if (SNAP) { applySnap(); return; }
+    await Promise.all([loadRows(), loadSyno()]);
+  }
+  async function loadRows() {
     if (opened) return void await Promise.all(PARTS.map((x) => x.get()));
     opened = true;
     const known = PARTS.filter((x) => keep[x.path]);
@@ -304,6 +307,29 @@
     return { leg: Object.entries(SST_CODES).map(([k, v]) => [k, ...v]), months, rows, nW, title: `${site} — ${y}` };
   }
 
+  /* ---------- synoptique (calculé et dessiné par la plateforme) ---------- */
+  let synoOk = false;
+  async function loadSyno() {
+    if (SNAP || !HOST || !HOST.synoptic) return;
+    try { await HOST.synoptic.load(); synoOk = true; } catch (e) { synoOk = false; }
+  }
+  const synoMsg = (t) => `<div class="hint">${t}</div>`;
+  function synoArgs(b, per) {
+    const e = endOf(per);
+    return { site, energy: b.energy || '', bat: b.bat || 'all', root: b.root || '', period: `${e.getFullYear()}-${pad(e.getMonth() + 1)}-01` };
+  }
+  const synoKey = (a) => JSON.stringify([a.energy, a.bat, a.root, a.period]);
+  function syno(b, per) {
+    if (SNAP) return (SNAP.SYNO || {})[synoKey(synoArgs(b, per))] || synoMsg('Réglage non disponible dans l’export.');
+    return synoOk ? HOST.synoptic.svg(synoArgs(b, per)) : synoMsg('Compteurs indisponibles.');
+  }
+  const synoOptions = () => (synoOk ? HOST.synoptic.options(site) : { energies: [], bats: [], roots: [] });
+  function synoSnap(R) {
+    const out = {};
+    ((R && R.pages) || []).forEach((p) => p.blocks.forEach((b) => { if (b.type === 'syno') Object.keys(PER).forEach((per) => { out[synoKey(synoArgs(b, per))] = syno(b, per); }); }));
+    return out;
+  }
+
   /* ---------- configs ---------- */
   const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
   async function loadCfg() { if (SNAP) return SNAP.R; if (!q.get('cfg')) return null; try { return await API('configs/' + encodeURIComponent(q.get('cfg'))); } catch (e) { return null; } }
@@ -315,10 +341,10 @@
   const status = () => API('sp/status').catch(() => ({ connected: false }));
 
   // Photo des données pour l'export présentation (les fonctions ne sont pas copiées, les dates sont gardées)
-  function snapshot() {
+  function snapshot(R) {
     const meta = {};
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
-    return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName };
+    return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
+  window.LIVE = { syno, synoOptions, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
 })();

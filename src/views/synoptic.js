@@ -6,7 +6,7 @@
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, periodOf, addMonths, chartConso, linkedOf, ENERGY_COLOR } from '../core/meters.js';
-import { buildTree, balance, series, proposeTree } from '../core/synoptic.js';
+import { buildTree, balance, series, proposeTree, withLinks } from '../core/synoptic.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
@@ -61,7 +61,7 @@ export async function synoptic(ctx) {
     const X = energyIndex({ meters: st.meters, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
     if (!period) { period = addMonths(periodOf(new Date()), -1); for (let i = 0; i < 24; i++) { const p = addMonths(periodOf(new Date()), -i); if (ms.some((m) => chartConso(X, m, p) != null)) { period = p; break; } } }
     // vue « en cours d'édition » : liens locaux appliqués aux compteurs
-    const view = ms.map((m) => ({ ...m, isGeneral: (links.get(m.id) || []).length > 0 || m.isGeneral, linkedMeters: links.get(m.id) || [], isCalculated: (links.get(m.id) || []).length ? !hasOwn(m.id) : m.isCalculated }));
+    const view = withLinks(ms, links, hasOwn);
     const XV = energyIndex({ meters: view, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
     const T = buildTree(view, links);
     const color = ENERGY_COLOR[energy] || 'var(--pri)';

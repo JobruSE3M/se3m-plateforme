@@ -349,10 +349,11 @@ function blockHTML(b){const ed=st.mode!=='preview';let inner='';if(b.src&&b.mode
  else if(b.type==='table')inner=tt+tableHTML(b);
  else if(b.type==='chart')inner=tt+`<div class="ch" id="ch-${b.id}"></div>`;
  else if(b.type==='com')inner=`<div class="bt">Commentaire</div><div class="ctext" ${(ed||st.rs)&&!b.ok?'contenteditable="true"':''} data-com="${b.id}" data-ph="Le responsable de site écrit son commentaire ici…">${esc(b.html||'')}</div><button class="vb" data-act="valider" data-id="${b.id}">${b.ok?'✓ Validé · Modifier':'Valider'}</button>`;
+ else if(b.type==='syno')inner=tt+`<div class="syno">${LIVE.syno(b,st.per)}</div>`;
  else if(b.type==='plan')inner=`<div class="plw">${planHTML()}</div>`;
  else if(b.type==='sst')inner=`<div class="plw">${sstHTML()}</div>`;
  else if(b.type==='period')inner=`<div class="kl">Période du rapport</div><div class="big" style="font-size:1.6cqw">${PER[st.per][2]}</div>`;
- const card=['table','chart','kpi','period'].includes(b.type)||b.card?' card':'';
+ const card=['table','chart','kpi','period','syno'].includes(b.type)||b.card?' card':'';
  return`<div class="pb${card}${b.type==='com'?' cm':''}${st.sel===b.id&&ed?' sel':''}" data-b="${b.id}" style="left:${b.l/12.8}%;top:${b.t/7.2}%;width:${b.w/12.8}%;height:${b.h/7.2}%">${ed?`<div class="float"><button data-act="dup">Dupliquer</button><button data-act="copy">Copier</button><button class="d" data-act="del">Supprimer</button></div><span class="rz" data-rz="1" aria-hidden="true"></span>`:''}${inner}</div>`}
 /* couleur rattachée à un client (libellé), partagée par tous les graphiques du rapport */
 function clientColor(n){return R&&R.couleurs?R.couleurs[n]:undefined}
@@ -370,7 +371,7 @@ function drawCharts(){Object.keys(CH).forEach(k=>{CH[k].dispose();delete CH[k]})
  page().blocks.filter(b=>b.type==='chart').forEach(b=>{const el=$('#ch-'+b.id);if(!el)return;const c=echarts.init(el,null,{renderer:'svg'});c.setOption(chartOpt(b));CH[b.id]=c;wireChart(b,c)})}
 /* ---------- panneaux ---------- */
 const tile=(t,n,i)=>`<button class="tile" data-add="${t}">${svg(i)}<span>${n}</span></button>`;
-const TI={chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',kpi:'<path d="M4 17l5-5 4 4 7-8"/>',table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/>',com:'<path d="M4 5h16v11H9l-5 4z"/>',period:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/>',plan:'<path d="M3 6h18M3 12h12M3 18h8"/>',sst:'<path d="M3 6h18M3 12h8M3 18h14"/>'};
+const TI={syno:'<rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4M12 12v6h4"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',kpi:'<path d="M4 17l5-5 4 4 7-8"/>',table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/>',com:'<path d="M4 5h16v11H9l-5 4z"/>',period:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/>',plan:'<path d="M3 6h18M3 12h12M3 18h8"/>',sst:'<path d="M3 6h18M3 12h8M3 18h14"/>'};
 const SRCDATA0={GS_Devis:{cols:['Numéro','Objet','Statut','Date','Montant HT'],rows:DEVIS_OK.concat(DEVIS_ATT),n:566},GS_Entries:{cols:SEED[6].blocks[1].cols,rows:SEED[6].blocks[1].rows,n:142},GS_Gmao_Corr:{cols:SEED[16].blocks[1].cols,rows:SEED[16].blocks[1].rows,n:2360},GS_Gmao_Prev:{cols:['Gamme','O.E.P','Temps réel'],rows:GAM.map((g,i)=>[g,[85,72,34,9,7,5,2,1,1,1][i],[106.49,74.25,60.02,26.42,212.6,27.5,0.5,2,4,7][i]]),n:1651}};
 const SRCDATA=new Proxy({},{get:(_,n)=>{const c=LIVE.colsOf(n),D=(LIVE.DATA[n]||[]),dc=LIVE.SRC[n].date;return{cols:c,rows:D.slice().sort((x,y)=>(y[dc]||0)-(x[dc]||0)).slice(0,200).map(r=>c.map(k=>{const v=r[k];return v instanceof Date?LIVE.fd(v):v==null?'':typeof v==='number'?v.toLocaleString('fr-FR'):v})),n:D.length}}});
 st.src='GS_Devis';
@@ -387,7 +388,7 @@ pages:()=>`<h2>Plan du rapport (${R.pages.length} pages)</h2><div class="plist">
  <div class="row"><button class="btn" data-act="pfirst">＋ au début</button><button class="btn" data-act="plast">＋ à la fin</button></div><div class="hint">Glisser une page pour la déplacer.</div>`,
 insert:()=>`<h2>Insérer un bloc</h2><div class="hint">Le bloc arrive sur la page ${st.page+1}.</div><div><div class="k">Visualiser</div><div class="grid3">${tile('chart','Graphique',TI.chart)}${tile('kpi','KPI',TI.kpi)}${tile('table','Tableau',TI.table)}</div></div>
  <div><div class="k">Contenu</div><div class="grid3">${tile('text','Texte',TI.text)}${tile('image','Image',TI.image)}${tile('com','Commentaire',TI.com)}</div></div>
- <div><div class="k">Blocs rapport</div><div class="grid3">${tile('period','Dates',TI.period)}${tile('plan','Planning',TI.plan)}${tile('sst','Planning SST',TI.sst)}</div></div>
+ <div><div class="k">Blocs rapport</div><div class="grid3">${tile('period','Dates',TI.period)}${tile('plan','Planning',TI.plan)}${tile('sst','Planning SST',TI.sst)}${tile('syno','Synoptique',TI.syno)}</div></div>
  <div style="border-top:1px solid var(--line);padding-top:12px"><div class="k">Suggestions</div>${sugg()}</div>`,
 data:()=>`<h2>Données</h2><label class="f">Source principale<select data-set="src">${['GS_Devis','GS_Entries','GS_Gmao_Corr','GS_Gmao_Prev'].map(x=>`<option${x===st.src?' selected':''}>${x}</option>`).join('')}</select></label>
  <div class="row"><button class="btn" data-act="import">⬆ Importer Excel/CSV</button><button class="btn" data-act="reload">↻ Relire</button><button class="btn" data-act="histo">📥 Historique</button></div>
@@ -423,6 +424,7 @@ data:b=>{let h=F('Titre','title',b.title);
  else if(b.type==='table')h+=S('Source de ce bloc','src',b.src,SRCS)+`<div><div class="k">Colonnes (cocher pour afficher)</div>${b.cols.map(c=>`<label class="chk card" style="margin:3px 0;padding:6px 8px"><input type="checkbox" data-col="${esc(c)}" ${(b.hide||[]).includes(c)?'':'checked'}> ⠿ ${esc(c)}</label>`).join('')}</div>`+F('Nombre de lignes max (vide = toutes)','max',b.max||'','number','min="1"')+FILT(b);
  else if(b.type==='text'||b.type==='com')h=`<label class="f">Texte<textarea data-k="html" rows="5">${esc((b.html||'').replace(/<br>/g,'\n'))}</textarea></label><div class="hint">Jetons : {{mois}}, {{periode}}, {{client}}…</div>`;
  else if(b.type==='image')h+=`<label class="btn" style="justify-content:center">Choisir un fichier (logo…)<input type="file" accept="image/*" data-img="1" hidden></label><div class="hint">Ou Ctrl+V d'une image copiée.</div>`;
+ else if(b.type==='syno'){const o=LIVE.synoOptions(),EN={ELECTRICITE:'Électricité',GAZ:'Gaz','CHALEUR/FROID':'Chaud / froid','EAU FROIDE':'Eau froide','EAU INCENDIE':'Eau incendie',ECS:'ECS','FIOUL/GNR':'Fioul / GNR'};h+=S('Énergie','energy',b.energy||'',[['','Automatique'],...o.energies.map(e=>[e,EN[e]||e])])+S('Bâtiment','bat',b.bat||'all',[['all','Tous les bâtiments'],...o.bats.map(x=>[x,x])])+S('Affichage','root',b.root||'',[['','Arbre complet'],...o.roots.filter(r=>!b.energy||r.energy===b.energy).map(r=>[r.id,r.name+' et ses sous-compteurs'])])+`<div class="hint">Liens réglés dans Gestion de site › Synoptique.</div>`}
  else if(b.type==='plan'||b.type==='sst')h+=S('Site du planning','site','e',[['e',LIVE.site]])+`<div class="hint">Lu depuis ${b.type==='sst'?'GS_PlanningSst':'GS_Planning'} (SharePoint).</div>`;
  return h},
 view:b=>{if(b.type==='chart'){if(b.kind==='pie')return C('Donut (trou au centre)','donut',b.donut!==false)+C('Étiquettes de données','labels',b.labels!==false)+S("Contenu de l'étiquette",'pieLabel',b.pieLabel||'',[['','Nom + %'],['pct','% seul'],['val','Valeur seule'],['name','Nom seul'],['nameval','Nom + valeur'],['all','Nom + valeur (%)']])+C('Légende','legend',b.legend===true)+legendPosUI(b)+labelsUI(b)+clientsUI(b);
@@ -457,7 +459,7 @@ const repaint=()=>{const b=cur();if(!b)return render();const el=$(`[data-b="${b.
 /* ---------- actions ---------- */
 function setMode(m){if(st.rs)m='preview';st.mode=m;$$('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));document.body.classList.toggle('preview',m==='preview');if(m==='data')st.menu='data';if(m!=='build')st.sel=null;render()}
 function goPage(i){if(i<0||i>=R.pages.length)return;st.page=i;st.sel=null;render()}
-function newBlock(t){const d={text:{w:500,h:80,html:'Nouveau texte',size:16},image:{w:300,h:200,title:'Image'},com:{w:600,h:120,html:''},kpi:{w:220,h:120,title:'Nouveau KPI',value:'0',src:'GS_Devis'},table:{w:700,h:300,title:'Nouveau tableau',src:'GS_Devis',cols:SRCDATA.GS_Devis.cols.slice(),rows:DEVIS_OK.slice(0,6)},chart:{w:520,h:300,title:'Nouveau graphique',kind:'bar',range:'cumul',x:MOIS,series:[{name:'DI',data:[11,22,17,12,10,4,3,5,19,13,10]}],src:'GS_Gmao_Corr',xcol:'Créé le (mois)'},period:{w:360,h:90},plan:{w:1200,h:520,title:'Planning présence'},sst:{w:1200,h:500,title:'Planning SST'}}[t];const b=Object.assign({id:uid(),type:t},clone(d));b.l=Math.round((1280-b.w)/2/10)*10;b.t=Math.round((720-b.h)/2/10)*10;return b}
+function newBlock(t){const d={text:{w:500,h:80,html:'Nouveau texte',size:16},image:{w:300,h:200,title:'Image'},com:{w:600,h:120,html:''},kpi:{w:220,h:120,title:'Nouveau KPI',value:'0',src:'GS_Devis'},table:{w:700,h:300,title:'Nouveau tableau',src:'GS_Devis',cols:SRCDATA.GS_Devis.cols.slice(),rows:DEVIS_OK.slice(0,6)},chart:{w:520,h:300,title:'Nouveau graphique',kind:'bar',range:'cumul',x:MOIS,series:[{name:'DI',data:[11,22,17,12,10,4,3,5,19,13,10]}],src:'GS_Gmao_Corr',xcol:'Créé le (mois)'},period:{w:360,h:90},plan:{w:1200,h:520,title:'Planning présence'},sst:{w:1200,h:500,title:'Planning SST'},syno:{w:900,h:420,title:'Synoptique',energy:'',bat:'all',root:''}}[t];const b=Object.assign({id:uid(),type:t},clone(d));b.l=Math.round((1280-b.w)/2/10)*10;b.t=Math.round((720-b.h)/2/10)*10;return b}
 function act(a,t){const b=cur(),p=page();
  const P=R.pages;
  switch(a){
@@ -752,7 +754,7 @@ async function exportHTML(){
  const keep=st.page,mode=st.mode;st.sel=null;if(mode!=='preview')setMode('preview');
  toast('Préparation de la présentation…');
  try{
-  const snap={...LIVE.snapshot(),R:JSON.parse(JSON.stringify(R))};
+  const snap={...LIVE.snapshot(R),R:JSON.parse(JSON.stringify(R))};
   const json=JSON.stringify(snap,function(k,v){const o=this[k];return o instanceof Date?{__d:o.getTime()}:v});
   const clone=document.documentElement.cloneNode(true);clone.querySelectorAll('#presBar,style[data-pres]').forEach(x=>x.remove());clone.querySelectorAll('script').forEach(x=>{if(x.textContent.includes('SE3M_SNAPSHOT_TXT'))x.remove()});
   let h='<!DOCTYPE html>'+clone.outerHTML;
@@ -822,7 +824,7 @@ body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),
 }
 #printAll{display:none}
 @media print{@page{size:A4 landscape;margin:0}body>*{display:none!important}body>#printAll{display:block!important}#printAll .page{width:100%!important;max-width:none!important;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}html,body{background:#fff!important}}
-.tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}body.preview .ch{cursor:pointer}
+.tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}.pb .syno{flex:1;min-height:0;height:100%;overflow:hidden}.pb .syno svg{display:block}body.preview .ch{cursor:pointer}
 </style>
 
 </body>
