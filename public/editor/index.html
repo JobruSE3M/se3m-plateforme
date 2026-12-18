@@ -285,7 +285,7 @@ const IC={tpl:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18
 const svg=(p,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${p}</svg>`;
 const RAIL=[['insert','Insérer'],['tpl','Modèles'],['data','Données'],['report','Rapport'],['client','Client'],['sp'],['help','Aide']];
 const PER=LIVE.PER;
-const TNAME={text:'Zone de texte',image:'Image',table:'Tableau',chart:'Graphique',kpi:'KPI',com:'Commentaire',plan:'Planning présence',sst:'Planning SST',period:'Dates rapport'};
+const TNAME={text:'Zone de texte',image:'Image',table:'Tableau',chart:'Graphique',kpi:'KPI',com:'Commentaire',plan:'Planning présence',sst:'Planning SST',period:'Dates rapport',syno:'Synoptique'};
 let R,st={menu:'insert',page:2,sel:null,tab:'data',mode:'build',per:'prev',footer:true,clip:null,dirty:false};
 const LS='studio-maquette-v3';
 function seed(){R={client:LIVE.shortSite||'Client',pages:clone(SEED)};SPEC(R);R.pages.forEach(p=>p.blocks.forEach(b=>b.id=uid()))}
