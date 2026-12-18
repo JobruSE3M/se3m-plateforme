@@ -55,7 +55,7 @@ export function newEvent(ctx) {
     const avis = (e) => e.lienAvis ? `<a href="${esc(e.lienAvis)}" target="_blank" rel="noopener" class="tag okk">Avis</a>` : e.avisRecu === 'Oui' ? '<span class="tag okk">Reçu</span>' : '<span class="tag wip">Manquant</span>';
     return `<div class="card" style="padding:0"><h3 style="padding:14px 14px 8px">Derniers passages saisis<span class="sp"></span><a data-go="data:hist">Historique</a></h3>
       ${L.length ? `<table><thead><tr><th>Date</th><th>Société</th><th>Nature des travaux</th><th>Avis</th></tr></thead><tbody>
-      ${L.map((e) => `<tr><td class="num">${esc(e.dateDebut.split('-').reverse().join('/'))}</td><td>${esc(e.societe || '—')}</td><td class="ell">${esc(e.operations || '')}</td><td>${avis(e)}</td></tr>`).join('')}</tbody></table>`
+      ${L.map((e) => `<tr><td class="num">${esc(e.dateDebut.split('-').reverse().join('/'))}</td><td>${esc(e.societe || '—')}</td><td style="white-space:normal;min-width:120px">${esc(e.operations || '')}</td><td>${avis(e)}</td></tr>`).join('')}</tbody></table>`
         : '<div class="empty"><b>Aucun passage saisi</b>Les passages enregistrés ici apparaîtront dans cette liste.</div>'}</div>`;
   }
 
