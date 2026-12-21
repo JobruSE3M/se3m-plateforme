@@ -84,6 +84,14 @@ describe('Contrôles réglementaires', () => {
     expect(fake.db.GS_CR_Observations.rows.map((x) => x.fields.Constat)).toEqual(['c1', 'c2', 'c3']);
     expect(c.missingObs(rap(obs(1), obs(2), obs(3)))).toEqual([]);
   });
+  it('ancienne ligne sans référence : une autre observation au même texte n\'est pas prise pour elle', async () => {
+    const { c, fake } = await mk();
+    await c.importReport(rap(obs(1, 'idem')), { client: 'A' });
+    fake.db.GS_CR_Observations.rows[0].fields.Title = null;
+    await c.loadCR();
+    await c.importReport(rap(obs(1, 'idem'), obs(2, 'idem')), { client: 'A' });
+    expect(fake.db.GS_CR_Observations.rows.map((x) => x.fields.Title)).toEqual([null, 'Qualiconsult-9-02']);
+  });
   it('réserve : même valeur = aucune écriture, et seul le champ changé part', async () => {
     const { c, fake, writes } = await mk();
     await c.importReport(rap(obs(1)), { client: 'A' });

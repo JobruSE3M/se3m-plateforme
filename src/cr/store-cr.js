@@ -37,11 +37,12 @@ export function createCrStore(graph, store) {
     return true;
   }
 
-  /* Observation déjà en liste ? Par référence, ou par texte pour les lignes enregistrées sans référence par l'ancienne version */
+  /* Observation déjà en liste ? Par référence, ou par texte pour une ligne sans référence :
+     l'ancienne version n'enregistrait que la 1re observation de ces rapports, seule la n° 1 peut donc lui correspondre */
   const refOf = (parsed, o) => o.refObs || obsRef(parsed.org, parsed.numRapport, o.n);
   const hasObs = (parsed, o) => {
     const key = rapportKey(parsed.org, parsed.numRapport), ref = refOf(parsed, o);
-    return cr.observations.some((x) => x.rapportKey === key && (x.refObs ? x.refObs === ref : x.constat === (o.constat || '') && x.localisation === (o.localisation || '')));
+    return cr.observations.some((x) => x.rapportKey === key && (x.refObs ? x.refObs === ref : o.n === 1 && x.constat === (o.constat || '') && x.localisation === (o.localisation || '')));
   };
   const missingObs = (parsed) => parsed.observations.filter((o) => !hasObs(parsed, o));
 
