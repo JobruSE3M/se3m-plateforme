@@ -56,3 +56,23 @@ describe('Filtres de colonnes', () => {
 it('l\'outil PDF n\'est pas chargé au démarrage', () => {
   expect(readFileSync('src/views/cr-suivi.js', 'utf8')).not.toMatch(/^import .*attestation-pdf/m);
 });
+
+describe('Écran DI / Préventif', () => {
+  const ctxOf = (s, el) => ({ store: s, st: s.st, el, setSp: () => {}, isCurrent: () => true, route: 'hist', openDrawer: () => {}, toast: () => {} });
+  it('la liste DI se charge en même temps que les événements, pas après', async () => {
+    const { history } = await import('../src/views/history.js');
+    const el = document.createElement('div'); document.body.append(el);
+    const first = await mk(); first.s.st.site = 'Site 1 - 1234';
+    await history(ctxOf(first.s, el));
+    el.querySelector('[data-c="di"]').click(); // l'onglet DI reste choisi au retour sur l'écran
+    const { s } = await mk(); s.st.site = 'Site 1 - 1234';
+    const order = [], load = s.load; let free;
+    s.load = (k, o) => { order.push(k); return k === 'entries' ? new Promise((r) => { free = r; }).then(() => load(k, o)) : load(k, o); };
+    const p = history(ctxOf(s, el));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(order).toEqual(['entries', 'gmaoCorr']);
+    free(); await p;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(el.textContent).toContain('Fuite');
+  });
+});

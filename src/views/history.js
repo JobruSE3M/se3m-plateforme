@@ -66,7 +66,10 @@ export async function history(ctx) {
   if (!st.site) { el.innerHTML = '<div class="card empty"><b>Aucun site attribué</b></div>'; return; }
   el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
   setSp('load');
-  await store.load('entries');
+  const entriesP = store.load('entries');
+  const gmaoKey = { di: 'gmaoCorr', pv: 'gmaoPrev' }[chip];
+  if (gmaoKey) store.load(gmaoKey).catch(() => {}); // en même temps que les événements ; l'erreur est montrée par drawGmao
+  await entriesP;
   setSp('ok');
   if (!isCurrent()) return;
   const ro = readOnly(store.role, route, store.rights) && store.role !== 'admin';
@@ -93,7 +96,7 @@ export async function history(ctx) {
   const siteMatch = (v) => { const s = String(v || '').trim(); if (!s) return false; if (smKey !== st.site) { smKey = st.site; const c = (/(\d{3,6})\s*$/.exec(st.site) || [])[1]; smRe = c ? new RegExp('\\b' + c + '\\s*$') : null; } return smRe ? smRe.test(s) : s.toLowerCase() === String(st.site).toLowerCase(); };
   // lignes du site, triées : gardées tant que la liste et le site ne changent pas (passage d'un onglet à l'autre instantané)
   const memo = {};
-  const siteRows = (G) => { const src = st[G.key], m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).map((r) => [G.date(r), r]).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map((x) => x[1]); memo[G.key] = { src, site: st.site, rows }; return rows; };
+  const siteRows = (G) => { const src = st[G.key], m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).map((r) => [G.date(r), r]).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map((x) => x[1]); memo[G.key] = { src, site: st.site, rows, years: [...new Set(rows.map((r) => G.date(r).slice(0, 4)).filter(Boolean))].sort().reverse(), byId: new Map(rows.map((r) => [String(r.spId), r])) }; return rows; };
   // texte de recherche d'une ligne : préparé une seule fois
   const texts = new WeakMap();
   const textOf = (G, r) => { let t = texts.get(r); if (t === undefined) { t = G.txt(r).join(' ').toLowerCase(); texts.set(r, t); } return t; };
@@ -105,8 +108,7 @@ export async function history(ctx) {
       try { await store.load(G.key); setSp('ok'); } catch (x) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Liste illisible</b>${esc(x.message)}</div>`; return; }
       if (!isCurrent()) return;
     }
-    const all = siteRows(G);
-    const years = [...new Set(all.map((f) => G.date(f).slice(0, 4)).filter(Boolean))].sort().reverse();
+    const all = siteRows(G), { years, byId } = memo[G.key];
     if (year !== 'all' && !years.includes(year)) year = 'all';
     const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
     let rows = year === 'all' && !ws.length ? all : all.filter((x) => (year === 'all' || G.date(x).startsWith(year)) && (!ws.length || ws.every((w) => textOf(G, x).includes(w))));
@@ -138,7 +140,7 @@ export async function history(ctx) {
     el.querySelector('#hy').onchange = (e) => { year = e.target.value; draw(); };
     el.querySelector('#hx').onclick = () => exportCsv(rows, G.cols);
     el.querySelectorAll('[data-time]').forEach((i) => {
-      const row = all.find((x) => String(x.spId) === i.dataset.time), kind = i.dataset.kind;
+      const row = byId.get(i.dataset.time), kind = i.dataset.kind;
       const current = () => String(row[TIME_FIELD[kind]] ?? '');
       i.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); i.blur(); } if (ev.key === 'Escape') { i.value = current(); i.blur(); } };
       i.onchange = async () => {
