@@ -7,6 +7,14 @@ import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP
 
 export class WriteError extends Error {}
 
+/* Grosses listes GMAO : seules les colonnes affichées, cherchées ou comptées sont lues (le reste sert à l'envoi GMAO, qui relit tout).
+   Une colonne ajoutée à l'écran Historique ou à l'accueil RA doit être ajoutée ici. */
+const READ_COLS = {
+  gmaoCorr: ['Title', 'EnsembleImmobilier', 'Etat', 'Priorite', 'CreeLe', 'CategorieMotif', 'Motif', 'Localisation', 'Description', TIME_FIELD.di, TIME_MARK],
+  gmaoPrev: ['Title', 'EnsembleImmobilier', 'Semaine', 'NomGamme', 'LibelleEquipement', 'CodeEquipement', 'Localisation', 'Etat', 'DateRealisation', 'Mainteneurs', TIME_FIELD.oep, TIME_MARK],
+};
+const FULL_REREAD = 30 * 60000; // au plus tard toutes les 30 min, même si SharePoint annonce la liste inchangée
+
 /* Champs de `after` différents de `before` */
 export const changedFields = (before, after) => Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k]));
 
@@ -20,6 +28,7 @@ export function createStore(graph, email, writes = WRITES) {
     status: {}, // clé de liste -> { state: 'load' | 'ok' | 'err', n, ms, error }
   };
   const cache = new Map();
+  const readAt = {}, seen = {}; // dernière lecture, et date de modification SharePoint connue à ce moment
 
   const parsers = {
     users: (it) => it.map((i) => userFromSP(i.id, i.fields)),
@@ -44,14 +53,23 @@ export function createStore(graph, email, writes = WRITES) {
     const t0 = Date.now();
     st.status[key] = { state: 'load' };
     /* listes créées depuis Excel : noms internes field_1, field_2… -> on relit les champs sous leur nom affiché */
-    const byDisplay = async (items) => {
-      if (!['gmaoCorr', 'gmaoPrev', 'devis'].includes(key)) return items;
-      const map = {}; (await graph.columns(LISTS[key].name)).forEach((c) => { if (c.displayName && c.name !== c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
+    const name = LISTS[key].name;
+    const read = async () => {
+      if (!['gmaoCorr', 'gmaoPrev', 'devis'].includes(key)) return graph.items(name);
+      const early = key === 'devis' ? graph.items(name) : null; // devis : colonnes et lignes en même temps
+      if (early) early.catch(() => {});
+      const map = {}, cols = await graph.columns(name);
+      cols.forEach((c) => { if (c.displayName && c.name !== c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
+      const want = READ_COLS[key], select = want ? cols.map((c) => c.name).filter((n) => want.includes(map[n] || n)) : [];
+      const partial = select.some((n) => (map[n] || n) === 'EnsembleImmobilier'); // colonne du site introuvable : lecture complète
+      if (partial && !select.includes('Title')) select.unshift('Title');
+      const items = await (early || (partial ? graph.items(name, { select }).catch((e) => { if (e.status !== 400) throw e; return graph.items(name); }) : graph.items(name)));
       return items.map((i) => ({ ...i, fields: Object.fromEntries(Object.entries(i.fields || {}).map(([k, v]) => [map[k] || k, v])) }));
     };
-    const p = graph.items(LISTS[key].name).then(byDisplay).then((items) => {
+    const p = read().then((items) => {
       st[key] = parsers[key](items);
       st.status[key] = { state: 'ok', n: items.length, ms: Date.now() - t0 };
+      readAt[key] = Date.now();
       return st[key];
     }, (e) => {
       st.status[key] = { state: 'err', error: e.message };
@@ -66,7 +84,9 @@ export function createStore(graph, email, writes = WRITES) {
   /* Préchargement en arrière-plan (demande Joe 11/12) : les grosses listes se chargent une fois, l'une après l'autre,
      pour que le passage d'un type de données à l'autre soit instantané. Erreurs ignorées (l'écran les montrera). */
   async function prefetch(keys) {
-    for (const k of keys) { if (!cache.has(k)) { try { await load(k); } catch (e) { /* relu à l'ouverture de l'écran */ } } }
+    const todo = [...keys];
+    const lane = async () => { while (todo.length) { const k = todo.shift(); if (!cache.has(k)) { try { await load(k); } catch (e) { /* relu à l'ouverture de l'écran */ } } } };
+    await Promise.all([lane(), lane()]); // deux à la fois
   }
   /* Rafraîchissement automatique (demande Joe 11/12) : relit en fond toutes les listes déjà chargées, l'une après l'autre,
      pour voir sans F5 ce qui a changé (dans l'app ou directement dans SharePoint). Rend true si quelque chose a changé. */
@@ -76,9 +96,13 @@ export function createStore(graph, email, writes = WRITES) {
     refreshing = true;
     let changed = false;
     try {
+      const dates = {};
+      if (Object.keys(READ_COLS).some((k) => cache.has(k))) { try { (await graph.listsOverview()).forEach((l) => { dates[l.displayName] = l.lastModifiedDateTime; }); } catch (e) { /* tout sera relu */ } }
       for (const k of [...cache.keys()]) {
+        const d = dates[LISTS[k].name];
+        if (READ_COLS[k] && d && seen[k] === d && Date.now() - readAt[k] < FULL_REREAD) continue; // liste inchangée
         const before = JSON.stringify(st[k]);
-        try { await load(k, { force: true }); } catch (e) { continue; }
+        try { await load(k, { force: true }); seen[k] = d; } catch (e) { continue; }
         if (JSON.stringify(st[k]) !== before) changed = true;
       }
       if (changed) {

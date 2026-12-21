@@ -43,7 +43,7 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
       return res(201, { id, displayName: b.displayName });
     }
     if ((m = p.match(/^\/sites\/([^/]+)\/lists$/))) {
-      let all = Object.entries(db).map(([name, l]) => ({ id: l.id, displayName: name, lastModifiedDateTime: '2026-12-01T08:00:00Z' }));
+      let all = Object.entries(db).map(([name, l]) => ({ id: l.id, displayName: name, lastModifiedDateTime: l.modified || '2026-12-01T08:00:00Z' }));
       const f = q.$filter && q.$filter.match(/displayName eq '(.+)'/);
       if (f) all = all.filter((l) => l.displayName === f[1].replace(/''/g, "'"));
       return res(200, { value: all });
@@ -64,7 +64,8 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
       }
       const skip = Number(q.skip || 0);
       const page = l.rows.slice(skip, skip + pageSize);
-      const out = { value: page.map((r) => ({ id: r.id, fields: { ...r.fields } })) };
+      const sel = /^fields\(\$select=(.+)\)$/.exec(q.$expand || ''), only = sel && new Set(sel[1].split(','));
+      const out = { value: page.map((r) => ({ id: r.id, fields: only ? Object.fromEntries(Object.entries(r.fields).filter(([k]) => only.has(k))) : { ...r.fields } })) };
       if (skip + pageSize < l.rows.length) {
         const n = new URL(url); n.searchParams.set('skip', String(skip + pageSize));
         out['@odata.nextLink'] = n.toString();

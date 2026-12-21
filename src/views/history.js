@@ -93,7 +93,10 @@ export async function history(ctx) {
   const siteMatch = (v) => { const s = String(v || '').trim(); if (!s) return false; if (smKey !== st.site) { smKey = st.site; const c = (/(\d{3,6})\s*$/.exec(st.site) || [])[1]; smRe = c ? new RegExp('\\b' + c + '\\s*$') : null; } return smRe ? smRe.test(s) : s.toLowerCase() === String(st.site).toLowerCase(); };
   // lignes du site, triées : gardées tant que la liste et le site ne changent pas (passage d'un onglet à l'autre instantané)
   const memo = {};
-  const siteRows = (G) => { const src = st[G.key], m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).sort((a, b) => G.date(b).localeCompare(G.date(a))); memo[G.key] = { src, site: st.site, rows }; return rows; };
+  const siteRows = (G) => { const src = st[G.key], m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).map((r) => [G.date(r), r]).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map((x) => x[1]); memo[G.key] = { src, site: st.site, rows }; return rows; };
+  // texte de recherche d'une ligne : préparé une seule fois
+  const texts = new WeakMap();
+  const textOf = (G, r) => { let t = texts.get(r); if (t === undefined) { t = G.txt(r).join(' ').toLowerCase(); texts.set(r, t); } return t; };
   async function drawGmao() {
     const G = GM[chip];
     if (!st[G.key]) {
@@ -106,7 +109,7 @@ export async function history(ctx) {
     const years = [...new Set(all.map((f) => G.date(f).slice(0, 4)).filter(Boolean))].sort().reverse();
     if (year !== 'all' && !years.includes(year)) year = 'all';
     const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
-    let rows = all.filter((x) => (year === 'all' || G.date(x).startsWith(year)) && (!ws.length || ws.every((w) => G.txt(x).join(' ').toLowerCase().includes(w))));
+    let rows = year === 'all' && !ws.length ? all : all.filter((x) => (year === 'all' || G.date(x).startsWith(year)) && (!ws.length || ws.every((w) => textOf(G, x).includes(w))));
     const f = cfOf(chip), getters = G.cols.map((c) => c[1]), rows0 = rows;
     rows = cfApply(rows0, getters, f);
     const shown = rows.slice(0, 500);

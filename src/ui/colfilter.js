@@ -16,10 +16,14 @@ export function cfApply(rows, getters, f) {
   const act = Object.entries(f || {}).filter(([, v]) => String(v).trim());
   return act.length ? rows.filter((r) => act.every(([i, v]) => getters[i] && ok(cellText(getters[i](r)), v))) : rows;
 }
+/* Valeurs proposées : calculées en entrant dans la case (sur des milliers de lignes, les préparer toutes à chaque affichage prenait près d'une seconde) */
+const sources = {}; // clé du tableau -> { rows, getters }
+const order = new Intl.Collator('fr', { numeric: true });
+const valuesOf = (s, i) => (s.vals[i] = s.vals[i] || [...new Set(s.rows.map((r) => cellText(s.getters[i](r))).filter(Boolean))].sort(order.compare).slice(0, 300));
 export function cfRow(rows, getters, f, key) {
+  sources[key] = { rows, getters, vals: sources[key] && sources[key].rows === rows ? sources[key].vals : [] };
   return `<tr class="cf">${getters.map((g, i) => {
-    const vals = [...new Set(rows.map((r) => cellText(g(r))).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).slice(0, 300);
-    return `<th><input data-cf="${i}" list="cf-${key}-${i}" value="${String((f || {})[i] || '').replace(/"/g, '&quot;')}" placeholder="Filtrer" aria-label="Filtrer la colonne"><datalist id="cf-${key}-${i}">${vals.map((v) => `<option value="${v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">`).join('')}</datalist></th>`;
+    return `<th><input data-cf="${i}" list="cf-${key}-${i}" value="${String((f || {})[i] || '').replace(/"/g, '&quot;')}" placeholder="Filtrer" aria-label="Filtrer la colonne"><datalist id="cf-${key}-${i}" data-src="${key}"></datalist></th>`;
   }).join('')}</tr>`;
 }
 export const cfActive = (f) => Object.values(f || {}).some((v) => String(v).trim());
@@ -27,6 +31,10 @@ export const cfActive = (f) => Object.values(f || {}).some((v) => String(v).trim
 export function cfBind(el, f, redraw) {
   el.querySelectorAll('[data-cf]').forEach((i) => {
     i.onclick = (e) => e.stopPropagation();
+    i.onfocus = () => {
+      const dl = i.nextElementSibling, src = dl && sources[dl.dataset.src];
+      if (src && !dl.childElementCount) dl.innerHTML = valuesOf(src, Number(i.dataset.cf)).map((v) => `<option value="${v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">`).join('');
+    };
     i.oninput = () => { f[i.dataset.cf] = i.value; const k = i.dataset.cf, pos = i.selectionStart; redraw(); const n = el.querySelector(`[data-cf="${k}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* datalist */ } } };
   });
   const c = el.querySelector('[data-cfclear]'); if (c) c.onclick = () => { Object.keys(f).forEach((k) => delete f[k]); redraw(); };

@@ -7,7 +7,6 @@ import { readOnly } from '../core/roles.js';
 import { ORGS, STATUTS, etatRapport, etatEcheance, prochaineVisite } from '../cr/model.js';
 import { crFor } from '../cr/session.js';
 import { buildAttestationHtml } from '../cr/attestation.js';
-import { genererAttestationPdf } from '../cr/attestation-pdf.js';
 
 /* Lit une ressource (logo) en data URL pour l'inclure dans le PDF */
 async function dataUrlDe(url) {
@@ -185,6 +184,7 @@ export async function crSuivi(ctx) {
     if (!chosen.length) { toast('Coche au moins une réserve levée'); return; }
     try {
       const logoDataUrl = await dataUrlDe(logoUrl());
+      const { genererAttestationPdf } = await import('../cr/attestation-pdf.js'); // outil PDF lourd : chargé seulement ici
       await genererAttestationPdf({ rapport: x.r, observations: chosen, signataire: sig, date: today(), logoDataUrl });
     } catch (e) { toast('PDF impossible : ' + e.message); }
   }
