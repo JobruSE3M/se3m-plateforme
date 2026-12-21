@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* Audit du 21/12 : données fausses ou perdues (contrôles non lus, site changé, planning, consommations, messages). */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createGraph } from '../src/core/graph.js';
 import { createFakeGraphFetch } from '../src/core/fake-graph.js';
 import { createStore } from '../src/core/store.js';
@@ -55,6 +56,29 @@ describe('Contrôles : observations introuvables dans le PDF', () => {
     expect(etatRapport({ key: 'K', nbObs: 0, avisGeneral: 'Non satisfaisant' }, [])).toBe('À traiter');
     expect(etatRapport({ key: 'K', nbObs: 0, avisGeneral: 'Satisfaisant' }, [])).toBe('Conforme');
   });
+});
+
+describe('Comptes rendus Q18 sans observation lue', () => {
+  const qc = readFileSync('tests/fixtures/cr/qc-q18.txt', 'utf8').split(/\r?\n/);
+  const cnpp = (org, conclusion, anomalies) => ['Rapport n° 12/3.4.Q18', 'Organisme', `Nom (ou raison sociale)   ${org}`, 'Etablissement objet de la vérification', 'Nom (ou raison sociale)   SITE FICTIF',
+    'Nous déclarons avoir procédé le 02/12/2026', 'Conclusion', "Nous déclarons que l'installation électrique", conclusion, ...anomalies,
+    "conservé par lui. Ce délai peut être porté à 2 mois lorsque l'installation ne peut pas", "entraîner de risque d'incendie ou d'explosion."];
+  const sansObjet = ['Points de non-conformité ou anomalies constatés et préconisations associées', 'Rappeler le cas échéant, la date à laquelle ils ont été signalés pour la première fois', 'Sans objet', 'Commentaires'];
+  const ok = "ne peut pas entraîner de risques d'incendie et d'explosion";
+  const nonLu = (r) => { expect(r.format).toBeUndefined(); expect(r.observations).toHaveLength(0); expect(r.obsNonLues).toBe(true); expect(r.avisGeneral).not.toBe('Satisfaisant'); expect(r.warnings.length).toBeGreaterThan(0); };
+  it('conclusion favorable et anomalies « Sans objet » : reste « Satisfaisant », sans alerte', () => {
+    for (const r of [parseReport(qc), parseReport(cnpp('BUREAU VERITAS', ok, sansObjet)), parseReport(cnpp('SOCOTEC', ok, sansObjet))]) {
+      expect(r.avisGeneral).toBe('Satisfaisant'); expect(r.obsNonLues).toBeFalsy(); expect(r.warnings).toEqual([]);
+    }
+  });
+  it.each(['BUREAU VERITAS', 'SOCOTEC', 'QUALICONSULT'])('%s, liste des anomalies introuvable : à vérifier', (org) => nonLu(parseReport(cnpp(org, ok, []))));
+  it('anomalies écrites mais non reconnues : à vérifier', () => nonLu(parseReport(cnpp('BUREAU VERITAS', ok, [sansObjet[0], 'Armoire TGBT : capot manquant', 'Commentaires']))));
+  it('conclusion introuvable (seule la note de bas de page dit « ne peut pas ») : à vérifier', () => nonLu(parseReport(cnpp('BUREAU VERITAS', '', sansObjet))));
+  it('conclusion défavorable sans observation lue : « Non satisfaisant », à vérifier', () => {
+    const r = parseReport(cnpp('BUREAU VERITAS', "peut entraîner des risques d'incendie et d'explosion", sansObjet));
+    nonLu(r); expect(r.avisGeneral).toBe('Non satisfaisant');
+  });
+  it('Qualiconsult, liste des anomalies introuvable : à vérifier', () => nonLu(parseReport(qc.filter((l) => !/Points de non-conformité/.test(l)))));
 });
 
 describe('Nouvel événement et planning SST', () => {

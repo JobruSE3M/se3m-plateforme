@@ -1,7 +1,7 @@
 /* Lecteur Qualiconsult : compte rendu Q18 (APSAD D18) et rapports GoProd (levage, etc.).
    Aucun exemple avec observations reçu : la lecture des observations est prudente et signalée. */
 import { parseDateFr, obsRef, normText } from './model.js';
-import { after, clean, findIdx, sentenceCase } from './parse-util.js';
+import { after, avisQ18, clean, findIdx, sentenceCase } from './parse-util.js';
 
 const WARN_OBS = 'Observations Qualiconsult lues sur un modèle non encore vérifié : contrôle-les avant d\'enregistrer';
 
@@ -33,12 +33,11 @@ function parseQ18(lines) {
   const b = findIdx(lines, /^\s*Commentaires\s*$/, a + 1);
   const block = a >= 0 ? lines.slice(a + 1, b < 0 ? undefined : b).filter((l) => !/Rappeler le cas échéant/.test(l)) : [];
   const observations = obsFromBlock(block, 'Qualiconsult', numRapport, '');
-  const risque = lines.some((l) => /^\s*peut entraîner des risques/.test(l));
   return {
     org: 'Qualiconsult', nomRapport, typeControle: 'Électricité (Q18)', numRapport, dateVisite,
     dateRapport: parseDateFr(after(lines, /effectuée\s+A\s*:\s*le/)),
-    avisGeneral: observations.length || risque ? 'Non satisfaisant' : 'Satisfaisant',
-    prochaineVisite: null, observations, warnings: observations.length ? [WARN_OBS] : [],
+    ...(observations.length ? { avisGeneral: 'Non satisfaisant', warnings: [WARN_OBS] } : avisQ18(lines)),
+    prochaineVisite: null, observations,
   };
 }
 

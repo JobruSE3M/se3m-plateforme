@@ -1,7 +1,7 @@
 /* Lecteur des comptes rendus Q18 (CNPP, domaine 18) au modèle réel : numéro « Rapport n° x/y.z.Q18 ».
    L'organisme est lu dans le texte (Bureau Veritas, ou Qualiconsult). Observations : blocs « Code Obs. ». */
 import { parseDateFr, obsRef } from './model.js';
-import { after, clean, findIdx } from './parse-util.js';
+import { after, avisQ18, clean, findIdx } from './parse-util.js';
 
 const FOOT = /^\s*(\d+\/\d+\s+)?Rapport n°|Doc\. Réf\.|Ce compte rendu doit|entraîner de risque|^\f$|^\s*$/;
 
@@ -54,6 +54,6 @@ export function parseQ18Layout(lines) {
 
   return {
     org, nomRapport: clean(nomRapport), typeControle: 'Électricité (Q18)', numRapport, dateVisite, dateRapport,
-    avisGeneral: observations.length ? 'Non satisfaisant' : 'Satisfaisant', prochaineVisite: null, observations, warnings: [],
+    ...(observations.length ? { avisGeneral: 'Non satisfaisant', warnings: [] } : avisQ18(lines)), prochaineVisite: null, observations,
   };
 }
