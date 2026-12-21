@@ -75,9 +75,13 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
       const e = byId(m[1]);
       const it = e && e[1].rows.find((r) => r.id === m[2]);
       if (!it) return res(404, { error: { code: 'itemNotFound', message: 'item' } });
-      if (method === 'PATCH') { Object.assign(it.fields, JSON.parse(body)); return res(200, it.fields); }
+      const eTag = `"${it.id},${it.v || 1}"`;
+      if (method === 'PATCH') {
+        if (headers['If-Match'] && headers['If-Match'] !== eTag) return res(412, { error: { code: 'preconditionFailed', message: 'eTag' } });
+        Object.assign(it.fields, JSON.parse(body)); it.v = (it.v || 1) + 1; return res(200, it.fields);
+      }
       if (method === 'DELETE') { e[1].rows = e[1].rows.filter((r) => r !== it); return res(204, null); }
-      return res(200, it);
+      return res(200, { id: it.id, eTag, fields: { ...it.fields } });
     }
     return res(400, { error: { message: 'Route non simulée : ' + p } });
   }

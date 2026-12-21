@@ -138,14 +138,14 @@ export async function metersData(ctx) {
       const v = num(raw);
       if (v == null) return card(base, 'Erreur : index illisible.');
       const chk = checkIndex(X(), base, p, v);
-      if (chk.state === 'incoherent' && !confirmIncoh(p)) return;
+      if (chk.state === 'incoherent' && !confirmIncoh(p, v)) return;
       setSp('load');
       try { await store.upsertReading(base, p, v); setSp('ok'); toast(`Index ${ml(p)} enregistré`); draw(); card(base, `Index ${ml(p)} enregistré${chk.state === 'incoherent' ? ' (incohérent, confirmé)' : chk.state === 'drift' ? ' (dérive signalée)' : ''}.`); }
       catch (e) { setSp('err'); card(base, 'Erreur : ' + e.message); }
     };
     // Confirmation d'un index incohérent : 2e clic sur le même bouton
     const pend = new Set();
-    const confirmIncoh = (p) => { if (pend.has(p)) return true; pend.add(p); const t = D.querySelector('h3'); if (t) t.insertAdjacentHTML('afterend', `<p class="ferr" style="font-size:12.5px">Index ${ml(p)} plus bas que le précédent : reclique pour confirmer (remise à zéro, changement de compteur).</p>`); return false; };
+    const confirmIncoh = (p, v) => { const k = `${p}|${v}`; if (pend.has(k)) return true; pend.add(k); const t = D.querySelector('h3'); if (t) t.insertAdjacentHTML('afterend', `<p class="ferr" style="font-size:12.5px">Index ${ml(p)} plus bas que le précédent : reclique pour confirmer (remise à zéro, changement de compteur).</p>`); return false; };
     D.querySelectorAll('[data-rs]').forEach((b) => (b.onclick = () => saveR(b.dataset.rs, D.querySelector(`[data-rp="${b.dataset.rs}"]`).value)));
     const ar = D.querySelector('#kAddR');
     if (ar) ar.onclick = () => { const mo = D.querySelector('#k_np').value; if (!mo) return; saveR(mo + '-01', D.querySelector('#k_nv').value); };

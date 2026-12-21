@@ -1,5 +1,5 @@
 /* Nouvel événement : 4 types, tous les champs du type, correctif Impact, une création dans GS_Entries. */
-import { esc } from '../ui/dom.js';
+import { esc, safeUrl } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { EVENT_TYPES, EVENT_FIELDS, LOC_REQUIRED, hhmmDiff, validateEntry, SST_CODES, sstWeekKey } from '../core/lists.js';
 
@@ -56,7 +56,7 @@ export function newEvent(ctx) {
   /* Sous le planning : derniers passages SST saisis sur le site, avec l'état de l'avis */
   function lastPassages() {
     const L = (st.entries || []).filter((e) => e.client === st.site && e.type === 'Sous-traitant').slice(0, 8);
-    const avis = (e) => e.lienAvis ? `<a href="${esc(e.lienAvis)}" target="_blank" rel="noopener" class="tag okk">Avis</a>` : e.avisRecu === 'Oui' ? '<span class="tag okk">Reçu</span>' : '<span class="tag wip">Manquant</span>';
+    const avis = (e) => safeUrl(e.lienAvis) ? `<a href="${esc(safeUrl(e.lienAvis))}" target="_blank" rel="noopener" class="tag okk">Avis</a>` : e.avisRecu === 'Oui' ? '<span class="tag okk">Reçu</span>' : '<span class="tag wip">Manquant</span>';
     return `<div class="card" style="padding:0"><h3 style="padding:14px 14px 8px">Derniers passages saisis<span class="sp"></span><a data-go="data:hist">Historique</a></h3>
       ${L.length ? `<table><thead><tr><th>Date</th><th>Société</th><th>Avis</th></tr></thead><tbody>
       ${L.map((e) => `<tr><td class="num">${esc(e.dateDebut.split('-').reverse().join('/'))}</td><td>${esc(e.societe || '—')}</td><td>${avis(e)}</td></tr>`).join('')}</tbody></table>`

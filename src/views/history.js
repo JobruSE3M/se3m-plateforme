@@ -1,6 +1,6 @@
 /* Données › Historique des données (lot 3a) : événements GS_Entries du site actif.
    Puces par type, recherche, année, colonnes selon le type, fiche + modification dans le tiroir, export Excel (CSV). */
-import { esc, frDate, toast as toastFn } from '../ui/dom.js';
+import { esc, frDate, safeUrl, toast as toastFn } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { meterGrid } from './meter-grid.js';
 import { cfApply, cfRow, cfBind, cfActive } from '../ui/colfilter.js';
@@ -35,7 +35,7 @@ const C = {
   lot: ['Lot', (e) => esc(e.lot)],
   nat: ['Nature des travaux', (e) => esc(e.operations), 'ell'],
   desc: ['Descriptif des actions', (e) => esc(e.actions), 'ell'],
-  avis: ['Avis', (e) => (e.lienAvis ? `<a href="${esc(e.lienAvis)}" target="_blank" rel="noopener" class="tag okk">Avis</a>` : e.avisRecu === 'Oui' ? '<span class="tag okk">Reçu</span>' : '<span class="tag wip">Manquant</span>'), '', true],
+  avis: ['Avis', (e) => (safeUrl(e.lienAvis) ? `<a href="${esc(safeUrl(e.lienAvis))}" target="_blank" rel="noopener" class="tag okk">Avis</a>` : e.avisRecu === 'Oui' ? '<span class="tag okk">Reçu</span>' : '<span class="tag wip">Manquant</span>'), '', true],
   opsym: ['Opérations / symptôme', (e) => esc(e.operations), 'ell'],
   actcr: ['Actions / compte-rendu', (e) => esc(e.actions), 'ell'],
 };
@@ -319,7 +319,7 @@ export async function history(ctx) {
       openDrawer(`<h2 style="margin:0 0 4px">${esc(e.type)}</h2><p class="muted" style="margin:0 0 16px">${frDate(e.dateDebut)}${e.dateFin && e.dateFin !== e.dateDebut ? ' → ' + frDate(e.dateFin) : ''} · ${esc(e.client)}</p>
         <dl>${fields.slice(2).map(([k, l]) => `<dt>${esc(l)}</dt><dd>${k === 'impact' ? ON(e[k]) : esc(e[k] || '—')}</dd>`).join('')}
         ${extra.map(([l, v]) => `<dt>${l}</dt><dd>${esc(v || '—')}</dd>`).join('')}
-        ${e.lienAvis ? `<dt>Preuve</dt><dd><a href="${esc(e.lienAvis)}" target="_blank" rel="noopener">Ouvrir l'avis</a></dd>` : ''}
+        ${e.lienAvis ? `<dt>Preuve</dt><dd>${safeUrl(e.lienAvis) ? `<a href="${esc(safeUrl(e.lienAvis))}" target="_blank" rel="noopener">Ouvrir l'avis</a>` : esc(e.lienAvis)}</dd>` : ''}
         <dt>Saisi par</dt><dd>${esc(e.user || '—')}</dd></dl>
         ${ro ? '' : `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button class="btn pri" id="hEdit"${w.ok ? '' : ` disabled title="${esc(w.why)}"`}>${ic('pen')}Modifier</button></div>`}
         ${w.ok || ro ? '' : `<p class="muted" style="font-size:12px;text-align:right">${esc(w.why)}</p>`}`);

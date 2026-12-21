@@ -158,3 +158,11 @@ export function convertHist(S, sp) {
   });
   return res;
 }
+
+/* Noms des colonnes d'une feuille : largeur de la ligne la plus longue (toutes les lignes), noms vides ou en double rendus uniques */
+export function sheetColumns(all, hdr) {
+  const hd = all[hdr] || [];
+  const width = all.slice(hdr + 1).reduce((w, r) => Math.max(w, r.length), hd.length);
+  const names = {};
+  return Array.from({ length: width }, (_, i) => { let n = String(hd[i] == null || hd[i] === '' ? 'Colonne ' + (i + 1) : hd[i]).trim(); if (names[n]) n += ' (' + (++names[n]) + ')'; else names[n] = 1; return n; });
+}

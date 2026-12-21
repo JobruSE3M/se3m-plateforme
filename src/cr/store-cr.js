@@ -2,8 +2,8 @@
    Créations et mises à jour ligne par ligne uniquement ; aucune suppression. */
 import { LISTS } from '../config.js';
 import { isoLocal } from '../core/lists.js';
-import { WriteError } from '../core/store.js';
-import { rapportKey } from './model.js';
+import { WriteError, changedFields } from '../core/store.js';
+import { rapportKey, obsRef } from './model.js';
 import { siteKey } from './match.js';
 import { rapportToSP, rapportFromSP, obsToSP, obsFromSP, sitesFromSP } from './lists.js';
 
@@ -37,6 +37,14 @@ export function createCrStore(graph, store) {
     return true;
   }
 
+  /* Observation déjà en liste ? Par référence, ou par texte pour les lignes enregistrées sans référence par l'ancienne version */
+  const refOf = (parsed, o) => o.refObs || obsRef(parsed.org, parsed.numRapport, o.n);
+  const hasObs = (parsed, o) => {
+    const key = rapportKey(parsed.org, parsed.numRapport), ref = refOf(parsed, o);
+    return cr.observations.some((x) => x.rapportKey === key && (x.refObs ? x.refObs === ref : x.constat === (o.constat || '') && x.localisation === (o.localisation || '')));
+  };
+  const missingObs = (parsed) => parsed.observations.filter((o) => !hasObs(parsed, o));
+
   /* parsed = ParsedReport ; links = { [n]: { refOrigine, datePremierSignalement } } décidés à l'écran */
   async function importReport(parsed, { client, pdfUrl = '', links = {} } = {}) {
     guard(client);
@@ -58,10 +66,11 @@ export function createCrStore(graph, store) {
     const skipped = [];
     let nObs = 0;
     for (const o of parsed.observations) {
-      if (cr.observations.some((x) => x.refObs === o.refObs && x.rapportKey === key)) { skipped.push(o.refObs); continue; }
+      const refObs = refOf(parsed, o);
+      if (hasObs(parsed, o)) { skipped.push(refObs); continue; }
       const link = links[o.n] || {};
       const row = {
-        ...o, rapportKey: key, client, org: parsed.org, typeControle: parsed.typeControle,
+        ...o, refObs, rapportKey: key, client, org: parsed.org, typeControle: parsed.typeControle,
         refOrigine: link.refOrigine || '', datePremierSignalement: link.datePremierSignalement || o.datePremierSignalement,
         recurrente: !!(link.refOrigine || o.dejaSignale), statut: o.dateLevee ? 'Levé' : 'Ouvert',
       };
@@ -81,11 +90,13 @@ export function createCrStore(graph, store) {
     const next = { ...o, ...patch };
     if (next.statut === 'Levé' && !next.dateLevee) next.dateLevee = today();
     if (next.statut !== 'Levé') next.dateLevee = '';
-    const f = obsToSP(next);
-    await graph.updateItem(LISTS.crObs.name, obsId, { Statut: f.Statut, DateLevee: f.DateLevee, DevisRef: f.DevisRef, Commentaire: f.Commentaire });
+    const pick = (x) => { const { Statut, DateLevee, DevisRef, Commentaire } = obsToSP(x); return { Statut, DateLevee, DevisRef, Commentaire }; };
+    const f = changedFields(pick(o), pick(next));
+    if (!Object.keys(f).length) return o; // rien de modifié : aucune écriture
+    await graph.updateItem(LISTS.crObs.name, obsId, f);
     Object.assign(o, next);
     return o;
   }
 
-  return { cr, loadCR, importReport, saveSiteMapping, updateObs };
+  return { cr, loadCR, importReport, missingObs, saveSiteMapping, updateObs };
 }

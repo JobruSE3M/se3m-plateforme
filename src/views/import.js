@@ -3,7 +3,7 @@
 import { esc, ls } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { readWorkbook, loadXlsx } from '../core/xlsx-load.js';
-import { H_TYPES, H_FIELDS, HF, hnorm, toDate, toTime, autoType, headerRow, guessMap, convertHist } from '../core/import-hist.js';
+import { H_TYPES, H_FIELDS, HF, hnorm, toDate, toTime, autoType, headerRow, guessMap, convertHist, sheetColumns } from '../core/import-hist.js';
 
 const S = { wb: null, file: '', sheet: '', hdr: 0, all: [], rows: [], cols: [], map: {}, defType: 'Fait marquant', defClient: '', copyEnd: true, valType: {}, valClient: {}, valBat: {}, out: null, msg: '', sending: false, confirm: false, confirmLoc: false };
 const memKey = () => 'histo-map:' + S.cols.map(hnorm).join('|');
@@ -25,10 +25,7 @@ export async function importHist(ctx) {
     const X = window.XLSX;
     S.all = X.utils.sheet_to_json(S.wb.Sheets[S.sheet], { header: 1, raw: true, defval: null, blankrows: true });
     if (autoHdr) S.hdr = headerRow(S.all);
-    const hd = S.all[S.hdr] || [];
-    const width = Math.max(hd.length, ...S.all.slice(S.hdr + 1, S.hdr + 50).map((r) => r.length), 0);
-    const names = {};
-    S.cols = Array.from({ length: width }, (_, i) => { let n = String(hd[i] == null || hd[i] === '' ? 'Colonne ' + (i + 1) : hd[i]).trim(); if (names[n]) n += ' (' + (++names[n]) + ')'; else names[n] = 1; return n; });
+    S.cols = sheetColumns(S.all, S.hdr);
     S.rows = S.all.slice(S.hdr + 1).map((r) => S.cols.map((_, i) => (r[i] == null ? null : r[i])));
     Object.assign(S, { valBat: {} }, ls.get(memKey(), null) || guessMap(S.cols));
     if (!S.defClient && st.site) S.defClient = st.site;

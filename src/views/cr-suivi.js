@@ -1,6 +1,7 @@
 /* Suivi des contrôles réglementaires : un rapport = une ligne, état calculé, observations dépliables.
    Attestation de levée : le RA coche les réserves levées d'un rapport et génère la page à imprimer. */
-import { esc, frDate } from '../ui/dom.js';
+import { esc, frDate, safeUrl } from '../ui/dom.js';
+import { isoLocal } from '../core/lists.js';
 import { ic } from '../ui/icons.js';
 import { readOnly } from '../core/roles.js';
 import { ORGS, STATUTS, etatRapport, etatEcheance, prochaineVisite } from '../cr/model.js';
@@ -23,7 +24,7 @@ import { getSignature, saveSignature, removeSignature, lireImageSignature } from
 const ETAT_TAG = { Conforme: 'okk', Soldé: 'okk', 'En cours': 'wip', 'À traiter': 'urg' };
 const ECH_TAG = { 'À jour': 'okk', 'À planifier': 'wip', 'En retard': 'urg' };
 const ORDER = { 'En retard': 0, 'À traiter': 1, 'À planifier': 2, 'En cours': 3 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => isoLocal();
 const flt = { site: '', org: '', type: '', etat: '' };
 let open = null;
 const sel = new Set(); // observations cochées pour l'attestation (id d'observation)
@@ -78,7 +79,7 @@ export async function crSuivi(ctx) {
       ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Site</th><th>Contrôle</th><th>Visite</th><th>État</th><th>Obs. ouvertes</th><th>Prochaine visite</th><th></th></tr></thead><tbody>
       ${list.map((x) => `<tr data-k="${esc(x.r.key)}" style="cursor:pointer"><td><b>${esc(x.r.client)}</b></td><td>${esc(x.r.typeControle)}<br><small class="muted">${esc(ORGS[x.r.org] || x.r.org)} · ${esc(x.r.numRapport)}</small></td><td>${frDate(x.r.dateVisite)}</td>
         <td><span class="tag ${ETAT_TAG[x.etat]}">${x.etat}</span></td><td class="num">${x.open}/${x.obs.length}</td><td>${frDate(x.pv) || '—'} <span class="tag ${ECH_TAG[x.ech]}">${x.ech}</span></td>
-        <td>${x.r.pdfUrl ? `<a href="${esc(x.r.pdfUrl)}" target="_blank" rel="noopener" title="Ouvrir le PDF">${ic('eye')}</a>` : ''}</td></tr>
+        <td>${safeUrl(x.r.pdfUrl) ? `<a href="${esc(safeUrl(x.r.pdfUrl))}" target="_blank" rel="noopener" title="Ouvrir le PDF">${ic('eye')}</a>` : ''}</td></tr>
         ${open === x.r.key ? `<tr><td colspan="7">${attestationBar(x)}${obsTable(x)}</td></tr>` : ''}`).join('')}
       </tbody></table></div>` : `<div class="empty card"><p>Aucun rapport pour ces filtres.</p>${ro ? '' : '<p class="muted">Importe des rapports depuis « Importer des rapports ».</p>'}</div>`}
     </div>`;

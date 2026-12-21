@@ -37,14 +37,14 @@ export function createGraph(opts) {
   function forgetIds() { try { if (mem) mem.removeItem(ID_KEY); } catch (e) { /* rien */ } siteIdP = null; listIds.clear(); overviewP = null; }
   let overviewP = null;
 
-  async function req(method, url, body, tries = 0, raw = null) {
+  async function req(method, url, body, tries = 0, raw = null, etag = '') {
     const tk = await getToken();
     const full = url.startsWith('http') ? url : base + url;
     const r = await fetchImpl(full, {
       method,
       headers: raw
         ? { Authorization: 'Bearer ' + tk, 'Content-Type': raw.type || 'application/octet-stream' }
-        : { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Accept: 'application/json' },
+        : { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Accept: 'application/json', ...(etag ? { 'If-Match': etag } : {}) },
       body: raw ? raw.data : body ? JSON.stringify(body) : undefined,
     });
     // 504 sur une création : SharePoint l'a peut-être faite, la renvoyer créerait un doublon
@@ -52,7 +52,7 @@ export function createGraph(opts) {
     if ([429, 503, 504].includes(r.status) && tries < maxRetries) {
       const ra = Number(r.headers && r.headers.get && r.headers.get('Retry-After'));
       await sleep((ra > 0 ? ra : Math.min(2 ** tries, 16)) * 1000);
-      return req(method, url, body, tries + 1, raw);
+      return req(method, url, body, tries + 1, raw, etag);
     }
     if (r.status === 204) return {};
     let j = {};
@@ -130,7 +130,7 @@ export function createGraph(opts) {
   async function getItem(name, itemId) {
     const [sid, lid] = await Promise.all([siteId(), listId(name)]);
     const r = await req('GET', `/sites/${sid}/lists/${lid}/items/${itemId}?$expand=fields`);
-    return { id: r.id, fields: r.fields || {} };
+    return { id: r.id, fields: r.fields || {}, etag: r.eTag || r['@odata.etag'] || '' };
   }
 
   async function columns(name) {
@@ -149,11 +149,12 @@ export function createGraph(opts) {
     return { id: r.id, fields: r.fields || fields };
   }
 
-  async function updateItem(name, itemId, fields) {
+  /* etag (lu par getItem) : SharePoint refuse l'écriture (412) si la ligne a changé depuis cette lecture */
+  async function updateItem(name, itemId, fields, etag = '') {
     guardWrite('mise à jour');
     if (!itemId) throw new GraphError('Mise à jour sans identifiant de ligne', 0, 'noItemId');
     const [sid, lid] = await Promise.all([siteId(), listId(name)]);
-    return req('PATCH', `/sites/${sid}/lists/${lid}/items/${itemId}/fields`, fields);
+    return req('PATCH', `/sites/${sid}/lists/${lid}/items/${itemId}/fields`, fields, 0, null, etag);
   }
 
   async function deleteItem(name, itemId, { confirmed = false } = {}) {

@@ -20,6 +20,8 @@ export function toast(msg) {
   tt = setTimeout(() => t.classList.remove('on'), 2200);
 }
 
+/* Adresse cliquable seulement si elle est en http(s) : un « javascript: » venu d'un import ne doit pas s'exécuter */
+export const safeUrl = (u) => { const s = String(u ?? '').trim(); return /^https?:\/\//i.test(s) ? s : ''; };
 export const ls = {
   get: (k, d) => { try { const v = localStorage.getItem('se3m-big-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem('se3m-big-' + k, JSON.stringify(v)); } catch (e) { /* stockage plein ou bloqué */ } },

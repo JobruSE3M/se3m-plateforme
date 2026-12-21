@@ -8,7 +8,7 @@ import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP
 export class WriteError extends Error {}
 
 /* Champs de `after` différents de `before` */
-const changedFields = (before, after) => Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k]));
+export const changedFields = (before, after) => Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k]));
 
 export function createStore(graph, email, writes = WRITES) {
   const st = {
@@ -120,6 +120,19 @@ export function createStore(graph, email, writes = WRITES) {
     if (!c.ok) throw new WriteError(c.why);
   }
 
+  /* Relit la ligne, calcule les champs à écrire (null = rien à écrire), puis écrit seulement si personne ne l'a
+     changée entre la lecture et l'écriture ; sinon recommence sur la nouvelle version. Renvoie la ligne à jour. */
+  async function rewrite(listName, spId, build) {
+    for (let i = 0; i < 4; i++) {
+      const cur = await graph.getItem(listName, spId);
+      const fields = build(cur.fields);
+      if (!fields) return cur.fields;
+      try { await graph.updateItem(listName, spId, fields, cur.etag); return { ...cur.fields, ...fields }; }
+      catch (e) { if (e.status !== 412) throw e; }
+    }
+    throw new WriteError('Cette ligne est modifiée en même temps par quelqu\'un d\'autre : rien n\'a été enregistré. Réessaie dans un instant.');
+  }
+
   /* ---------- stock (GS_Stock) : tout rôle ayant l'écran Stock en écriture ---------- */
   const stamp = () => ({ MajPar: st.email, MajLe: new Date().toISOString() });
   /* before = article tel qu'affiché à l'ouverture de la fiche : seuls les champs modifiés partent, et la quantité
@@ -127,30 +140,30 @@ export function createStore(graph, email, writes = WRITES) {
   async function saveStock(s, before = null) {
     if (!String(s.article || '').trim()) throw new WriteError("Saisis le nom de l'article.");
     guard(s.site, 'stock');
-    let spId = s.spId, fresh = {};
-    let fields = stockToSP(s);
+    let spId = s.spId, saved;
     if (before && spId) {
-      fields = changedFields(stockToSP(before), fields);
-      fresh = (await graph.getItem(LISTS.stock.name, spId)).fields;
-      const now = stockFromSP(spId, fresh).qty;
-      if ('Quantite' in fields && now !== before.qty) throw new WriteError(`La quantité a changé entre-temps (${now} dans SharePoint). Ferme la fiche et rouvre-la avant de la corriger.`);
+      const mine = changedFields(stockToSP(before), stockToSP(s));
+      saved = await rewrite(LISTS.stock.name, spId, (cur) => {
+        const now = stockFromSP(spId, cur).qty;
+        if ('Quantite' in mine && now !== before.qty) throw new WriteError(`La quantité a changé entre-temps (${now} dans SharePoint). Ferme la fiche et rouvre-la avant de la corriger.`);
+        return Object.keys(mine).length ? { ...mine, ...stamp() } : null; // rien de modifié : aucune écriture
+      });
+    } else {
+      saved = { ...stockToSP(s), ...stamp() };
+      if (spId) await graph.updateItem(LISTS.stock.name, spId, saved);
+      else spId = (await graph.createItem(LISTS.stock.name, saved)).id;
     }
-    const same = before && spId && !Object.keys(fields).length; // rien de modifié : aucune écriture
-    if (!same) fields = { ...fields, ...stamp() };
-    if (same) { /* la fiche locale reprend juste la ligne relue */ } else if (spId) await graph.updateItem(LISTS.stock.name, spId, fields);
-    else spId = (await graph.createItem(LISTS.stock.name, fields)).id;
-    const row = stockFromSP(spId, { ...fresh, ...fields });
+    const row = stockFromSP(spId, saved);
     st.stock = [...(st.stock || []).filter((x) => x.spId !== spId), row].sort((a, b) => a.article.localeCompare(b.article, 'fr'));
     return row;
   }
   /* Entrée / sortie : relit la quantité dans SharePoint juste avant (deux personnes en même temps) */
   async function adjustStock(s, delta) {
     guard(s.site, 'stock');
-    const cur = await graph.getItem(LISTS.stock.name, s.spId);
-    const q = Math.max(0, (Number(cur.fields.Quantite) || 0) + delta);
-    const fields = { Quantite: q, ...stamp() };
-    await graph.updateItem(LISTS.stock.name, s.spId, fields);
-    const row = stockFromSP(s.spId, { ...cur.fields, ...fields });
+    const row = stockFromSP(s.spId, await rewrite(LISTS.stock.name, s.spId, (cur) => {
+      const had = Number(cur.Quantite) || 0, q = Math.max(0, had + delta);
+      return q === had ? null : { Quantite: q, ...stamp() };
+    }));
     st.stock = (st.stock || []).map((x) => (x.spId === s.spId ? row : x));
     return row;
   }
@@ -165,13 +178,13 @@ export function createStore(graph, email, writes = WRITES) {
   /* relit la ligne avant d'écrire (suivi = journal ajouté, jamais écrasé).
      check = champs demandés par l'utilisateur : s'ils sont déjà ceux de SharePoint, aucune écriture */
   async function patchTask(t, fields, note, check = null) {
-    const cur = await graph.getItem(LISTS.tasks.name, t.spId);
-    const row = (f) => JSON.stringify(taskFromSP(t.spId, { ...cur.fields, ...f }));
-    if (check && row(check) === row({})) return putTask(taskFromSP(t.spId, cur.fields));
-    const f = { ...fields, MajLe: new Date().toISOString() };
-    if (note) f.Suivi = [cur.fields.Suivi || '', logLine(st.email, note)].filter(Boolean).join('\n');
-    await graph.updateItem(LISTS.tasks.name, t.spId, f);
-    return putTask(taskFromSP(t.spId, { ...cur.fields, ...f }));
+    return putTask(taskFromSP(t.spId, await rewrite(LISTS.tasks.name, t.spId, (cur) => {
+      const row = (f) => JSON.stringify(taskFromSP(t.spId, { ...cur, ...f }));
+      if (check && row(check) === row({})) return null;
+      const f = { ...fields, MajLe: new Date().toISOString() };
+      if (note) f.Suivi = [cur.Suivi || '', logLine(st.email, note)].filter(Boolean).join('\n');
+      return f;
+    })));
   }
   /* RA / admin : création et modification (titre, site, RS, échéance, priorité, détail) */
   async function saveTask(t) {
@@ -297,6 +310,7 @@ export function createStore(graph, email, writes = WRITES) {
     if (!internal[field]) throw new WriteError(`Colonne « ${field} » absente de ${name}.`);
     if (!internal[TIME_MARK]) throw new WriteError(`Ajoute la colonne « ${TIME_MARK} » (texte) à la liste ${name} avant de saisir.`);
     const mark = hours == null ? null : st.email;
+    if ((row[field] ?? null) === (hours ?? null) && !!row[TIME_MARK] === !!mark) return row; // même temps déjà saisi : aucune écriture
     await graph.updateItem(name, row.spId, { [internal[field]]: hours, [internal[TIME_MARK]]: mark });
     row[field] = hours;
     row[TIME_MARK] = mark;
@@ -428,19 +442,21 @@ export function createStore(graph, email, writes = WRITES) {
     const listName = LISTS[kind].name;
     const namesKey = kind === 'planning' ? 'employees' : 'ssts';
     const local = st[kind][site];
-    let base = { [namesKey]: [], cells: {} };
-    let spId = local && local.spId;
-    if (spId) {
-      const fresh = await graph.getItem(listName, spId);
-      try { base = JSON.parse(fresh.fields.DataJSON || '{}'); } catch (e) { base = null; }
+    let spId = local && local.spId, next;
+    if (spId) await rewrite(listName, spId, (cur) => {
+      let base;
+      try { base = JSON.parse(cur.DataJSON || '{}'); } catch (e) { base = null; }
       // contenu abîmé : ne jamais repartir d'un planning vide, il écraserait l'ancien
       if (!base || typeof base !== 'object' || Array.isArray(base)) throw new WriteError(`Le planning de ${site} est illisible dans SharePoint : rien n'a été enregistré. Restaure la ligne depuis l'historique des versions de ${listName}.`);
+      const avant = JSON.stringify(base);
+      next = applyPlanningChanges(base, namesKey, changes);
+      const DataJSON = JSON.stringify(next);
+      return DataJSON === avant ? null : { DataJSON }; // cases déjà à ces codes : aucune écriture
+    });
+    else {
+      next = applyPlanningChanges({ [namesKey]: [], cells: {} }, namesKey, changes);
+      spId = (await graph.createItem(listName, { Title: site, DataJSON: JSON.stringify(next) })).id;
     }
-    const next = applyPlanningChanges(base, namesKey, changes);
-    const DataJSON = JSON.stringify(next);
-    const same = spId && DataJSON === JSON.stringify(base); // cases déjà à ces codes : aucune écriture
-    if (spId) { if (!same) await graph.updateItem(listName, spId, { DataJSON }); }
-    else spId = (await graph.createItem(listName, { Title: site, DataJSON })).id;
     st[kind] = { ...st[kind], [site]: { ...next, spId, ...(local && local.lignes ? { lignes: local.lignes } : {}) } };
     return st[kind][site];
   }

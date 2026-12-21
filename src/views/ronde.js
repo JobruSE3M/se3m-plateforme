@@ -85,6 +85,7 @@ export async function ronde(ctx) {
     if (!M.rows.length) { el.innerHTML = head + '<div class="card empty"><b>Aucun compteur sur ce site</b>Ajoute-les dans Données › Compteurs, ou importe un historique.</div>'; wire(M); return; }
     if (mobile()) {
       const list = M.rows.filter((r) => !r.calc);
+      if (!list.length) { el.innerHTML = head + '<div class="card empty"><b>Aucun compteur à relever</b>Les compteurs affichés sont calculés automatiquement.</div>'; wire(M); return; }
       step = Math.max(0, Math.min(step, list.length - 1));
       const r = list[step];
       el.innerHTML = head + `<div class="card ronde-step">

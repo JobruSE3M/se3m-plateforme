@@ -1,6 +1,6 @@
 /* Lecteur des RVRE CH Qualiconsult (installations de chauffage, ventilation, climatisation, en ERP/IGH).
    La « Synthèse des observations » liste chaque point : « N°  Référence  AVIS  texte ». Les points NS sont des observations. */
-import { parseDateFr } from './model.js';
+import { parseDateFr, obsRef } from './model.js';
 import { after, clean, findIdx } from './parse-util.js';
 
 // Deux variantes : « RVRE CH » seul sur une ligne (CTA 2025), ou « Rapport QCE-RVRE CH-GZ IGH » (VRECH, IGH).
@@ -38,7 +38,7 @@ export function parseRvreCh(lines) {
     if (it) {
       flush();
       avis.push({ n: Number(it[1]), ref: it[2], avis: it[3] });
-      if (it[3] === 'NS') cur = { n: observations.length + 1, codeObs: null, refObs: null, localisation: heading, pointVerifie: heading, constat: '', preconisation: '', datePremierSignalement: null, dejaSignale: null, article: it[2], page, text: [clean(it[4])] };
+      if (it[3] === 'NS') cur = { n: observations.length + 1, codeObs: null, refObs: obsRef('Qualiconsult', numRapport, observations.length + 1), localisation: heading, pointVerifie: heading, constat: '', preconisation: '', datePremierSignalement: null, dejaSignale: null, article: it[2], page, text: [clean(it[4])] };
       continue;
     }
     if (HEAD.test(l)) { flush(); heading = clean(l); continue; }

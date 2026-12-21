@@ -1,7 +1,7 @@
 /* Lecteur des rapports Qualiconsult « Vérifications réglementaires AALT » (aération et assainissement des locaux de travail).
    Pas de codes observation : les points non satisfaisants (NS) sont relevés dans les fiches de vérification,
    en fin de ligne (« ... NS »), sous le nom de la fiche (« BUREAUX ZONE NORD ... CTA 02 »). */
-import { parseDateFr } from './model.js';
+import { parseDateFr, obsRef } from './model.js';
 import { after, clean } from './parse-util.js';
 
 export const isAerationLayout = (lines) =>
@@ -38,7 +38,7 @@ export function parseAeration(lines) {
       continue;
     }
     observations.push({
-      n: observations.length + 1, codeObs: null, refObs: null, localisation: fiche, pointVerifie: fiche,
+      n: observations.length + 1, codeObs: null, refObs: obsRef('Qualiconsult', numRapport, observations.length + 1), localisation: fiche, pointVerifie: fiche,
       constat, preconisation: '', datePremierSignalement: null, dejaSignale: null, page,
     });
   }

@@ -46,7 +46,7 @@ export async function crImport(ctx) {
   // Un rapport déjà enregistré (même organisme et même N°) ne peut pas être ressaisi.
   const dupManual = (b) => !!(b.manual && b.parsed.org && b.parsed.numRapport && cr.rapports.some((r) => r.key === `${b.parsed.org}|${b.parsed.numRapport}`));
   const manualOk = (b) => !b.manual || !!(b.parsed.org && b.parsed.typeControle && b.parsed.numRapport && b.parsed.dateVisite && !dupManual(b));
-  const ready = (b) => b.state === 'pret' && b.client && !pendingDoubt(b) && reviewed(b) && manualOk(b);
+  const ready = (b) => b.state === 'pret' && !b.saving && b.client && !pendingDoubt(b) && reviewed(b) && manualOk(b);
 
   function refreshRefs(b) {
     for (const o of b.parsed.observations) o.refObs = obsRef(b.parsed.org || 'Autre', b.parsed.numRapport, o.n);
@@ -58,7 +58,14 @@ export async function crImport(ctx) {
     b.parsed = p;
     b.client = client;
     b.state = dup(b) ? 'fait' : 'pret';
-    if (b.state === 'fait') b.msg = 'Déjà importé : ignoré.';
+    if (b.state === 'fait') {
+      const n = crs.missingObs(p).length;
+      if (n) { // rapport incomplet dans SharePoint : on peut ajouter ce qui manque
+        b.state = 'pret';
+        b.client = cr.rapports.find((r) => r.key === `${p.org}|${p.numRapport}`).client || client;
+        p.warnings = [...(p.warnings || []), `Rapport déjà importé, mais ${n} observation${n > 1 ? 's' : ''} sur ${p.observations.length} ${n > 1 ? 'manquent' : 'manque'} dans SharePoint. Relis puis enregistre : seules les manquantes seront ajoutées.`];
+      } else b.msg = 'Déjà importé : ignoré.';
+    }
     computeMatches(b);
   }
 
@@ -115,12 +122,15 @@ export async function crImport(ctx) {
   }
 
   async function save(b) {
+    if (b.saving) return; // double clic : un seul enregistrement
+    b.saving = true; draw();
     try {
       const r = await crs.importReport(b.parsed, { client: b.client, pdfUrl: b.pdfUrl || '', links: b.links });
       b.state = 'fait';
       b.msg = r.created.rapport ? `Enregistré : 1 rapport, ${r.created.obs} observation${r.created.obs > 1 ? 's' : ''}.`
         : r.created.obs ? `Rapport complété : ${r.created.obs} observation${r.created.obs > 1 ? 's' : ''} manquante${r.created.obs > 1 ? 's' : ''} ajoutée${r.created.obs > 1 ? 's' : ''}.` : r.skipped.join(' ');
     } catch (e) { b.msg = e.message; toast(e.message); }
+    b.saving = false;
     draw();
   }
 
