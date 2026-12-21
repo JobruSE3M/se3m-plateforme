@@ -7,7 +7,7 @@ import { createStore } from './core/store.js';
 import { createShell } from './ui/shell.js';
 import { can } from './core/roles.js';
 import { applyTheme } from './ui/theme.js';
-import { esc } from './ui/dom.js';
+import { esc, toast } from './ui/dom.js';
 import { ic } from './ui/icons.js';
 import { home } from './views/home.js';
 import { admin } from './views/admin.js';
@@ -19,6 +19,7 @@ import { history } from './views/history.js';
 import { gmao } from './views/gmao.js';
 import { importHist } from './views/import.js';
 import { ronde } from './views/ronde.js';
+import { rondeQueue, brancher } from './core/ronde-queue.js';
 import { conso } from './views/conso.js';
 import { meterImport } from './views/meter-import.js';
 import { metersData } from './views/meters-data.js';
@@ -82,6 +83,7 @@ async function start() {
     store, demo, onLogout: logout,
     views: { 'home:dash': home, 'site:new': newEvent, 'site:plan': planning, 'site:sst': withGraph(planningSst), 'site:ronde': ronde, 'site:conso': conso, 'site:syno': synoptic, 'site:stock': stock, 'site:tasks': tasks, 'data:coh': coherence, 'data:hist': history, 'data:gmao': gmao, 'data:import': importHist, 'data:mimport': meterImport, 'data:meters': metersData, 'site:admin': withGraph(admin), 'rep:list': withGraph(reports), 'rep:edit': editor, 'cr:import': withGraph(crImport), 'cr:suivi': withGraph(crSuivi), placeholder },
   });
+  brancher(rondeQueue(store), toast); // relevés de ronde gardés sans réseau
   // précharge les listes de l'Historique en arrière-plan, après le premier affichage
   if (can(store.role, 'data:hist', store.rights)) setTimeout(() => store.prefetch(['entries', 'devis', 'gmaoCorr', 'gmaoPrev', 'meters', 'readings']), 1500);
 }
