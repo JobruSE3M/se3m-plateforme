@@ -32,6 +32,7 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
     const have = new Set(st.clients.map(codeOf).filter(Boolean)), names = new Set(st.clients.map((c) => c.toLowerCase()));
     gmaoSites = [...acc].filter(([v]) => { const c = codeOf(v); return c ? !have.has(c) : !names.has(v.toLowerCase()); }).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   }
+  const accLines = (mail) => accessItems.filter((i) => String(i.fields.Title || '').trim().toLowerCase() === mail);
   const run = async (fn, ok) => { try { await fn(); await reload(); toast(ok); } catch (e) { toast('Erreur : ' + e.message); } draw(); };
 
   /* Écrans réglables par compte (Accueil toujours visible, Administration réservée à l'admin) */
@@ -77,7 +78,7 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
      <div style="overflow:auto"><table><thead><tr><th>Compte</th><th>Rôle</th><th>Sites</th><th>Écrans</th><th></th></tr></thead><tbody>
      ${users.filter((u) => hit(qU, u.email, ROLE_LABEL[u.role] || '', (st.access[u.email] || []).join(' '))).map((u) => { const mine = st.access[u.email] || []; return `<tr><td>${esc(u.email)}</td>
        <td><select class="locin" data-role="${esc(u.email)}">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
-       <td>${u.role === 'admin' ? '<span class="muted">Tous (admin)</span>' : esc(mine.join(', ')) || '<span class="muted">Aucun</span>'}
+       <td>${u.role === 'admin' ? '<span class="muted">Tous (admin)</span>' : esc(mine.join(', ')) || '<span class="muted">Aucun</span>'}${accLines(u.email).length > 1 ? `<br><small class="ferr">${accLines(u.email).length} lignes dans GS_Access pour ce compte : seule la dernière compte pour les sites. Supprime les autres dans SharePoint.</small>` : ''}
 </td>
        <td>${modSummary(u)}</td>
        <td class="num">${u.role !== 'admin' && open !== u.email ? `<button class="btn" data-a="edit" data-v="${esc(u.email)}">Modifier les accès</button>` : ''}${u.email !== st.email ? ` <button class="btn" data-a="delUser" data-v="${esc(u.email)}" title="Supprimer le compte (GS_Users + ses accès GS_Access)">Supprimer</button>` : ''}</td></tr>
@@ -121,7 +122,7 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
     if (a === 'close') { open = null; return draw(); }
     if (a === 'saveAcc') {
       const sites = [...box.querySelectorAll('[data-site]:checked')].map((x) => x.dataset.site);
-      const it = accessItems.find((i) => String(i.fields.Title || '').trim().toLowerCase() === v);
+      const it = accLines(v).pop(); // compte en double : la dernière ligne est celle que l'app lit
       const fields = { ClientsJSON: JSON.stringify(sites) };
       const def = box.querySelector('#modDef');
       if (hasModCol && def) fields.ModulesJSON = def.checked ? '' : modulesValue();

@@ -74,6 +74,8 @@ export function hash(s) {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
 }
+/* sigOf = début du texte : donne l'identifiant des lignes déjà importées, ne pas changer. fullSig = texte entier : vrai doublon */
+export const fullSig = (r) => [String(r.DateDebut || '').slice(0, 10), hnorm(r.Client), hnorm(r.EntryType), hnorm(r.Operations)].join('|');
 export const sigOf = (r) => [String(r.DateDebut || '').slice(0, 10), hnorm(r.Client), hnorm(r.EntryType), hnorm(r.Operations).slice(0, 120)].join('|');
 
 export function headerRow(rows) {
@@ -93,9 +95,10 @@ export function guessMap(cols) {
 export function convertHist(S, sp) {
   const clients = sp ? sp.clients : null, cl = clients && Object.fromEntries(clients.map((c) => [hnorm(c), c]));
   const exist = new Map(), existT = new Map();
-  (sp ? sp.existing : []).forEach((e) => { exist.set(sigOf(e), e); existT.set(String(e.Title), e); });
-  const res = { ok: [], upd: [], locDiff: 0, bad: [], dupFile: 0, dupSp: 0, warn: { ops: 0, endBefore: 0, clientUnknown: 0 }, typeVals: {}, clientVals: {} };
-  const seen = new Set();
+  (sp ? sp.existing : []).forEach((e) => { exist.set(fullSig(e), e); existT.set(String(e.Title), e); });
+  const res = { ok: [], upd: [], locDiff: 0, bad: [], dupFile: 0, dupSp: 0, near: [], warn: { ops: 0, endBefore: 0, clientUnknown: 0 }, typeVals: {}, clientVals: {} };
+  const seen = new Set(), titles = new Set();
+  const shortSp = new Map((sp ? sp.existing : []).map((e) => [sigOf(e), e]));
   const srcOf = (field) => S.cols.filter((c) => S.map[c] === field);
   S.rows.forEach((row, i) => {
     if (row.every(empty)) return;
@@ -130,14 +133,16 @@ export function convertHist(S, sp) {
     if (!r.Client) { res.bad.push({ line, why: 'client vide (choisis un client par défaut ou une colonne)' }); return; }
     if (!r.Operations) res.warn.ops++;
     if (r.DateFin && r.DateFin < r.DateDebut) res.warn.endBefore++;
-    const sig = sigOf(r); r.Title = 'hist_' + hash(sig);
+    const sig = fullSig(r), short = sigOf(r); r.Title = 'hist_' + hash(short);
     if (seen.has(sig)) { res.dupFile++; return; }
     seen.add(sig);
-    if (exist.has(sig) || existT.has(r.Title)) {
+    const same = exist.get(sig), close = same || existT.get(r.Title) || shortSp.get(short);
+    if (close) {
       res.dupSp++;
+      if (!same) { res.near.push(line); return; } // même début de texte seulement : signalé, à vérifier à la main
       /* Ligne déjà dans SharePoint : on propose seulement de COMPLÉTER sa localisation
          (vide, ou contenue dans la nouvelle, ex. « Hazay » -> « ALEGESSEC – Hazay »). Jamais d'écrasement d'une autre valeur. */
-      const e = exist.get(sig) || existT.get(r.Title);
+      const e = same;
       const to = String(r.Localisation || '').trim(), from = String((e && e.Localisation) || '').trim();
       if (e && e.spId && to && hnorm(to) !== hnorm(from)) {
         if (!from || hnorm(to).includes(hnorm(from))) res.upd.push({ spId: e.spId, client: r.Client, line, from, to, ops: r.Operations || '' });
@@ -145,6 +150,8 @@ export function convertHist(S, sp) {
       }
       return;
     }
+    if (titles.has(r.Title)) r.Title = 'hist_' + hash(sig); // même début, texte différent dans le fichier : deux événements
+    titles.add(r.Title);
     OUT.forEach((k) => { if (r[k] == null) delete r[k]; });
     Object.keys(r).forEach((k) => { if (k.startsWith('_')) delete r[k]; });
     r._line = line; res.ok.push(r);

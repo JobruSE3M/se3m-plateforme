@@ -113,7 +113,9 @@ export function taskFromSP(id, f) {
 }
 /* Ouverte = pas encore validée par le RA ; en retard = échéance dépassée et pas faite */
 export const taskOpen = (t) => t.ra !== 'Validée';
-export const taskLate = (t, today = new Date()) => !!t.due && t.rs !== 'Fait' && taskOpen(t) && t.due < today.toISOString().slice(0, 10);
+/* Jour local « AAAA-MM-JJ » (toISOString donne le jour UTC : la veille juste après minuit à Paris) */
+export const isoLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const taskLate = (t, today = new Date()) => !!t.due && t.rs !== 'Fait' && taskOpen(t) && t.due < isoLocal(today);
 /* Ligne de suivi : « 11/12/2026 16:40 · prenom.nom : texte » */
 export function logLine(email, text, now = new Date()) {
   const d = now.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
@@ -193,13 +195,14 @@ export function entryToSP(e) {
   };
 }
 
-/* GS_Planning / GS_PlanningSst : Title = site, DataJSON */
+/* GS_Planning / GS_PlanningSst : Title = site, DataJSON. Site en double : la dernière ligne sert, `lignes` = nombre de lignes (signalé à l'écran) */
 export function planningFromSP(items, empty) {
   const out = {};
   items.forEach(({ id, fields: f }) => {
     let d;
     try { d = JSON.parse(f.DataJSON || '{}'); } catch (e) { d = {}; }
-    out[String(f.Title || '').trim()] = { ...empty(), ...d, spId: id };
+    const k = String(f.Title || '').trim(), n = out[k] ? (out[k].lignes || 1) + 1 : 1;
+    out[k] = { ...empty(), ...d, spId: id, ...(n > 1 ? { lignes: n } : {}) };
   });
   return out;
 }

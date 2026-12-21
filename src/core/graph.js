@@ -1,5 +1,5 @@
 /* Client Microsoft Graph pour SharePoint.
-   - réessai avec attente sur 429 / 503 / 504 (Retry-After)
+   - réessai avec attente sur 429 / 503 / 504 (Retry-After), sauf création après un 504
    - pagination @odata.nextLink
    - écritures ligne par ligne uniquement (create / update / delete explicites), jamais de « tout réécrire »
    - écritures bloquées tant que `writesEnabled` est faux ; suppression seulement avec { confirmed: true } */
@@ -47,6 +47,8 @@ export function createGraph(opts) {
         : { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: raw ? raw.data : body ? JSON.stringify(body) : undefined,
     });
+    // 504 sur une création : SharePoint l'a peut-être faite, la renvoyer créerait un doublon
+    if (r.status === 504 && method === 'POST') throw new GraphError('SharePoint n\'a pas répondu à temps : la ligne a peut-être été créée. Vérifie avant de recommencer.', 504, 'createTimeout');
     if ([429, 503, 504].includes(r.status) && tries < maxRetries) {
       const ra = Number(r.headers && r.headers.get && r.headers.get('Retry-After'));
       await sleep((ra > 0 ? ra : Math.min(2 ** tries, 16)) * 1000);

@@ -1,12 +1,13 @@
 /* Données CR : lecture des 3 listes, import d'un rapport, mise à jour d'une observation.
    Créations et mises à jour ligne par ligne uniquement ; aucune suppression. */
 import { LISTS } from '../config.js';
+import { isoLocal } from '../core/lists.js';
 import { WriteError } from '../core/store.js';
 import { rapportKey } from './model.js';
 import { siteKey } from './match.js';
 import { rapportToSP, rapportFromSP, obsToSP, obsFromSP, sitesFromSP } from './lists.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => isoLocal();
 
 export function createCrStore(graph, store) {
   const cr = { rapports: [], observations: [], sites: {}, loaded: false };
@@ -41,12 +42,18 @@ export function createCrStore(graph, store) {
     guard(client);
     if (!cr.loaded) await loadCR();
     const key = rapportKey(parsed.org, parsed.numRapport);
-    if (cr.rapports.some((r) => r.key === key)) return { created: { rapport: false, obs: 0 }, skipped: [`Rapport ${key} déjà importé`] };
-
-    await saveSiteMapping(parsed.nomRapport, client);
-    const rap = { ...parsed, client, pdfUrl, importePar: store.st.email, importeLe: today() };
-    const rr = await graph.createItem(LISTS.crRapports.name, rapportToSP(rap));
-    cr.rapports.push(rapportFromSP(rr.id, rapportToSP(rap)));
+    // rapport déjà là : import coupé en route ? On relit SharePoint et on n'ajoute que les observations manquantes
+    const deja = cr.rapports.some((r) => r.key === key);
+    if (deja) {
+      await loadCR();
+      const ex = cr.rapports.find((r) => r.key === key);
+      if (ex && ex.client !== client) throw new WriteError(`Le rapport ${key} est déjà rattaché au site ${ex.client}.`);
+    } else {
+      await saveSiteMapping(parsed.nomRapport, client);
+      const rap = { ...parsed, client, pdfUrl, importePar: store.st.email, importeLe: today() };
+      const rr = await graph.createItem(LISTS.crRapports.name, rapportToSP(rap));
+      cr.rapports.push(rapportFromSP(rr.id, rapportToSP(rap)));
+    }
 
     const skipped = [];
     let nObs = 0;
@@ -62,7 +69,8 @@ export function createCrStore(graph, store) {
       cr.observations.push(obsFromSP(r.id, obsToSP(row)));
       nObs++;
     }
-    return { created: { rapport: true, obs: nObs }, skipped };
+    if (deja && !nObs) return { created: { rapport: false, obs: 0 }, skipped: [`Rapport ${key} déjà importé`] };
+    return { created: { rapport: !deja, obs: nObs }, skipped };
   }
 
   async function updateObs(obsId, patch) {

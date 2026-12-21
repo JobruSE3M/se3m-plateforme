@@ -62,6 +62,7 @@ export async function importHist(ctx) {
       const blocked = o.ok.filter((r) => !store.canWrite(r.Client).ok).length;
       h += `<h4>Contrôle</h4><div class="stats"><div class="stat"><small>À importer</small><b>${o.ok.length}</b></div><div class="stat"><small>Déjà dans SharePoint</small><b>${o.dupSp}</b></div><div class="stat"><small>Doublons du fichier</small><b>${o.dupFile}</b></div><div class="stat"><small>Rejetées</small><b>${o.bad.length}</b></div></div>
         ${o.warn.clientUnknown ? `<p class="ferr">${o.warn.clientUnknown} ligne(s) avec un client absent de GS_Clients : fais-les correspondre ci-dessus.</p>` : ''}
+        ${o.near.length ? `<p class="ferr">${o.near.length} ligne(s) non importée(s) car presque identiques à une ligne déjà dans SharePoint (même date, même site, même début de texte) : ligne(s) ${o.near.slice(0, 50).join(', ')}${o.near.length > 50 ? '…' : ''}. À vérifier à la main.</p>` : ''}
         ${o.warn.ops ? `<p class="muted">${o.warn.ops} ligne(s) sans « Opérations ».</p>` : ''}
         ${o.warn.endBefore ? `<p class="muted">${o.warn.endBefore} ligne(s) avec une date de fin avant la date de début.</p>` : ''}
         ${blocked ? `<p class="muted">${blocked} ligne(s) sur un site où l'écriture n'est pas ouverte : elles ne seront pas envoyées.</p>` : ''}

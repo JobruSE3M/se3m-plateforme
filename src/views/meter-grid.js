@@ -74,9 +74,12 @@ export async function meterGrid({ store, st, el, setSp, toast, isAdmin, chipsHtm
     const cur = num(inp.value);
     return cur != null && prev != null && !(m && m.isDecreasing) && cur < prev;
   };
+  // saisies du site affiché seulement ; celles d'un autre site attendent qu'on y revienne
+  const mine = () => [...pending.entries()].filter(([k]) => ids.has(k.split('|')[0]));
   function bar() {
+    const n = mine().length;
     const box = el.querySelector('#gBar'); if (!box) return;
-    box.innerHTML = pending.size && can ? `<div class="savebar" style="margin:12px"><b>${pending.size} index modifié${pending.size > 1 ? 's' : ''}</b><span class="sp"></span><button class="btn" id="gUndo">Annuler</button><button class="btn pri" id="gSave">${ic('check')}Enregistrer</button></div>` : '';
+    box.innerHTML = n && can ? `<div class="savebar" style="margin:12px"><b>${n} index modifié${n > 1 ? 's' : ''}</b><span class="sp"></span><button class="btn" id="gUndo">Annuler</button><button class="btn pri" id="gSave">${ic('check')}Enregistrer</button></div>` : '';
     wireBar();
   }
   el.querySelectorAll('[data-mg]').forEach((i) => {
@@ -99,14 +102,14 @@ export async function meterGrid({ store, st, el, setSp, toast, isAdmin, chipsHtm
     };
   });
   function wireBar() {
-  if (el.querySelector('#gUndo')) el.querySelector('#gUndo').onclick = () => { pending.clear(); redraw(); };
+  if (el.querySelector('#gUndo')) el.querySelector('#gUndo').onclick = () => { mine().forEach(([k]) => pending.delete(k)); redraw(); };
   if (el.querySelector('#gSave')) el.querySelector('#gSave').onclick = async () => {
-    const bad = [...pending.entries()].filter(([, t]) => t !== '' && num(t) == null);
+    const bad = mine().filter(([, t]) => t !== '' && num(t) == null);
     if (bad.length) { toast(`${bad.length} case(s) illisible(s) : corrige-les avant d'enregistrer`); return; }
-    const empties = [...pending.entries()].filter(([, t]) => t === '');
+    const empties = mine().filter(([, t]) => t === '');
     setSp('load');
     let ok = 0; const ko = [];
-    for (const [k, t] of pending) {
+    for (const [k, t] of mine()) {
       if (t === '') continue; // vider une case ne supprime rien dans SharePoint
       const [mid, p] = k.split('|');
       const m = st.meters.find((x) => x.id === mid);

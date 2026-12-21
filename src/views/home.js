@@ -3,7 +3,7 @@ import { esc, frDate, longDate } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { can } from '../core/roles.js';
 import { raHome } from './ra-home.js';
-import { teamOn, sstOnWeek, sstOverdue, lowStock, taskOpen, taskLate, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
+import { teamOn, sstOnWeek, sstOverdue, lowStock, taskOpen, taskLate, isoLocal, PLAN_CODES, PRESENT_CODES, SST_CODES } from '../core/lists.js';
 
 const code = (c, map) => { const x = map[c]; return x ? `<span class="code" style="background:${x[1]};color:${x[2]}" title="${esc(x[0])}">${esc(c)}</span>` : `<span class="code">${esc(c)}</span>`; };
 const sk = (n) => Array.from({ length: n }, () => '<div class="sk"></div>').join('');
@@ -13,7 +13,8 @@ export async function home(ctx) {
   const role = store.role;
   // RA : vue multi-sites, sauf s'il vient d'ouvrir un site depuis cette vue (bouton « Tous mes sites » pour revenir)
   if (role === 'ra' && !st.raSite) return raHome(ctx);
-  if (role === 'ra') el.addEventListener('click', (e) => { if (e.target.closest('#raBack')) { st.raSite = false; ctx.go('home', 'dash'); } });
+  // rebranché après chaque affichage (un écouteur sur el s'ajouterait à chaque passage)
+  const wireBack = () => { const b = el.querySelector('#raBack'); if (b) b.onclick = () => { st.raSite = false; ctx.go('home', 'dash'); }; };
   const today = new Date();
   const name = st.email.split('@')[0].split(/[._-]/)[0];
   const hello = `<div class="hello"><div><h1>Bonjour ${esc(name ? name[0].toUpperCase() + name.slice(1) : '')}</h1><p>${longDate(today)} · ${esc(st.site || 'aucun site')}</p></div><span class="sp"></span>
@@ -27,9 +28,11 @@ export async function home(ctx) {
 
   if (!st.site) {
     el.innerHTML = hello + `<div class="card empty"><b>Aucun site attribué</b>Demande à un administrateur de t'ajouter un site dans Administration.</div>`;
+    wireBack();
     return;
   }
   el.innerHTML = hello + `<div class="stats">${'<div class="stat"><div class="sk"></div></div>'.repeat(4)}</div><div class="home"><div class="card">${sk(5)}</div><div class="card">${sk(4)}</div></div>`;
+  wireBack();
 
   setSp('load');
   // les 5 listes en parallèle ; stock et tâches facultatives (absentes tant qu'un admin ne les a pas créées)
@@ -59,7 +62,7 @@ export async function home(ctx) {
   // Même vue pour tous les rôles : pas de faits marquants saisis (déjà faits), seulement ce qui reste à faire
   // + ce qui a été clôturé ces 14 derniers jours sur le site
   const d14 = new Date(today); d14.setDate(d14.getDate() - 14);
-  const d14Iso = d14.toISOString().slice(0, 10);
+  const d14Iso = isoLocal(d14);
   const recent = tasks.filter((t) => t.site === site && (t.rs === 'Fait' || t.ra === 'Validée') && String(t.at || '').slice(0, 10) >= d14Iso).slice(0, 5);
   const T = [
     ...myTasks.map((t) => ({ u: taskLate(t, today) ? 1 : 0, i: 'check', t: t.title, m: `Suivi · ${t.site}${t.due ? ' · pour le ' + frDate(t.due) : ''} · ${t.rs}`, tag: taskLate(t, today) ? '<span class="tag urg">En retard</span>' : t.prio !== 'Normale' ? `<span class="tag ${t.prio === 'Haute' ? 'urg' : 'neu'}">${t.prio}</span>` : '<span class="tag">Tâche</span>', b: ['Ouvrir', 'site:tasks'] })),
@@ -88,4 +91,5 @@ export async function home(ctx) {
    <div class="card"><h3>Sous-traitants cette semaine<span class="sp"></span>${can(role, 'site:sst', store.rights) ? '<a data-go="site:sst">Planning SST</a>' : ''}</h3><div class="list">${sst.map((x) => `<div class="it"><span>${esc(x.name)}</span>${code(x.code, SST_CODES)}</div>`).join('') || '<p class="muted">Aucun passage prévu cette semaine.</p>'}</div></div>
   </div>
  </div>`;
+  wireBack();
 }

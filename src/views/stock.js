@@ -103,7 +103,7 @@ export async function stock(ctx) {
       if (Number.isNaN(qty) || Number.isNaN(min)) return err('Quantité et seuil : nombres positifs uniquement.');
       if (isNew && st.stock.some((x) => x.site === st.site && norm(x.article) === norm(next.article) && norm(x.ref) === norm(next.ref))) return err('Cet article existe déjà sur ce site.');
       save.disabled = true;
-      try { await store.saveStock(next); d.classList.remove('open'); toast(isNew ? 'Article créé' : 'Article enregistré'); if (isCurrent()) draw(); }
+      try { await store.saveStock(next, isNew ? null : b); d.classList.remove('open'); toast(isNew ? 'Article créé' : 'Article enregistré'); if (isCurrent()) draw(); }
       catch (x) { save.disabled = false; err('Erreur : ' + x.message); }
     };
     const del = d.querySelector('#sDel');

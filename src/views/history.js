@@ -6,7 +6,7 @@ import { meterGrid } from './meter-grid.js';
 import { cfApply, cfRow, cfBind, cfActive } from '../ui/colfilter.js';
 import { readOnly } from '../core/roles.js';
 import { TIME_FIELD, parseHours } from '../core/gmao.js';
-import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, DEVIS_TYPES, devisState, suggestDevisType } from '../core/lists.js';
+import { EVENT_TYPES, EVENT_FIELDS, hhmmDiff, validateEntry, DEVIS_TYPES, devisState, suggestDevisType, isoLocal } from '../core/lists.js';
 
 const TCLS = { 'Fait marquant': 't-fm', Information: 't-in', Astreinte: 't-as', 'Sous-traitant': 't-st' };
 const TYPE_KEY = { all: null, fm: 'Fait marquant', in: 'Information', as: 'Astreinte', st: 'Sous-traitant' };
@@ -351,7 +351,7 @@ export async function history(ctx) {
       const b = D.querySelector('#hSave');
       b.disabled = true; b.textContent = 'Enregistrement…';
       try {
-        await store.saveEntry({ ...v, dateFin: v.dateFin || v.dateDebut });
+        await store.saveEntry({ ...v, dateFin: v.dateFin || v.dateDebut }, e);
         toast('Événement modifié');
         draw();
         openCard(st.entries.find((x) => x.spId === e.spId) || v);
@@ -367,7 +367,7 @@ export async function history(ctx) {
     const blob = new Blob(['﻿' + [head, ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `Historique_${st.site.replace(/[^\w-]+/g, '_')}_${chip}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Historique_${st.site.replace(/[^\w-]+/g, '_')}_${chip}_${isoLocal()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }

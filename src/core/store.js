@@ -7,6 +7,9 @@ import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP
 
 export class WriteError extends Error {}
 
+/* Champs de `after` différents de `before` */
+const changedFields = (before, after) => Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k]));
+
 export function createStore(graph, email, writes = WRITES) {
   const st = {
     email: String(email || '').toLowerCase(),
@@ -119,14 +122,23 @@ export function createStore(graph, email, writes = WRITES) {
 
   /* ---------- stock (GS_Stock) : tout rôle ayant l'écran Stock en écriture ---------- */
   const stamp = () => ({ MajPar: st.email, MajLe: new Date().toISOString() });
-  async function saveStock(s) {
+  /* before = article tel qu'affiché à l'ouverture de la fiche : seuls les champs modifiés partent, et la quantité
+     n'est écrite que si personne ne l'a changée entre-temps */
+  async function saveStock(s, before = null) {
     if (!String(s.article || '').trim()) throw new WriteError("Saisis le nom de l'article.");
     guard(s.site, 'stock');
-    const fields = { ...stockToSP(s), ...stamp() };
-    let spId = s.spId;
+    let spId = s.spId, fresh = {};
+    let fields = stockToSP(s);
+    if (before && spId) {
+      fields = changedFields(stockToSP(before), fields);
+      fresh = (await graph.getItem(LISTS.stock.name, spId)).fields;
+      const now = stockFromSP(spId, fresh).qty;
+      if ('Quantite' in fields && now !== before.qty) throw new WriteError(`La quantité a changé entre-temps (${now} dans SharePoint). Ferme la fiche et rouvre-la avant de la corriger.`);
+    }
+    fields = { ...fields, ...stamp() };
     if (spId) await graph.updateItem(LISTS.stock.name, spId, fields);
     else spId = (await graph.createItem(LISTS.stock.name, fields)).id;
-    const row = stockFromSP(spId, fields);
+    const row = stockFromSP(spId, { ...fresh, ...fields });
     st.stock = [...(st.stock || []).filter((x) => x.spId !== spId), row].sort((a, b) => a.article.localeCompare(b.article, 'fr'));
     return row;
   }
@@ -240,13 +252,16 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   /* Modification complète d'un événement (tiroir de l'Historique) : une seule ligne, tous ses champs */
-  async function saveEntry(e) {
+  async function saveEntry(e, before = null) {
     guard(e.client);
     if (!e.spId) throw new WriteError('Événement sans identifiant SharePoint.');
-    const fields = { ...entryToSP(e), ...optionalEntryFields(e, st.entryCols) };
+    const toSP = (x) => ({ ...entryToSP(x), ...optionalEntryFields(x, st.entryCols) });
+    // before = événement tel qu'affiché à l'ouverture : seuls les champs modifiés partent (ceux d'un collègue sont gardés)
+    const fields = before ? changedFields(toSP(before), toSP(e)) : toSP(e);
+    if (!Object.keys(fields).length) return e;
     await graph.updateItem(LISTS.entries.name, e.spId, fields);
     const i = st.entries.findIndex((x) => x.spId === e.spId);
-    if (i !== -1) st.entries[i] = { ...st.entries[i], ...e };
+    if (i !== -1) st.entries[i] = { ...st.entries[i], ...(before ? changedFields(before, e) : e) };
     return e;
   }
 
@@ -411,13 +426,15 @@ export function createStore(graph, email, writes = WRITES) {
     let spId = local && local.spId;
     if (spId) {
       const fresh = await graph.getItem(listName, spId);
-      try { base = JSON.parse(fresh.fields.DataJSON || '{}'); } catch (e) { base = { [namesKey]: [], cells: {} }; }
+      try { base = JSON.parse(fresh.fields.DataJSON || '{}'); } catch (e) { base = null; }
+      // contenu abîmé : ne jamais repartir d'un planning vide, il écraserait l'ancien
+      if (!base || typeof base !== 'object' || Array.isArray(base)) throw new WriteError(`Le planning de ${site} est illisible dans SharePoint : rien n'a été enregistré. Restaure la ligne depuis l'historique des versions de ${listName}.`);
     }
     const next = applyPlanningChanges(base, namesKey, changes);
     const DataJSON = JSON.stringify(next);
     if (spId) await graph.updateItem(listName, spId, { DataJSON });
     else spId = (await graph.createItem(listName, { Title: site, DataJSON })).id;
-    st[kind] = { ...st[kind], [site]: { ...next, spId } };
+    st[kind] = { ...st[kind], [site]: { ...next, spId, ...(local && local.lignes ? { lignes: local.lignes } : {}) } };
     return st[kind][site];
   }
 

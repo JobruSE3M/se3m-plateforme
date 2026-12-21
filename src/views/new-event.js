@@ -32,10 +32,14 @@ export function newEvent(ctx) {
   const wide = () => typeof matchMedia === 'function' && matchMedia('(min-width:1100px)').matches;
   const dOf = (iso) => { const [y, m, d] = (iso || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : new Date(); };
   const splitSst = (n) => { const i = n.lastIndexOf(' - '); return i === -1 ? { lot: '', societe: n.trim() } : { lot: n.slice(0, i).trim(), societe: n.slice(i + 3).trim() }; };
+  // retour de lecture : garde la saisie en cours, et ne dessine rien si on a changé d'écran entre-temps
+  const redrawSst = () => { if (ctx.isCurrent && !ctx.isCurrent()) return; read(); draw(); };
+  let sstErr = ''; // échec de lecture du planning SST : message + Réessayer (pas de relance automatique)
   function sstPanel() {
+    if (sstErr) return `<aside class="card sstp"><b>Planning SST illisible</b><p class="muted">${esc(sstErr)}</p><button type="button" class="btn" id="sstRetry">Réessayer</button></aside>`;
     const ok = (k) => store.st.status[k] && store.st.status[k].state === 'ok';
     if (!ok('planningSst') || !ok('entries')) {
-      Promise.all([store.load('planningSst'), store.load('entries')]).then(() => { if (draft.type === 'Sous-traitant') draw(); }).catch(() => {});
+      Promise.all([store.load('planningSst'), store.load('entries')]).then(() => { if (draft.type === 'Sous-traitant') redrawSst(); }, (e) => { sstErr = e.message || 'Lecture impossible'; if (draft.type === 'Sous-traitant') redrawSst(); });
       return '<aside class="card sstp"><div class="sk"></div><div class="sk"></div></aside>';
     }
     const plan = st.planningSst[st.site] || { ssts: [], cells: {} };
@@ -95,6 +99,8 @@ export function newEvent(ctx) {
     el.querySelectorAll('input[id^=f_],textarea[id^=f_],select[id^=f_]').forEach((i) => i.addEventListener('change', () => { read(); if (/heure/.test(i.id)) draw(); }));
     el.querySelector('#resetE').onclick = () => { draft = fresh(draft.type); proof = null; draw(); };
     el.querySelector('#saveE').onclick = save;
+    const rt = el.querySelector('#sstRetry');
+    if (rt) rt.onclick = () => { read(); sstErr = ''; draw(); };
     el.querySelectorAll('tr[data-sst]').forEach((tr) => (tr.onclick = () => {
       read();
       const n = tr.dataset.sst, x = splitSst(n);

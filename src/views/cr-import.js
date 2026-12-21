@@ -118,7 +118,8 @@ export async function crImport(ctx) {
     try {
       const r = await crs.importReport(b.parsed, { client: b.client, pdfUrl: b.pdfUrl || '', links: b.links });
       b.state = 'fait';
-      b.msg = r.created.rapport ? `Enregistré : 1 rapport, ${r.created.obs} observation${r.created.obs > 1 ? 's' : ''}.` : r.skipped.join(' ');
+      b.msg = r.created.rapport ? `Enregistré : 1 rapport, ${r.created.obs} observation${r.created.obs > 1 ? 's' : ''}.`
+        : r.created.obs ? `Rapport complété : ${r.created.obs} observation${r.created.obs > 1 ? 's' : ''} manquante${r.created.obs > 1 ? 's' : ''} ajoutée${r.created.obs > 1 ? 's' : ''}.` : r.skipped.join(' ');
     } catch (e) { b.msg = e.message; toast(e.message); }
     draw();
   }

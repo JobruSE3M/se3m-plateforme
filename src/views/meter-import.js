@@ -13,6 +13,9 @@ const S = { wb: null, file: '', sheet: '', site: '', det: null, edits: {}, overw
 const UNITS = ['kWh', 'MWh', 'kVArh', 'm³', 'Litres', 'h'];
 const sel = (opts, val, attrs = '') => `<select ${attrs}>${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
 
+/* Import complet (aucune erreur, aucun relevé laissé de côté) : les corrections saisies peuvent être oubliées */
+export const importDone = (r) => !!r && !r.ko.length && !r.skippedReadings;
+
 export async function meterImport(ctx) {
   const { store, st, el, setSp, isCurrent, toast } = ctx;
   setSp('load');
@@ -106,13 +109,16 @@ export async function meterImport(ctx) {
 
   async function send() {
     const plan = S.plan;
+    let res = null;
     S.confirm = false; S.sending = true; S.msg = 'Envoi…'; draw();
     try {
       const r = await store.importMeters(S.site, plan, (d, n) => { if (d % 20 === 0 || d === n) { const p = el.querySelector('.card > p:last-child'); if (p) p.textContent = `Envoi : ${d} / ${n}…`; } });
       S.msg = `${r.meters} compteur(s) créé(s), ${r.readings} relevé(s) ajouté(s)${r.updates ? `, ${r.updates} remplacé(s)` : ''}.${r.skippedReadings ? ` ${r.skippedReadings} relevé(s) non envoyé(s) (compteur non créé).` : ''}${r.ko.length ? `<br><span class="ferr">${r.ko.length} erreur(s) :</span><br>${r.ko.slice(0, 15).map(esc).join('<br>')}` : ''} Relance le même fichier pour reprendre : ce qui est déjà envoyé est reconnu.`;
+      res = r;
       toast(`${r.readings} relevé(s) importé(s)`);
     } catch (e) { S.msg = `<span class="ferr">Arrêt : ${esc(e.message)}. Relance : ce qui est déjà envoyé sera reconnu.</span>`; }
-    S.sending = false; S.edits = {};
+    S.sending = false;
+    if (importDone(res)) S.edits = {};
     draw();
   }
 
