@@ -52,6 +52,7 @@ describe('Lignes SharePoint en double', () => {
     await adminEdit({ store: { load: async () => {} }, st, graph, box: b, isCurrent: () => true });
     expect(b.textContent).toContain('2 lignes');
     b.querySelector('[data-a="edit"][data-v="rs@demo.fr"]').click();
+    b.querySelector('[data-site="A"]').checked = true;
     b.querySelector('[data-a="saveAcc"]').click(); await tick();
     expect(upd).toEqual(['2']);
   });

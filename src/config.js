@@ -68,4 +68,4 @@ export const STOCK_COLUMNS = [
 /* Écritures SharePoint : ouvertes lot par lot, après le go de Joe.
    enabled = false -> aucune écriture ; sites = liste blanche des sites autorisés (vide = tous).
    gmao = Envoi GMAO (exports NouvelAtrium / Sellsy, tous sites) : fermé tant que Joe n'a pas donné son go. */
-export const WRITES = { enabled: true, sites: [], gmao: true }; // tous les sites (Joe 11/12) : droits par site = GS_Access, RS/RA en lecture seule
+export const WRITES = { enabled: true, sites: [], gmao: true }; // tous les sites (Joe 11/12) : sites par compte = GS_Access, droits par écran = roles.js (RS/RA écrivent plannings, stock, suivi et état des réserves)

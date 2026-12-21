@@ -135,8 +135,9 @@ export function createStore(graph, email, writes = WRITES) {
       const now = stockFromSP(spId, fresh).qty;
       if ('Quantite' in fields && now !== before.qty) throw new WriteError(`La quantité a changé entre-temps (${now} dans SharePoint). Ferme la fiche et rouvre-la avant de la corriger.`);
     }
-    fields = { ...fields, ...stamp() };
-    if (spId) await graph.updateItem(LISTS.stock.name, spId, fields);
+    const same = before && spId && !Object.keys(fields).length; // rien de modifié : aucune écriture
+    if (!same) fields = { ...fields, ...stamp() };
+    if (same) { /* la fiche locale reprend juste la ligne relue */ } else if (spId) await graph.updateItem(LISTS.stock.name, spId, fields);
     else spId = (await graph.createItem(LISTS.stock.name, fields)).id;
     const row = stockFromSP(spId, { ...fresh, ...fields });
     st.stock = [...(st.stock || []).filter((x) => x.spId !== spId), row].sort((a, b) => a.article.localeCompare(b.article, 'fr'));
@@ -161,9 +162,12 @@ export function createStore(graph, email, writes = WRITES) {
 
   /* ---------- tâches (GS_Taches) ---------- */
   const putTask = (row) => { st.tasks = [...(st.tasks || []).filter((x) => x.spId !== row.spId), row]; return row; };
-  /* relit la ligne avant d'écrire (suivi = journal ajouté, jamais écrasé) */
-  async function patchTask(t, fields, note) {
+  /* relit la ligne avant d'écrire (suivi = journal ajouté, jamais écrasé).
+     check = champs demandés par l'utilisateur : s'ils sont déjà ceux de SharePoint, aucune écriture */
+  async function patchTask(t, fields, note, check = null) {
     const cur = await graph.getItem(LISTS.tasks.name, t.spId);
+    const row = (f) => JSON.stringify(taskFromSP(t.spId, { ...cur.fields, ...f }));
+    if (check && row(check) === row({})) return putTask(taskFromSP(t.spId, cur.fields));
     const f = { ...fields, MajLe: new Date().toISOString() };
     if (note) f.Suivi = [cur.fields.Suivi || '', logLine(st.email, note)].filter(Boolean).join('\n');
     await graph.updateItem(LISTS.tasks.name, t.spId, f);
@@ -176,7 +180,7 @@ export function createStore(graph, email, writes = WRITES) {
     if (!t.to) throw new WriteError('Choisis le responsable de site.');
     guard(t.site, 'task');
     const f = { Title: t.title.trim(), Client: t.site, AssigneA: t.to, Echeance: t.due || '', Priorite: t.prio || 'Normale', Detail: t.detail || '' };
-    if (t.spId) return patchTask(t, f, 'suivi modifié');
+    if (t.spId) return patchTask(t, f, 'suivi modifié', f);
     const all = { ...f, CreePar: st.email, StatutRS: 'À faire', StatutRA: 'Vu', Suivi: logLine(st.email, 'suivi créé'), MajLe: new Date().toISOString() };
     const r = await graph.createItem(LISTS.tasks.name, all);
     return putTask(taskFromSP(r.id, all));
@@ -187,7 +191,7 @@ export function createStore(graph, email, writes = WRITES) {
     guard(t.site, 'task');
     const f = { StatutRA: 'À voir' };
     if (status) f.StatutRS = status;
-    return patchTask(t, f, [status && `statut RS → ${status}`, note].filter(Boolean).join(' · '));
+    return patchTask(t, f, [status && `statut RS → ${status}`, note].filter(Boolean).join(' · '), note ? null : { StatutRS: status });
   }
   /* RA : son statut (À reprendre renvoie la tâche au RS) ou un commentaire */
   async function raUpdate(t, { status, note } = {}) {
@@ -196,7 +200,7 @@ export function createStore(graph, email, writes = WRITES) {
     const f = {};
     if (status) f.StatutRA = status;
     if (status === 'À reprendre') f.StatutRS = 'À faire';
-    return patchTask(t, f, [status && status !== 'Vu' && `statut RA → ${status}`, note].filter(Boolean).join(' · '));
+    return patchTask(t, f, [status && status !== 'Vu' && `statut RA → ${status}`, note].filter(Boolean).join(' · '), note ? null : f);
   }
   async function deleteTask(t, { confirmed = false } = {}) {
     if (!canAssignTasks(role())) throw new WriteError('Réservé au responsable d\'affaires.');
@@ -352,6 +356,7 @@ export function createStore(graph, email, writes = WRITES) {
     const list = st.readings || [];
     const ex = list.find((r) => r.meterId === meter.id && r.period === p);
     const r = { id: ex ? ex.id : readingId(meter.id, p), meterId: meter.id, period: p, indexValue: Number(indexValue), userId: st.email };
+    if (ex && ex.spId && ex.indexValue === r.indexValue) return ex; // même index : aucune écriture
     if (ex && ex.spId) { await graph.updateItem(LISTS.readings.name, ex.spId, { IndexValue: r.indexValue, UserId: r.userId }); Object.assign(ex, r); return ex; }
     const res = await graph.createItem(LISTS.readings.name, readingToSP(r));
     const saved = { ...r, spId: res.id };
@@ -407,6 +412,7 @@ export function createStore(graph, email, writes = WRITES) {
     const p = normPeriod(period);
     const list = st.generalConsumptions || [];
     const ex = list.find((g) => g.meterId === meter.id && g.period === p);
+    if (ex && ex.spId && ex.consumptionValue === Number(value)) return ex; // même valeur : aucune écriture
     if (ex && ex.spId) { await graph.updateItem(LISTS.generalConsumptions.name, ex.spId, { ConsumptionValue: Number(value) }); ex.consumptionValue = Number(value); return ex; }
     const f = { Title: gcId(meter.id, p), MeterId: meter.id, ClientId: meter.clientId, Period: p, ConsumptionValue: Number(value) };
     const res = await graph.createItem(LISTS.generalConsumptions.name, f);
@@ -432,7 +438,8 @@ export function createStore(graph, email, writes = WRITES) {
     }
     const next = applyPlanningChanges(base, namesKey, changes);
     const DataJSON = JSON.stringify(next);
-    if (spId) await graph.updateItem(listName, spId, { DataJSON });
+    const same = spId && DataJSON === JSON.stringify(base); // cases déjà à ces codes : aucune écriture
+    if (spId) { if (!same) await graph.updateItem(listName, spId, { DataJSON }); }
     else spId = (await graph.createItem(listName, { Title: site, DataJSON })).id;
     st[kind] = { ...st[kind], [site]: { ...next, spId, ...(local && local.lignes ? { lignes: local.lignes } : {}) } };
     return st[kind][site];

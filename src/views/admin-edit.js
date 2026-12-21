@@ -127,9 +127,16 @@ export async function adminEdit({ store, st, graph, box, isCurrent }) {
       const def = box.querySelector('#modDef');
       if (hasModCol && def) fields.ModulesJSON = def.checked ? '' : modulesValue();
       open = null;
+      if (it && sameAccess(it.fields, fields)) { toast('Aucun changement'); return draw(); }
       return run(() => it ? graph.updateItem(LISTS.access.name, it.id, fields) : graph.createItem(LISTS.access.name, { Title: v, ...fields }), `Accès enregistrés (${sites.length} site${sites.length > 1 ? 's' : ''})`);
     }
   });
+  /* Mêmes sites et mêmes droits que la ligne SharePoint (ordre ignoré) : rien à écrire */
+  function sameAccess(cur, next) {
+    const list = (v) => { try { return JSON.stringify(JSON.parse(v || '[]').filter((c) => st.clients.includes(c)).sort()); } catch (e) { return null; } };
+    const mods = (v) => { try { return v ? JSON.stringify(Object.entries(JSON.parse(v)).sort()) : ''; } catch (e) { return null; } };
+    return list(cur.ClientsJSON) === list(next.ClientsJSON) && (next.ModulesJSON === undefined || mods(cur.ModulesJSON) === mods(next.ModulesJSON));
+  }
   /* Valeur ModulesJSON : chaque écran réglé, y compris « Aucun » implicite (absent du JSON) */
   function modulesValue() {
     const o = {};
