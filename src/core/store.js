@@ -28,6 +28,9 @@ export function createStore(graph, email, writes = WRITES) {
     status: {}, // clé de liste -> { state: 'load' | 'ok' | 'err', n, ms, error }
   };
   const cache = new Map();
+  const siteCache = new Map(); // lignes d'un seul site, en attendant la liste entière : 'liste|site' -> promesse
+  const edits = {}; // temps saisis dans l'app : 'liste' -> Map(spId -> { at, f }), pour qu'une lecture partie avant ne les efface pas
+  const keepEdits = (key, rows, since) => { const m = edits[key]; if (m) rows.forEach((r) => { const e = m.get(r.spId); if (e && e.at >= since) Object.assign(r, e.f); }); return rows; };
   const readAt = {}, seen = {}; // dernière lecture, et date de modification SharePoint connue à ce moment
 
   const parsers = {
@@ -48,6 +51,27 @@ export function createStore(graph, email, writes = WRITES) {
     devis: (it) => it.map((i) => devisFromSP(i.id, i.fields)).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
 
+  /* Colonnes d'une liste créée depuis Excel : noms internes field_1, field_2… -> noms affichés, et colonnes à lire */
+  async function shapeOf(key) {
+    const map = {}, cols = await graph.columns(LISTS[key].name);
+    cols.forEach((c) => { if (c.displayName && c.name !== c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
+    const want = READ_COLS[key], select = want ? cols.map((c) => c.name).filter((n) => want.includes(map[n] || n)) : [];
+    const siteCol = select.find((n) => (map[n] || n) === 'EnsembleImmobilier'); // introuvable : lecture complète
+    if (siteCol && !select.includes('Title')) select.unshift('Title');
+    return { select, siteCol, rename: (items) => items.map((i) => ({ ...i, fields: Object.fromEntries(Object.entries(i.fields || {}).map(([k, v]) => [map[k] || k, v])) })) };
+  }
+  /* Lignes d'un seul site, sans attendre tous les autres. Tableau vide si le site n'y est pas sous ce nom exact
+     ou si SharePoint refuse le filtre : l'écran attend alors la liste entière (load). */
+  function loadSite(key, site) {
+    const id = key + '|' + site;
+    if (!siteCache.has(id)) {
+      const t0 = Date.now();
+      siteCache.set(id, shapeOf(key).then(async ({ select, siteCol, rename }) => (siteCol ? keepEdits(key, parsers[key](rename(await graph.items(LISTS[key].name, { select, filter: { col: siteCol, value: site } }))), t0) : []))
+        .catch(() => { siteCache.delete(id); return []; }));
+    }
+    return siteCache.get(id);
+  }
+
   function load(key, { force = false } = {}) {
     if (!force && cache.has(key)) return cache.get(key);
     const t0 = Date.now();
@@ -58,16 +82,13 @@ export function createStore(graph, email, writes = WRITES) {
       if (!['gmaoCorr', 'gmaoPrev', 'devis'].includes(key)) return graph.items(name);
       const early = key === 'devis' ? graph.items(name) : null; // devis : colonnes et lignes en même temps
       if (early) early.catch(() => {});
-      const map = {}, cols = await graph.columns(name);
-      cols.forEach((c) => { if (c.displayName && c.name !== c.displayName && /^field_\d+$/.test(c.name)) map[c.name] = c.displayName; });
-      const want = READ_COLS[key], select = want ? cols.map((c) => c.name).filter((n) => want.includes(map[n] || n)) : [];
-      const partial = select.some((n) => (map[n] || n) === 'EnsembleImmobilier'); // colonne du site introuvable : lecture complète
-      if (partial && !select.includes('Title')) select.unshift('Title');
-      const items = await (early || (partial ? graph.items(name, { select }).catch((e) => { if (e.status !== 400) throw e; return graph.items(name); }) : graph.items(name)));
-      return items.map((i) => ({ ...i, fields: Object.fromEntries(Object.entries(i.fields || {}).map(([k, v]) => [map[k] || k, v])) }));
+      const { select, siteCol, rename } = await shapeOf(key);
+      const items = await (early || (siteCol ? graph.items(name, { select, ahead: true }).catch((e) => { if (e.status !== 400) throw e; return graph.items(name); }) : graph.items(name)));
+      return rename(items);
     };
     const p = read().then((items) => {
       st[key] = parsers[key](items);
+      if (READ_COLS[key]) { keepEdits(key, st[key], t0); [...siteCache.keys()].filter((k) => k.startsWith(key + '|')).forEach((k) => siteCache.delete(k)); }
       st.status[key] = { state: 'ok', n: items.length, ms: Date.now() - t0 };
       readAt[key] = Date.now();
       return st[key];
@@ -338,6 +359,10 @@ export function createStore(graph, email, writes = WRITES) {
     await graph.updateItem(name, row.spId, { [internal[field]]: hours, [internal[TIME_MARK]]: mark });
     row[field] = hours;
     row[TIME_MARK] = mark;
+    const key = GMAO_TYPES[kind].list, f = { [field]: hours, [TIME_MARK]: mark };
+    (edits[key] ??= new Map()).set(row.spId, { at: Date.now(), f });
+    const same = (st[key] || []).find((r) => r.spId === row.spId); // l'écran peut encore montrer les lignes du site seul
+    if (same) Object.assign(same, f);
     return row;
   }
   async function gmaoPrepare(kind, rows) {
@@ -361,6 +386,7 @@ export function createStore(graph, email, writes = WRITES) {
     ];
     const r = await runPool(jobs, 4, onProgress);
     cache.delete(GMAO_TYPES[plan.kind].list);
+    siteCache.clear();
     return r;
   }
 
@@ -486,7 +512,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, loadSite, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };

@@ -62,12 +62,17 @@ export function createFakeGraphFetch({ lists = {}, columns = {}, pageSize = 2, t
         l.rows.push(it);
         return res(201, it);
       }
-      const skip = Number(q.skip || 0);
-      const page = l.rows.slice(skip, skip + pageSize);
+      // pagination et filtre comme SharePoint : jeton « Paged=TRUE&p_ID=<dernier id> » en base64, filtre d'égalité sur une colonne
+      const after = q.$skiptoken ? Number((/^Paged=TRUE&p_ID=(\d+)$/.exec(atob(q.$skiptoken)) || [])[1]) : 0;
+      if (Number.isNaN(after)) return res(400, { error: { code: 'invalidRequest', message: 'skiptoken' } });
+      const eq = q.$filter && /^fields\/(\S+) eq '(.*)'$/.exec(q.$filter);
+      if (q.$filter && !eq) return res(400, { error: { code: 'invalidRequest', message: 'filter' } });
+      const found = l.rows.filter((r) => Number(r.id) > after && (!eq || String(r.fields[eq[1]] ?? '') === eq[2].replace(/''/g, "'")));
+      const page = found.slice(0, pageSize);
       const sel = /^fields\(\$select=(.+)\)$/.exec(q.$expand || ''), only = sel && new Set(sel[1].split(','));
       const out = { value: page.map((r) => ({ id: r.id, fields: only ? Object.fromEntries(Object.entries(r.fields).filter(([k]) => only.has(k))) : { ...r.fields } })) };
-      if (skip + pageSize < l.rows.length) {
-        const n = new URL(url); n.searchParams.set('skip', String(skip + pageSize));
+      if (found.length > pageSize) {
+        const n = new URL(url); n.searchParams.set('$skiptoken', btoa('Paged=TRUE&p_ID=' + page[page.length - 1].id));
         out['@odata.nextLink'] = n.toString();
       }
       return res(200, out);

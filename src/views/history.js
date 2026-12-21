@@ -68,7 +68,7 @@ export async function history(ctx) {
   setSp('load');
   const entriesP = store.load('entries');
   const gmaoKey = { di: 'gmaoCorr', pv: 'gmaoPrev' }[chip];
-  if (gmaoKey) store.load(gmaoKey).catch(() => {}); // en même temps que les événements ; l'erreur est montrée par drawGmao
+  if (gmaoKey && !st[gmaoKey]) { store.loadSite(gmaoKey, st.site); store.load(gmaoKey).catch(() => {}); } // en même temps que les événements ; l'erreur est montrée par drawGmao
   await entriesP;
   setSp('ok');
   if (!isCurrent()) return;
@@ -96,17 +96,35 @@ export async function history(ctx) {
   const siteMatch = (v) => { const s = String(v || '').trim(); if (!s) return false; if (smKey !== st.site) { smKey = st.site; const c = (/(\d{3,6})\s*$/.exec(st.site) || [])[1]; smRe = c ? new RegExp('\\b' + c + '\\s*$') : null; } return smRe ? smRe.test(s) : s.toLowerCase() === String(st.site).toLowerCase(); };
   // lignes du site, triées : gardées tant que la liste et le site ne changent pas (passage d'un onglet à l'autre instantané)
   const memo = {};
-  const siteRows = (G) => { const src = st[G.key], m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).map((r) => [G.date(r), r]).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map((x) => x[1]); memo[G.key] = { src, site: st.site, rows, years: [...new Set(rows.map((r) => G.date(r).slice(0, 4)).filter(Boolean))].sort().reverse(), byId: new Map(rows.map((r) => [String(r.spId), r])) }; return rows; };
+  const siteRows = (G) => { const src = st[G.key] || ofSite[G.key].rows, m = memo[G.key]; if (m && m.src === src && m.site === st.site) return m.rows; const rows = src.filter((f) => siteMatch(f.EnsembleImmobilier)).map((r) => [G.date(r), r]).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map((x) => x[1]); memo[G.key] = { src, site: st.site, rows, years: [...new Set(rows.map((r) => G.date(r).slice(0, 4)).filter(Boolean))].sort().reverse(), byId: new Map(rows.map((r) => [String(r.spId), r])) }; return rows; };
   // texte de recherche d'une ligne : préparé une seule fois
   const texts = new WeakMap();
   const textOf = (G, r) => { let t = texts.get(r); if (t === undefined) { t = G.txt(r).join(' ').toLowerCase(); texts.set(r, t); } return t; };
+  // lignes du site ouvert, montrées en attendant celles de tous les sites
+  const ofSite = {};
+  const shownNow = (G) => isCurrent() && GM[chip] === G;
+  const sameRows = (a, b) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
   async function drawGmao() {
-    const G = GM[chip];
-    if (!st[G.key]) {
+    const G = GM[chip], site = st.site;
+    if (!st[G.key] && !(ofSite[G.key] && ofSite[G.key].site === site)) {
       el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div></div>';
       setSp('load');
-      try { await store.load(G.key); setSp('ok'); } catch (x) { setSp('err'); el.innerHTML = `<div class="card empty"><b>Liste illisible</b>${esc(x.message)}</div>`; return; }
-      if (!isCurrent()) return;
+      try {
+        const full = store.load(G.key).then(() => null);
+        full.catch(() => {});
+        const rows = await Promise.race([full, store.loadSite(G.key, site).then((r) => (r.length ? r : full))]);
+        if (rows && !st[G.key]) {
+          ofSite[G.key] = { site, rows };
+          // tous les sites sont arrivés : on ne redessine que si ce site a d'autres lignes, et jamais pendant une saisie
+          full.then(() => {
+            if (!shownNow(G) || st.site !== site) return;
+            const before = memo[G.key] && memo[G.key].rows, typing = el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+            if (before && !typing && !sameRows(before, siteRows(G))) drawGmao();
+          }, () => {});
+        }
+        if (!shownNow(G)) return;
+        setSp('ok');
+      } catch (x) { if (!shownNow(G)) return; setSp('err'); el.innerHTML = `<div class="card empty"><b>Liste illisible</b>${esc(x.message)}</div>`; return; }
     }
     const all = siteRows(G), { years, byId } = memo[G.key];
     if (year !== 'all' && !years.includes(year)) year = 'all';

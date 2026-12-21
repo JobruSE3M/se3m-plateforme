@@ -114,15 +114,52 @@ export function createGraph(opts) {
       throw e;
     }
   }
-  async function itemsOnce(name, { select } = {}) {
+  const pageRows = (r) => (r.value || []).map((i) => ({ id: i.id, fields: i.fields || {} }));
+  /* Paquets d'une longue liste lus en même temps (6 au plus, toutes listes confondues) au lieu d'un par un.
+     SharePoint pagine par n° de ligne : le paquet « après n » se demande sans attendre le précédent.
+     Au moindre doute (jeton d'une autre forme, paquet refusé ou incomplet) : null, et la liste est lue à la suite. */
+  const afterId = (next) => { try { return Number((/^Paged=TRUE&p_ID=(\d+)$/.exec(atob(new URL(next).searchParams.get('$skiptoken') || '')) || [])[1]) || 0; } catch (e) { return 0; } };
+  let slots = 6; const queue = [];
+  async function inSlot(fn) {
+    if (slots > 0) slots--; else await new Promise((ok) => queue.push(ok));
+    try { return await fn(); } finally { if (queue.length) queue.shift()(); else slots++; }
+  }
+  async function readAhead(url, first) {
+    const rows = pageRows(first), step = rows.length, start = afterId(first['@odata.nextLink']);
+    if (!start || !step || Number(rows[step - 1].id) !== start) return null;
+    const got = new Map(rows.map((r) => [r.id, r]));
+    let next = start, end = Infinity, bad = false; // end : début du dernier paquet
+    const lane = async () => {
+      while (next <= end && !bad) {
+        const from = next; next += step;
+        try {
+          const r = await inSlot(() => (from > end || bad ? null : req('GET', `${url}&$skiptoken=${encodeURIComponent(btoa('Paged=TRUE&p_ID=' + from))}`)));
+          if (!r) return;
+          const page = pageRows(r);
+          page.forEach((x) => got.set(x.id, x));
+          if (!r['@odata.nextLink']) { end = Math.min(end, from); return; }
+          const last = afterId(r['@odata.nextLink']);
+          if (last < from + step) { bad = true; return; } // paquet incomplet : des lignes manqueraient
+          if (next < last) next = last; // numéros absents (lignes supprimées) : on saute ce qui est déjà lu
+        } catch (e) { bad = true; }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, lane));
+    return bad ? null : [...got.values()].sort((a, b) => a.id - b.id);
+  }
+  /* filter = { col, value } : seulement les lignes où la colonne (nom interne, indexée) vaut exactement value
+     ahead = true : très longue liste, paquets lus en même temps (inutile sur une liste courte : paquets vides demandés pour rien) */
+  async function itemsOnce(name, { select, filter, ahead } = {}) {
     const [sid, lid] = await Promise.all([siteId(), listId(name)]);
     const exp = select && select.length ? `fields($select=${select.join(',')})` : 'fields';
     let url = `/sites/${sid}/lists/${lid}/items?$expand=${exp}&$top=999`;
-    let out = [];
-    while (url) {
-      const r = await req('GET', url);
-      out = out.concat((r.value || []).map((i) => ({ id: i.id, fields: i.fields || {} })));
-      url = r['@odata.nextLink'];
+    if (filter) url += `&$filter=${encodeURIComponent(`fields/${filter.col} eq '${String(filter.value).replace(/'/g, "''")}'`)}`;
+    let r = await (ahead ? inSlot(() => req('GET', url)) : req('GET', url));
+    if (r['@odata.nextLink'] && ahead) { const all = await readAhead(url, r); if (all) return all; }
+    let out = pageRows(r);
+    while ((url = r['@odata.nextLink'])) {
+      r = await req('GET', url);
+      out = out.concat(pageRows(r));
     }
     return out;
   }
