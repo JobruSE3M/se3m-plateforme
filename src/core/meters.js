@@ -93,13 +93,22 @@ export function coverage(X, m, period) {
   if (g == null || s == null || g <= 0 || isCalculated(m)) return { general: g, sub: s, unknown: null, pct: null };
   return { general: g, sub: s, unknown: Math.round((g - s) * 100) / 100, pct: Math.round((100 * s) / g * 10) / 10 };
 }
+/* Compteurs de tête : généraux + compteurs rattachés à aucun général (les autres bâtiments comptent aussi) */
+function headMeters(X, site, energy) {
+  const list = X.meters.filter((m) => m.clientId === site && m.energyType === energy);
+  const linked = new Set(list.filter((m) => m.isGeneral).flatMap(linkedOf));
+  return list.filter((m) => !linked.has(m.id));
+}
+/* Compteurs de tête sans conso ce mois-là alors qu'ils en avaient une dans les 12 mois d'avant : le total du mois est
+   partiel. Un compteur posé plus tard n'est pas « manquant ». */
+export function missingMeters(X, site, energy, period, skip = null) {
+  const has = (m, p) => !(skip && skip.has(m.id + '|' + p)) && chartConso(X, m, p) != null;
+  const before = lastPeriods(prevPeriod(period), 12);
+  return headMeters(X, site, energy).filter((m) => !has(m, period) && before.some((p) => has(m, p)));
+}
 /* Total d'une énergie pour un site : les généraux s'il y en a, sinon les compteurs non rattachés */
 export function energyTotal(X, site, energy, period, skip = null) {
-  const list = X.meters.filter((m) => m.clientId === site && m.energyType === energy);
-  const gens = list.filter((m) => m.isGeneral);
-  const linked = new Set(gens.flatMap(linkedOf));
-  // Compteurs de tête : généraux + compteurs rattachés à aucun général (les autres bâtiments comptent aussi)
-  const src = list.filter((m) => !linked.has(m.id));
+  const src = headMeters(X, site, energy);
   let t = 0, any = false;
   src.forEach((m) => { if (skip && skip.has(m.id + '|' + period)) return; const c = chartConso(X, m, period); if (c != null) { t += c; any = true; } });
   return any ? Math.round(t * 100) / 100 : null;

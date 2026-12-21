@@ -16,6 +16,13 @@ export function detectOrg(lines) {
   return null;
 }
 
+/* Aucune observation lue alors que leur liste est introuvable, ou que l'avis est défavorable : on ne conclut pas à la place
+   de l'utilisateur. `obsNonLues` impose de vérifier le PDF, et l'avis n'est jamais « Satisfaisant » d'office. */
+function prudent(r) {
+  if (r.observations.length || !(r.warnings.length || r.avisGeneral === 'Non satisfaisant')) return r;
+  return { ...r, obsNonLues: true, avisGeneral: r.avisGeneral === 'Non satisfaisant' ? r.avisGeneral : '' };
+}
+
 export function parseReport(lines, { hasText = true } = {}) {
   if (!hasText) return { format: 'inconnu', reason: 'PDF sans texte (scan)' };
   if (isQ18Layout(lines)) {
@@ -35,7 +42,7 @@ export function parseReport(lines, { hasText = true } = {}) {
   try {
     const r = PARSERS[org](lines);
     if (!r.numRapport || !r.dateVisite) return { format: 'inconnu', reason: `Modèle ${org} non reconnu (n° de rapport ou date de visite introuvable)` };
-    return r;
+    return prudent(r);
   } catch (e) {
     return { format: 'inconnu', reason: `Lecture ${org} impossible : ${e.message}` };
   }

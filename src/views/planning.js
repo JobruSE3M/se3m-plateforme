@@ -42,6 +42,7 @@ async function view(ctx, kind) {
   const pk = kind + '|' + site;
   const P = pending[pk] || (pending[pk] = { add: [], cells: new Map(), crm: [] });
   const w = store.canWrite(site, 'planning');
+  P.redraw = () => { if (isCurrent()) draw(); };
 
   function data() {
     const d = st[kind][site] || { [namesKey]: [], cells: {} };
@@ -89,7 +90,7 @@ async function view(ctx, kind) {
     <tbody>${names.map((nm) => `<tr${P.add.includes(nm) ? ' class="new"' : ''}><td class="nm" title="${esc(nm)}">${esc(nm)}</td>${C.map((c) => { const code = codeOf(nm, c.key); const x = CODES[code]; const al = crAl.has(savedNames.indexOf(nm) + '_' + c.key); return `<td class="c ${c.we ? 'we' : ''} ${c.today ? 'today' : ''}" data-n="${esc(nm)}" data-k="${c.key}"${ro ? ' style="cursor:default"' : ''}>${x ? `<span style="background:${x[1]};color:${x[2]}${al ? ';outline:2px solid #d32f2f;outline-offset:-1px' : ''}" title="${esc(x[0])}${al ? ' - aucun passage CR cette semaine' : ''}">${esc(short(code, kind))}</span>` : '<span></span>'}</td>`; }).join('')}</tr>`).join('')
       || `<tr><td class="nm muted" colspan="${C.length + 1}">Personne dans ce planning. ${ro ? '' : 'Ajoute une ligne avec le bouton au-dessus.'}</td></tr>`}</tbody></table></div>
     ${crHtml}
-    ${n ? `<div class="savebar"><span><b>${n}</b> modification${n > 1 ? 's' : ''} non enregistrée${n > 1 ? 's' : ''}${w.ok ? '' : ` · <span class="muted">${esc(w.why)}</span>`}</span><span class="sp"></span><button class="btn" id="undo">Annuler</button><button class="btn pri" id="save"${w.ok ? '' : ' disabled'}>${ic('check')}Enregistrer</button></div>` : ''}`;
+    ${n ? `<div class="savebar"><span><b>${n}</b> modification${n > 1 ? 's' : ''} non enregistrée${n > 1 ? 's' : ''}${w.ok ? '' : ` · <span class="muted">${esc(w.why)}</span>`}</span><span class="sp"></span><button class="btn" id="undo">Annuler</button><button class="btn pri" id="save"${w.ok && !P.saving ? '' : ' disabled'}>${ic('check')}Enregistrer</button></div>` : ''}`;
 
     el.querySelector('#prv').onclick = () => { if (kind === 'planning') { cursor.m--; if (cursor.m < 0) { cursor.m = 11; cursor.y--; } } else cursor.sy--; draw(); };
     el.querySelector('#nxt').onclick = () => { if (kind === 'planning') { cursor.m++; if (cursor.m > 11) { cursor.m = 0; cursor.y++; } } else cursor.sy++; draw(); };
@@ -165,13 +166,19 @@ async function view(ctx, kind) {
     if (u) u.onclick = () => { P.add = []; P.cells.clear(); P.crm = []; draw(); };
     const s = el.querySelector('#save');
     if (s) s.onclick = async () => {
-      s.disabled = true; s.textContent = 'Enregistrement…';
+      if (P.saving) return;
+      // seules les modifications envoyées sortent de la liste d'attente : celles faites pendant l'envoi y restent
+      const sent = { add: P.add.slice(), cells: [...P.cells], crm: P.crm.slice() };
+      P.saving = true; s.disabled = true; s.textContent = 'Enregistrement…';
       try {
-        await store.savePlanning(kind, site, { add: P.add.slice(), cells: [...P.cells.values()], crManual: P.crm.slice() });
-        P.add = []; P.cells.clear(); P.crm = [];
+        await store.savePlanning(kind, site, { add: sent.add, cells: sent.cells.map(([, c]) => c), crManual: sent.crm });
+        P.add = P.add.filter((n) => !sent.add.includes(n));
+        sent.cells.forEach(([k, c]) => { if (P.cells.get(k) === c) P.cells.delete(k); });
+        P.crm = P.crm.filter((c) => !sent.crm.includes(c));
         toast('Planning enregistré');
       } catch (x) { toast('Non enregistré : ' + x.message); }
-      draw();
+      P.saving = false;
+      P.redraw(); // écran quitté puis rouvert pendant l'envoi : c'est le nouvel affichage qui se met à jour
     };
     const t = el.querySelector('th.today');
     if (t) t.scrollIntoView({ block: 'nearest', inline: 'center' });

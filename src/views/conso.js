@@ -2,7 +2,7 @@
    tableau par compteur du mois choisi. Lecture seule : les chiffres viennent des relevés (GS_Readings) et des
    consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite. */
 import { esc, nf } from '../ui/dom.js';
-import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, anomalies, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, missingMeters, anomalies, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ML = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -79,7 +79,12 @@ export async function conso(ctx) {
     const y0 = end.slice(0, 4) + '-01-01';
     const ytd = S.filter((s) => s.p >= y0);
     const sumN = ytd.reduce((a, s) => a + (s.n || 0), 0), sumN1 = ytd.reduce((a, s) => a + (s.n1 || 0), 0);
-    const ytdOk = ytd.some((s) => s.n != null) && ytd.every((s) => s.n == null || s.n1 != null);
+    // un relevé manquant (cette année ou l'an dernier) fausse la comparaison : pas de pourcentage
+    const manque = (p) => missingMeters(X, st.site, energy, p, AN);
+    const n1Ok = (s) => s.n1 != null && !manque(addMonths(s.p, -12)).length;
+    const partiel = last.n == null ? [] : manque(end);
+    const ytdFull = ytd.every((s) => s.n != null && !manque(s.p).length);
+    const ytdOk = ytdFull && ytd.every(n1Ok);
     const gens = list.filter((m) => m.isGeneral && linkedOf(m).length);
     const cov = gens.map((g) => coverage(X, g, end)).filter((c) => c.pct != null);
     const covPct = cov.length ? r1((100 * cov.reduce((a, c) => a + c.sub, 0)) / cov.reduce((a, c) => a + c.general, 0)) : null;
@@ -99,8 +104,8 @@ export async function conso(ctx) {
       <div class="muted" style="font-size:12.5px;margin:4px 0 6px">Index qui recule ou saut &gt; 5 × la conso habituelle (souvent une ligne décalée à l'import). Corrige l'index dans Données › Historique › Compteurs.</div>
       <div style="font-size:12.5px;display:grid;gap:2px">${anList.slice(0, 8).map((a) => `<div>${MC[mo(a.p)]} ${a.p.slice(0, 4)} · ${esc(a.m.name)} : <b>${nf(a.c)} ${esc(unit)}</b>${a.kind === 'neg' ? ' (index en baisse)' : ` (habituel ≈ ${nf(a.med)})`}</div>`).join('')}${anList.length > 8 ? `<div class="muted">… et ${anList.length - 8} autre(s)</div>` : ''}</div></div>` : ''}
     <div class="grid g3" style="margin-top:14px">
-      <div class="card kpi"><small>${ML[mo(end)]} ${end.slice(0, 4)}</small><b>${fmt(last.n)}</b><span class="v">${varTag(delta(last.n, last.n1))} <span class="muted">vs ${ML[mo(end)]} ${Number(end.slice(0, 4)) - 1}</span></span></div>
-      <div class="card kpi"><small>Cumul ${end.slice(0, 4)} (janv. → ${MC[mo(end)]})</small><b>${ytd.some((s) => s.n != null) ? fmt(r1(sumN)) : '—'}</b><span class="v">${ytdOk ? varTag(delta(sumN, sumN1)) : '<span class="muted">N-1 incomplet</span>'} <span class="muted">vs même période N-1</span></span></div>
+      <div class="card kpi"><small>${ML[mo(end)]} ${end.slice(0, 4)}</small><b>${fmt(last.n)}</b><span class="v">${partiel.length ? `<span class="muted">Total partiel, sans relevé : ${esc(partiel.slice(0, 3).map((m) => m.name).join(', '))}${partiel.length > 3 ? ` et ${partiel.length - 3} autre(s)` : ''}</span>` : last.n1 != null && !n1Ok(last) ? '<span class="muted">N-1 incomplet</span>' : `${varTag(delta(last.n, last.n1))} <span class="muted">vs ${ML[mo(end)]} ${Number(end.slice(0, 4)) - 1}</span>`}</span></div>
+      <div class="card kpi"><small>Cumul ${end.slice(0, 4)} (janv. → ${MC[mo(end)]})</small><b>${ytd.some((s) => s.n != null) ? fmt(r1(sumN)) : '—'}</b><span class="v">${ytdOk ? `${varTag(delta(sumN, sumN1))} <span class="muted">vs même période N-1</span>` : `<span class="muted">${ytdFull ? 'N-1 incomplet' : 'Relevés incomplets'} : pas de comparaison</span>`}</span></div>
       <div class="card kpi"><small>Part sous-comptée</small><b>${covPct == null ? '—' : String(covPct).replace('.', ',') + ' %'}</b><span class="v muted">${covPct == null ? 'aucun général relevé avec sous-compteurs' : 'Σ sous-compteurs / général relevé'}</span></div>
     </div>
     <div class="card" style="margin-top:14px">

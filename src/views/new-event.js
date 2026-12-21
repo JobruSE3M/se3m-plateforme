@@ -15,6 +15,12 @@ export function prefillEvent(v) { draft = { ...fresh(v.type || 'Sous-traitant'),
 export function newEvent(ctx) {
   const { store, st, el, toast } = ctx;
   if (!draft) draft = fresh();
+  // site changé en cours de saisie : la ligne choisie au planning SST est celle de l'ancien site, on l'oublie
+  if (draft.pour && draft.pour !== st.site && draft.sstName) {
+    delete draft.sstName; delete draft.markF;
+    toast('Site changé : choisis à nouveau le sous-traitant dans le planning SST');
+  }
+  draft.pour = st.site;
   const w = store.canWrite(st.site);
 
   function field([k, label, req, t], err) {
@@ -97,7 +103,7 @@ export function newEvent(ctx) {
 
     el.querySelectorAll('.types button').forEach((b) => (b.onclick = () => { read(); draft.type = b.dataset.t; draw(); }));
     el.querySelectorAll('input[id^=f_],textarea[id^=f_],select[id^=f_]').forEach((i) => i.addEventListener('change', () => { read(); if (/heure/.test(i.id)) draw(); }));
-    el.querySelector('#resetE').onclick = () => { draft = fresh(draft.type); proof = null; draw(); };
+    el.querySelector('#resetE').onclick = () => { draft = { ...fresh(draft.type), pour: st.site }; proof = null; draw(); };
     el.querySelector('#saveE').onclick = save;
     const rt = el.querySelector('#sstRetry');
     if (rt) rt.onclick = () => { read(); sstErr = ''; draw(); };
@@ -181,15 +187,17 @@ export function newEvent(ctx) {
     b.textContent = proof && e.type === 'Sous-traitant' ? 'Envoi de la preuve…' : 'Enregistrement…';
     try {
       await store.createEntry(e, e.type === 'Sous-traitant' ? proof : null);
+      let dit = `${e.type} enregistré`;
       if (e.type === 'Sous-traitant' && e.sstName && e.markF !== false) {
         try {
-          await store.savePlanning('planningSst', st.site, { add: [], cells: [{ name: e.sstName, key: sstWeekKey(dOf(e.dateDebut)), code: 'F' }] });
-        } catch (x) { toast('Événement enregistré, mais planning SST non mis à jour : ' + x.message); }
+          await store.savePlanning('planningSst', e.client, { add: [], cells: [{ name: e.sstName, key: sstWeekKey(dOf(e.dateDebut)), code: 'F' }] });
+          dit = 'Passage enregistré et passé en F au planning';
+        } catch (x) { dit = 'Événement enregistré, mais planning SST non mis à jour : ' + x.message; }
       }
       proof = null;
-      draft = fresh(draft.type);
-      draw();
-      toast(e.type === 'Sous-traitant' && e.sstName && e.markF !== false ? 'Passage enregistré et passé en F au planning' : `${e.type} enregistré`);
+      draft = { ...fresh(draft.type), pour: st.site };
+      if (el.querySelector('#saveE')) draw(); // formulaire encore à l'écran
+      toast(dit);
     } catch (x) {
       b.disabled = false;
       b.innerHTML = `${ic('check')}Enregistrer`;

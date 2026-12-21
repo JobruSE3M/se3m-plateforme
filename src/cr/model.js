@@ -42,7 +42,8 @@ export function prochaineVisite(r) {
 
 export function etatRapport(r, obs) {
   const mine = obs.filter((o) => o.rapportKey === r.key);
-  if (!mine.length) return 'Conforme';
+  // réserves annoncées mais absentes de la liste (import coupé, observations non lues) : jamais « Conforme »
+  if (!mine.length) return r.nbObs > 0 || r.avisGeneral === 'Non satisfaisant' ? 'À traiter' : 'Conforme';
   if (mine.every((o) => o.statut === 'Levé')) return 'Soldé';
   if (mine.some((o) => o.statut === 'En cours' || (o.statut !== 'Levé' && o.devisRef))) return 'En cours';
   return 'À traiter';

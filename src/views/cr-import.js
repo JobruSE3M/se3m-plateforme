@@ -40,13 +40,15 @@ export async function crImport(ctx) {
   }
   const pendingDoubt = (b) => b.parsed.observations.some((o) => b.matches[o.n] && b.matches[o.n].kind === 'doute' && !(o.n in b.links));
   // Relecture obligatoire : le lecteur propose, l'humain confirme les observations contre le PDF.
-  const reviewed = (b) => !b.parsed || !b.parsed.observations.length || !!b.relu;
+  // Observations introuvables dans le PDF : vérification et avis obligatoires aussi.
+  const reviewed = (b) => !b.parsed || !(b.parsed.observations.length || b.parsed.obsNonLues) || !!b.relu;
+  const avisOk = (b) => !b.parsed || !b.parsed.obsNonLues || !!b.parsed.avisGeneral;
   // Saisie manuelle : organisme, numéro et date de visite obligatoires avant l'enregistrement.
   // Le type de contrôle est obligatoire : il fixe la périodicité (prochaine visite) et le rapprochement des observations.
   // Un rapport déjà enregistré (même organisme et même N°) ne peut pas être ressaisi.
   const dupManual = (b) => !!(b.manual && b.parsed.org && b.parsed.numRapport && cr.rapports.some((r) => r.key === `${b.parsed.org}|${b.parsed.numRapport}`));
   const manualOk = (b) => !b.manual || !!(b.parsed.org && b.parsed.typeControle && b.parsed.numRapport && b.parsed.dateVisite && !dupManual(b));
-  const ready = (b) => b.state === 'pret' && !b.saving && b.client && !pendingDoubt(b) && reviewed(b) && manualOk(b);
+  const ready = (b) => b.state === 'pret' && !b.saving && b.client && !pendingDoubt(b) && reviewed(b) && avisOk(b) && manualOk(b);
 
   function refreshRefs(b) {
     for (const o of b.parsed.observations) o.refObs = obsRef(b.parsed.org || 'Autre', b.parsed.numRapport, o.n);
@@ -207,9 +209,9 @@ export async function crImport(ctx) {
         <div class="f"><label><span class="req">*</span>Site GMAO <small class="muted">(lu : ${esc(p.nomRapport)})</small></label><select data-site="${b.id}"${b.state === 'fait' ? ' disabled' : ''}>${opts}</select></div>
         <div class="f"><label>Lien Dropbox du PDF (facultatif)</label><input data-url="${b.id}" value="${esc(b.pdfUrl || '')}" placeholder="https://www.dropbox.com/…"${b.state === 'fait' ? ' disabled' : ''}></div>
       </div>
-      ${p.observations.length ? `<div style="overflow:auto"><table><thead><tr><th>N°</th><th>Localisation / point</th><th>Constat / préconisation</th><th>1er signalement</th><th>Suivi</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Aucune observation : le rapport sera enregistré comme conforme.</p>'}
-      ${p.observations.length && b.state === 'pret' ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-relu="${b.id}"${b.relu ? ' checked' : ''}> J'ai relu chaque observation contre le PDF</label>` : ''}
-      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(b.msg || (!b.client ? 'Choisis le site pour pouvoir enregistrer.' : pendingDoubt(b) ? 'Tranche les observations « À confirmer ».' : !reviewed(b) ? 'Coche « J\'ai relu » après avoir vérifié les observations.' : ''))}</small>
+      ${p.observations.length ? `<div style="overflow:auto"><table><thead><tr><th>N°</th><th>Localisation / point</th><th>Constat / préconisation</th><th>1er signalement</th><th>Suivi</th></tr></thead><tbody>${rows}</tbody></table></div>` : p.obsNonLues ? `<div class="msg warn">${ic('alert')}<div>Aucune observation n'a pu être lue dans ce PDF. Ouvre-le : s'il contient des observations, ne l'enregistre pas ici.</div></div>` : '<p class="muted">Aucune observation : le rapport sera enregistré comme conforme.</p>'}
+      ${(p.observations.length || p.obsNonLues) && b.state === 'pret' ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-relu="${b.id}"${b.relu ? ' checked' : ''}> ${p.obsNonLues ? 'J\'ai vérifié dans le PDF : il n\'y a aucune observation' : 'J\'ai relu chaque observation contre le PDF'}</label>` : ''}
+      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px"><small class="muted">${esc(b.msg || (!b.client ? 'Choisis le site pour pouvoir enregistrer.' : pendingDoubt(b) ? 'Tranche les observations « À confirmer ».' : !reviewed(b) ? (b.parsed.obsNonLues ? 'Vérifie le PDF, puis coche la case.' : 'Coche « J\'ai relu » après avoir vérifié les observations.') : !avisOk(b) ? 'Choisis l\'avis écrit dans le PDF.' : ''))}</small>
       ${b.state === 'pret' ? `<button class="btn pri" data-save="${b.id}"${ready(b) ? '' : ' disabled'}>${ic('check')}Enregistrer</button>` : ''}</div>
     </div>`;
   }
