@@ -3,6 +3,28 @@ import { detectMeters, planMeterImport, periodOfDate, energyOf, unitOf } from '.
 import { batOf, inBat, NO_BAT } from '../src/core/meters.js';
 const D = (s) => ({ __d: s });
 
+describe('import compteurs : modèle « Nom compteur / Emplacement »', () => {
+  it('ignore « Date du relevé » et rattache les registres nus à leur compteur', () => {
+    const aoa = [
+      ['Nom compteur', 'Emplacement', D('2024-01-01'), D('2024-02-01'), D('2024-03-01')],
+      ['Date du relevé', null, null, null, null],
+      ['Électricité', null, null, null, null],
+      ['N°30001234567890 - TARIF VERT', null, null, null, null],
+      ['HPH 121', null, 100, 150, 210],
+      ['HCH 122', null, 50, 80, 95],
+      ['RDC B - Tarif jaune', null, null, null, null],
+      ['RDC B HPH 121', null, 10, 20, 30],
+      ['Eau', null, null, null, null],
+      ['EAU - Bureaux', "Arrivée d'eau de ville", 7, 12, 20],
+    ];
+    const d = detectMeters(aoa);
+    const withData = d.meters.filter((m) => m.readings.length).map((m) => m.name);
+    expect(withData).toEqual(['N°30001234567890 - TARIF VERT HPH 121', 'N°30001234567890 - TARIF VERT HCH 122', 'RDC B HPH 121', 'EAU - Bureaux']);
+    expect(d.groups).toEqual([]);
+    expect(d.enCol).toBeUndefined();
+  });
+});
+
 describe('import compteurs (4b)', () => {
   it('format ERIA : 2 lignes de dates, sections énergie, mois = date du relevé', () => {
     const aoa = [

@@ -115,7 +115,7 @@ export function detectMeters(aoa) {
   const P = [...byP.values()].sort((a, b) => a.j - b.j);
   const dupPeriods = pcols.length - P.length;
 
-  const meters = [], groups = []; let section = null, group = '', last = null;
+  const meters = [], groups = []; let section = null, group = '', last = null, parent = '';
   body.forEach((row, k) => {
     row = row || [];
     const line = start + k + 1;
@@ -124,12 +124,19 @@ export function detectMeters(aoa) {
     const en = enCol != null && row[enCol] != null ? String(row[enCol]).trim() : '';
     const nums = P.map((p) => ({ period: p.period, value: num(row[p.j]) })).filter((x) => x.value != null);
     if (!name && !reg && !nums.length) return;
-    if (name && !reg && !en && !nums.length && !looksMeter(name)) {
+    // Ligne-libellé « Date du relevé » (sous la ligne des mois) : ni bâtiment ni compteur
+    if (name && !reg && !en && !nums.length && /^date du releve/.test(hn(name))) return;
+    const bare = !!name && /^(hph|hch|hpe|hce|hp|hc|hpb|hcb) ?\d*$/.test(hn(name));
+    if (name && !reg && !en && !nums.length && !looksMeter(name) && !bare) {
       const se = sectionEnergy(name);
       if (se) section = se; else { group = name; groups.push(name); }
+      parent = '';
       return;
     }
-    let base = name;
+    // Registre nu (« HPH 121 ») sous un en-tête de compteur sans valeurs : on rattache à son compteur
+    if (name && !nums.length && !reg && !en && looksMeter(name) && !bare) parent = name;
+    else if (name && !bare && nums.length) parent = '';
+    let base = bare && parent ? `${parent} ${name}` : name;
     if (!name && reg && last) base = last.base;
     if (!base) return;
     const full = [group, [base, reg].filter(Boolean).join(' ')].filter(Boolean).join(' – ');
