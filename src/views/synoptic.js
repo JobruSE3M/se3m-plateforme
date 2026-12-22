@@ -31,7 +31,10 @@ export async function synoptic(ctx) {
 
   const siteM = () => st.meters.filter((m) => m.clientId === st.site);
   const initLinks = () => { links = new Map(); siteM().forEach((m) => { const k = linkedOf(m); if (k.length) links.set(m.id, [...k]); }); };
-  if (!links) initLinks();
+  // À chaque ouverture : liens relus (Données › Compteurs a pu les changer) ; seuls les parents modifiés ici et non enregistrés sont gardés
+  const mine = new Map([...dirty].map((p) => [p, (links && links.get(p)) || []]));
+  initLinks();
+  mine.forEach((ks, p) => { if (ks.length) links.set(p, ks); else links.delete(p); });
   const hasOwn = (id) => st.readings.some((r) => r.meterId === id);
 
   /* ---------- édition des liens ---------- */
