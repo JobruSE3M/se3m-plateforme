@@ -2,7 +2,7 @@
    (RM + RE). « Ouvrir » ou « Créer » ouvre l'éditeur (studio intégré). Rien n'est écrit ici : la création se fait
    dans l'éditeur, au clic sur Enregistrer. Seule écriture ici : « Supprimer » (administrateur, après confirmation) retire
    un rapport enregistré de GS_StudioConfigs, avec ses éventuels morceaux « nom§2 », « nom§3 »… */
-import { esc, toast } from '../ui/dom.js';
+import { esc, toast, ls } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { proposeReports, buildingsOf } from '../core/reports.js';
 
@@ -30,14 +30,23 @@ export async function reports(ctx) {
     const th = `<div class="th">${TH.map((x) => `<i style="left:${x[0]}%;top:${x[1]}%;width:${x[2]}%;height:${x[3]}%;background:${x[4]};opacity:.75"></i>`).join('')}</div>`;
     const card = (p) => `<div class="card rep tile${p.exists ? '' : ' todo'}" ${p.exists ? `data-open="${esc(p.name)}"` : ro ? '' : `data-new="${esc(p.name)}" data-from="${esc(p.from || '')}" data-loc="${esc(p.type === 'RM' && p.bat ? p.bat : '')}"`} tabindex="0">${th}
       <b>${esc(p.name)}</b><small>${esc(shortName)}${p.type ? ` · ${p.type === 'RM' ? 'Rapport mensuel' : 'Rapport énergétique'}` : ''}${p.bat ? ` · bâtiment ${esc(p.bat)}` : ''}</small>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>${canDel ? `<span class="sp"></span><span class="delz" data-delz="${esc(p.name)}"><button class="btn" data-del="${esc(p.name)}" title="Supprimer ce rapport de SharePoint">Supprimer</button></span>` : ''}` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small>`}</div></div>`;
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>${canDel ? `<span class="sp"></span><span class="delz" data-delz="${esc(p.name)}"><button class="btn" data-del="${esc(p.name)}" title="Supprimer ce rapport de SharePoint">Supprimer</button></span>` : ''}` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small><span class="sp"></span>${hidden.has(p.name) ? `<button class="btn" data-unhide="${esc(p.name)}" title="Remettre cette proposition dans la liste">Rétablir</button>` : `<button class="btn" data-hide="${esc(p.name)}" title="Ne plus proposer ce rapport (sur cet appareil)">Masquer</button>`}`}</div></div>`;
+    /* propositions « À créer » écartées : gardées sur cet appareil, par site (rien n'est écrit dans SharePoint) */
+    const hKey = 'rep-hidden:' + st.site;
+    const hidden = new Set(ls.get(hKey, []));
+    const saveHidden = () => ls.set(hKey, [...hidden]);
+    let showHidden = false;
     const shortName = st.site.replace(/\s*-\s*(\d{3,6})\s*$/, ' · $1');
     let seg = st.repSeg || 'all';
     const draw = () => {
-      const L = all.filter((p) => seg === 'all' || (seg === 'ok' ? p.exists : !p.exists));
+      const nHid = all.filter((p) => !p.exists && hidden.has(p.name)).length;
+      const L = all.filter((p) => (showHidden || p.exists || !hidden.has(p.name)) && (seg === 'all' || (seg === 'ok' ? p.exists : !p.exists)));
       el.innerHTML = `<div class="filters"><div class="seg">${[['all', 'Tous'], ['ok', 'Enregistrés'], ['todo', 'À créer']].map(([k, l]) => `<button data-seg="${k}" class="${k === seg ? 'on' : ''}">${l}</button>`).join('')}</div><span class="sp"></span>${ro ? '' : `<button class="btn pri" id="nr">${ic('plus')}Nouveau rapport</button>`}</div>
         ${L.length ? `<div class="grid g3">${L.map(card).join('')}</div>` : '<div class="card empty"><b>Aucun rapport ici</b></div>'}
-        <p class="muted" style="font-size:12px;margin-top:12px">« À créer » : proposé automatiquement (RM et RE pour le site et chaque bâtiment${bats.length ? ' : ' + bats.map(esc).join(', ') : ''}). Clique pour l'ouvrir dans l'éditeur, en copie du rapport du site filtrée sur le bâtiment ; il n'est créé qu'à l'enregistrement.</p>`;
+        <p class="muted" style="font-size:12px;margin-top:12px">« À créer » : proposé automatiquement (RM et RE pour le site et chaque bâtiment${bats.length ? ' : ' + bats.map(esc).join(', ') : ''}). Clique pour l'ouvrir dans l'éditeur, en copie du rapport du site filtrée sur le bâtiment ; il n'est créé qu'à l'enregistrement. Une proposition inutile se retire avec « Masquer » (sur cet appareil).${nHid ? ` <button class="btn ghost" id="shh">${showHidden ? 'Cacher de nouveau' : 'Afficher'} ${nHid > 1 ? 'les ' + nHid + ' propositions masquées' : 'la proposition masquée'}</button>` : ''}</p>`;
+      el.querySelectorAll('[data-hide]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hidden.add(b.dataset.hide); saveHidden(); draw(); }));
+      el.querySelectorAll('[data-unhide]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hidden.delete(b.dataset.unhide); saveHidden(); draw(); }));
+      if (el.querySelector('#shh')) el.querySelector('#shh').onclick = () => { showHidden = !showHidden; draw(); };
       el.querySelectorAll('[data-seg]').forEach((b) => (b.onclick = () => { seg = st.repSeg = b.dataset.seg; draw(); }));
       /* confirmation dans la page (les boîtes confirm() sont bloquées dans certaines fenêtres d'app) : « Supprimer » → « Confirmer » / « Annuler » */
       el.querySelectorAll('[data-delz]').forEach((z) => {
