@@ -30,7 +30,7 @@ export async function reports(ctx) {
     const th = `<div class="th">${TH.map((x) => `<i style="left:${x[0]}%;top:${x[1]}%;width:${x[2]}%;height:${x[3]}%;background:${x[4]};opacity:.75"></i>`).join('')}</div>`;
     const card = (p) => `<div class="card rep tile${p.exists ? '' : ' todo'}" ${p.exists ? `data-open="${esc(p.name)}"` : ro ? '' : `data-new="${esc(p.name)}" data-from="${esc(p.from || '')}" data-loc="${esc(p.type === 'RM' && p.bat ? p.bat : '')}"`} tabindex="0">${th}
       <b>${esc(p.name)}</b><small>${esc(shortName)}${p.type ? ` · ${p.type === 'RM' ? 'Rapport mensuel' : 'Rapport énergétique'}` : ''}${p.bat ? ` · bâtiment ${esc(p.bat)}` : ''}</small>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>${canDel ? `<span class="sp"></span><button class="btn" data-del="${esc(p.name)}" title="Supprimer ce rapport de SharePoint">Supprimer</button>` : ''}` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small>`}</div></div>`;
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>${canDel ? `<span class="sp"></span><span class="delz" data-delz="${esc(p.name)}"><button class="btn" data-del="${esc(p.name)}" title="Supprimer ce rapport de SharePoint">Supprimer</button></span>` : ''}` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small>`}</div></div>`;
     const shortName = st.site.replace(/\s*-\s*(\d{3,6})\s*$/, ' · $1');
     let seg = st.repSeg || 'all';
     const draw = () => {
@@ -39,18 +39,26 @@ export async function reports(ctx) {
         ${L.length ? `<div class="grid g3">${L.map(card).join('')}</div>` : '<div class="card empty"><b>Aucun rapport ici</b></div>'}
         <p class="muted" style="font-size:12px;margin-top:12px">« À créer » : proposé automatiquement (RM et RE pour le site et chaque bâtiment${bats.length ? ' : ' + bats.map(esc).join(', ') : ''}). Clique pour l'ouvrir dans l'éditeur, en copie du rapport du site filtrée sur le bâtiment ; il n'est créé qu'à l'enregistrement.</p>`;
       el.querySelectorAll('[data-seg]').forEach((b) => (b.onclick = () => { seg = st.repSeg = b.dataset.seg; draw(); }));
-      el.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (e) => {
-        e.stopPropagation();
-        const name = b.dataset.del;
-        if (!confirm(`Supprimer définitivement le rapport « ${name} » de SharePoint ?\nCette action est irréversible.`)) return;
-        b.disabled = true;
-        try {
-          const ids = rows.filter((c) => c.t === name || c.t.startsWith(name + '§')).map((c) => c.id);
-          for (const id of ids) await graph.deleteItem('GS_StudioConfigs', id, { confirmed: true });
-          cache = null; toast('Rapport supprimé');
-          reports(ctx);
-        } catch (err) { b.disabled = false; cache = null; toast('Non supprimé : ' + err.message); }
-      }));
+      /* confirmation dans la page (les boîtes confirm() sont bloquées dans certaines fenêtres d'app) : « Supprimer » → « Confirmer » / « Annuler » */
+      el.querySelectorAll('[data-delz]').forEach((z) => {
+        const name = z.dataset.delz;
+        const base = () => { z.innerHTML = `<button class="btn" data-del title="Supprimer ce rapport de SharePoint">Supprimer</button>`; z.querySelector('[data-del]').onclick = (e) => { e.stopPropagation(); ask(); }; };
+        const ask = () => {
+          z.innerHTML = `<small class="ferr">Supprimer définitivement ?</small> <button class="btn" data-yes>Confirmer</button> <button class="btn ghost" data-no>Annuler</button>`;
+          z.querySelector('[data-no]').onclick = (e) => { e.stopPropagation(); base(); };
+          z.querySelector('[data-yes]').onclick = async (e) => {
+            e.stopPropagation();
+            z.querySelectorAll('button').forEach((x) => (x.disabled = true));
+            try {
+              const ids = rows.filter((c) => c.t === name || c.t.startsWith(name + '§')).map((c) => c.id);
+              for (const id of ids) await graph.deleteItem('GS_StudioConfigs', id, { confirmed: true });
+              cache = null; toast('Rapport supprimé');
+              reports(ctx);
+            } catch (err) { cache = null; toast('Non supprimé : ' + err.message); base(); }
+          };
+        };
+        base();
+      });
       el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => open({ cfg: b.dataset.open })));
       el.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { cache = null; open({ new: b.dataset.new, from: b.dataset.from, loc: b.dataset.loc }); }));
       el.querySelectorAll('.rep[tabindex]').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter') b.click(); }));
