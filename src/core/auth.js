@@ -40,6 +40,10 @@ export function logout() {
   return app.logoutRedirect({ account });
 }
 
+// échecs de la lecture silencieuse (iframe bloquée, session expirée) : on repasse par la connexion
+const SILENT_FAIL_CODES = ['monitor_window_timeout', 'monitor_window_error', 'timed_out', 'empty_window_error'];
+const REDIRECT_TS_KEY = 'se3m_msal_redirect_ts';
+
 let tokP = null;
 export function getToken() {
   // une seule demande à la fois : évite « interaction_in_progress »
@@ -50,9 +54,18 @@ export function getToken() {
 async function tokenOnce() {
   if (!account) throw new Error('Non connecté');
   try {
-    return (await app.acquireTokenSilent({ scopes: MS.scopes, account })).accessToken;
+    const tok = (await app.acquireTokenSilent({ scopes: MS.scopes, account })).accessToken;
+    try { sessionStorage.removeItem(REDIRECT_TS_KEY); } catch (e) { /* stockage indisponible */ }
+    return tok;
   } catch (e) {
-    if (e instanceof InteractionRequiredAuthError) {
+    const code = e && e.errorCode;
+    const interaction = e instanceof InteractionRequiredAuthError || SILENT_FAIL_CODES.includes(code);
+    if (interaction) {
+      // garde anti-boucle : pas de nouvelle redirection dans les 30 s suivant la précédente
+      let last = 0;
+      try { last = Number(sessionStorage.getItem(REDIRECT_TS_KEY) || 0); } catch (e2) { /* ignoré */ }
+      if (Date.now() - last < 30000) throw e;
+      try { sessionStorage.setItem(REDIRECT_TS_KEY, String(Date.now())); } catch (e2) { /* ignoré */ }
       await app.acquireTokenRedirect({ scopes: MS.scopes, account });
       return new Promise(() => {}); // la page part en redirection
     }
