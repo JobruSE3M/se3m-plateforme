@@ -312,7 +312,8 @@
     return synoRead || (synoRead = HOST.synoptic.load().then(() => { synoOk = true; }, () => { synoFail = true; }));
   }
   const synoBlocks = (R) => ((R && R.pages) || []).flatMap((p) => p.blocks.filter((b) => b.type === 'syno'));
-  const synoReady = (R) => (synoBlocks(R).length ? loadSyno() : Promise.resolve());
+  const consoBlocks = (R) => ((R && R.pages) || []).flatMap((p) => p.blocks.filter((b) => b.type === 'conso'));
+  const synoReady = (R) => (synoBlocks(R).length || consoBlocks(R).length ? loadSyno() : Promise.resolve());
   const synoMsg = (t) => `<div class="hint">${t}</div>`;
   function synoArgs(b, per) {
     const e = endOf(per);
@@ -338,9 +339,26 @@
       ['Affichage', 'root', esc(b.root), list([['', 'Arbre complet'], ...o.roots.filter((r) => !b.energy || r.energy === b.energy).map((r) => [r.id, r.name + ' et ses sous-compteurs'])])],
     ];
   }
+  /* consommations : compteurs cochés, 12 mois jusqu'à la fin de la période, comparés à N-1 */
+  function consoArgs(b, per) {
+    const e = endOf(per);
+    return { site, energy: b.energy || '', meters: b.meters || [], view: b.view || 'courbe', period: `${e.getFullYear()}-${pad(e.getMonth() + 1)}-01` };
+  }
+  const consoKey = (a, per) => JSON.stringify(['conso', a.energy, a.meters, a.view, per]);
+  function conso(b, per) {
+    if (SNAP) return (SNAP.SYNO || {})[consoKey(consoArgs(b, per), per)] || synoMsg('Réglage non disponible dans l’export.');
+    if (!HOST || !HOST.synoptic || synoFail) return synoMsg('Compteurs indisponibles.');
+    if (!synoOk) { loadSyno().then(() => showFresh({ changed: true })); return synoMsg('Lecture des compteurs…'); }
+    return HOST.synoptic.conso(consoArgs(b, per));
+  }
+  function consoChoices(b) {
+    const o = synoOk ? HOST.synoptic.meters(site, b.energy || '') : { energies: [], meters: [] };
+    return { energies: [['', 'Automatique'], ...o.energies.map((e) => [e, EN[e] || e])].map(([v, t]) => [esc(v), esc(t)]), meters: o.meters.map((m) => [esc(m.id), esc(m.name)]) };
+  }
   function synoSnap(R) {
     const out = {};
     synoBlocks(R).forEach((b) => Object.keys(PER).forEach((per) => { out[synoKey(synoArgs(b, per), per)] = syno(b, per); }));
+    consoBlocks(R).forEach((b) => Object.keys(PER).forEach((per) => { out[consoKey(consoArgs(b, per), per)] = conso(b, per); }));
     return out;
   }
 
@@ -361,5 +379,5 @@
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
     return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { syno, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
+  window.LIVE = { conso, consoChoices, syno, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
 })();

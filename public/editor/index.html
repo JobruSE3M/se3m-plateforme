@@ -286,7 +286,7 @@ const IC={tpl:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18
 const svg=(p,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${p}</svg>`;
 const RAIL=[['insert','Insérer'],['tpl','Modèles'],['data','Données'],['report','Rapport'],['client','Client'],['sp'],['help','Aide']];
 const PER=LIVE.PER;
-const TNAME={text:'Zone de texte',image:'Image',table:'Tableau',chart:'Graphique',kpi:'KPI',com:'Commentaire',plan:'Planning présence',sst:'Planning SST',period:'Dates rapport',syno:'Synoptique'};
+const TNAME={text:'Zone de texte',image:'Image',table:'Tableau',chart:'Graphique',kpi:'KPI',com:'Commentaire',plan:'Planning présence',sst:'Planning SST',period:'Dates rapport',syno:'Synoptique',conso:'Consommations'};
 let R,st={menu:'insert',page:2,sel:null,tab:'data',mode:'build',per:'prev',footer:true,clip:null,dirty:false};
 const LS='studio-maquette-v3';
 function seed(){R={client:LIVE.shortSite||'Client',pages:clone(SEED)};SPEC(R);R.pages.forEach(p=>p.blocks.forEach(b=>b.id=uid()))}
@@ -362,10 +362,11 @@ function blockHTML(b){const ed=st.mode!=='preview';let inner='';if(b.src&&b.mode
  else if(b.type==='chart')inner=tt+`<div class="ch" id="ch-${b.id}"></div>`;
  else if(b.type==='com')inner=`<div class="bt">Commentaire</div><div class="ctext" ${(ed||st.rs)&&!b.ok?'contenteditable="true"':''} data-com="${b.id}" data-ph="Le responsable de site écrit son commentaire ici…">${esc(b.html||'')}</div><button class="vb" data-act="valider" data-id="${b.id}">${b.ok?'✓ Validé · Modifier':'Valider'}</button>`;
  else if(b.type==='syno')inner=tt+`<div class="syno">${LIVE.syno(b,st.per)}</div>`;
+ else if(b.type==='conso')inner=tt+`<div class="syno conso">${LIVE.conso(b,st.per)}</div>`;
  else if(b.type==='plan')inner=`<div class="plw">${planHTML()}</div>`;
  else if(b.type==='sst')inner=`<div class="plw">${sstHTML()}</div>`;
  else if(b.type==='period')inner=`<div class="kl">Période du rapport</div><div class="big" style="font-size:1.6cqw">${PER[st.per][2]}</div>`;
- const card=['table','chart','kpi','period','syno'].includes(b.type)||b.card?' card':'';
+ const card=['table','chart','kpi','period','syno','conso'].includes(b.type)||b.card?' card':'';
  return`<div class="pb${card}${b.type==='com'?' cm':''}${st.sel===b.id&&ed?' sel':''}" data-b="${b.id}" style="left:${b.l/12.8}%;top:${b.t/7.2}%;width:${b.w/12.8}%;height:${b.h/7.2}%">${ed?`<div class="float"><button data-act="dup">Dupliquer</button><button data-act="copy">Copier</button><button class="d" data-act="del">Supprimer</button></div><span class="rz" data-rz="1" aria-hidden="true"></span>`:''}${inner}</div>`}
 /* couleur rattachée à un client (libellé), partagée par tous les graphiques du rapport */
 function clientColor(n){return R&&R.couleurs?R.couleurs[n]:undefined}
@@ -383,7 +384,7 @@ function drawCharts(){Object.keys(CH).forEach(k=>{CH[k].dispose();delete CH[k]})
  page().blocks.filter(b=>b.type==='chart').forEach(b=>{const el=$('#ch-'+b.id);if(!el)return;const c=echarts.init(el,null,{renderer:'svg'});c.setOption(chartOpt(b));CH[b.id]=c;wireChart(b,c)})}
 /* ---------- panneaux ---------- */
 const tile=(t,n,i)=>`<button class="tile" data-add="${t}">${svg(i)}<span>${n}</span></button>`;
-const TI={syno:'<rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4M12 12v6h4"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',kpi:'<path d="M4 17l5-5 4 4 7-8"/>',table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/>',com:'<path d="M4 5h16v11H9l-5 4z"/>',period:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/>',plan:'<path d="M3 6h18M3 12h12M3 18h8"/>',sst:'<path d="M3 6h18M3 12h8M3 18h14"/>'};
+const TI={conso:'<path d="M3 17l5-6 4 3 8-9M3 21h18"/>',syno:'<rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4M12 12v6h4"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',kpi:'<path d="M4 17l5-5 4 4 7-8"/>',table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/>',com:'<path d="M4 5h16v11H9l-5 4z"/>',period:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/>',plan:'<path d="M3 6h18M3 12h12M3 18h8"/>',sst:'<path d="M3 6h18M3 12h8M3 18h14"/>'};
 const SRCDATA0={GS_Devis:{cols:['Numéro','Objet','Statut','Date','Montant HT'],rows:DEVIS_OK.concat(DEVIS_ATT),n:566},GS_Entries:{cols:SEED[6].blocks[1].cols,rows:SEED[6].blocks[1].rows,n:142},GS_Gmao_Corr:{cols:SEED[16].blocks[1].cols,rows:SEED[16].blocks[1].rows,n:2360},GS_Gmao_Prev:{cols:['Gamme','O.E.P','Temps réel'],rows:GAM.map((g,i)=>[g,[85,72,34,9,7,5,2,1,1,1][i],[106.49,74.25,60.02,26.42,212.6,27.5,0.5,2,4,7][i]]),n:1651}};
 const SRCDATA=new Proxy({},{get:(_,n)=>{const c=LIVE.colsOf(n),D=(LIVE.DATA[n]||[]),dc=LIVE.SRC[n].date;return{cols:c,rows:D.slice().sort((x,y)=>(y[dc]||0)-(x[dc]||0)).slice(0,200).map(r=>c.map(k=>{const v=r[k];return v instanceof Date?LIVE.fd(v):v==null?'':typeof v==='number'?v.toLocaleString('fr-FR'):v})),n:D.length}}});
 st.src='GS_Devis';
@@ -400,7 +401,7 @@ pages:()=>`<h2>Plan du rapport (${R.pages.length} pages)</h2><div class="plist">
  <div class="row"><button class="btn" data-act="pfirst">＋ au début</button><button class="btn" data-act="plast">＋ à la fin</button></div><div class="hint">Glisser une page pour la déplacer.</div>`,
 insert:()=>`<h2>Insérer un bloc</h2><div class="hint">Le bloc arrive sur la page ${st.page+1}.</div><div><div class="k">Visualiser</div><div class="grid3">${tile('chart','Graphique',TI.chart)}${tile('kpi','KPI',TI.kpi)}${tile('table','Tableau',TI.table)}</div></div>
  <div><div class="k">Contenu</div><div class="grid3">${tile('text','Texte',TI.text)}${tile('image','Image',TI.image)}${tile('com','Commentaire',TI.com)}</div></div>
- <div><div class="k">Blocs rapport</div><div class="grid3">${tile('period','Dates',TI.period)}${tile('plan','Planning',TI.plan)}${tile('sst','Planning SST',TI.sst)}${tile('syno','Synoptique',TI.syno)}</div></div>
+ <div><div class="k">Blocs rapport</div><div class="grid3">${tile('period','Dates',TI.period)}${tile('plan','Planning',TI.plan)}${tile('sst','Planning SST',TI.sst)}${tile('syno','Synoptique',TI.syno)}${tile('conso','Conso',TI.conso)}</div></div>
  <div style="border-top:1px solid var(--line);padding-top:12px"><div class="k">Suggestions</div>${sugg()}</div>`,
 data:()=>`<h2>Données</h2><label class="f">Source principale<select data-set="src">${['GS_Devis','GS_Entries','GS_Gmao_Corr','GS_Gmao_Prev'].map(x=>`<option${x===st.src?' selected':''}>${x}</option>`).join('')}</select></label>
  <div class="row"><button class="btn" data-act="import">⬆ Importer Excel/CSV</button><button class="btn" data-act="reload">↻ Relire</button><button class="btn" data-act="histo">📥 Historique</button></div>
@@ -436,6 +437,7 @@ data:b=>{let h=F('Titre','title',b.title);
  else if(b.type==='table')h+=S('Source de ce bloc','src',b.src,SRCS)+`<div><div class="k">Colonnes (cocher pour afficher)</div>${b.cols.map(c=>`<label class="chk card" style="margin:3px 0;padding:6px 8px"><input type="checkbox" data-col="${esc(c)}" ${(b.hide||[]).includes(c)?'':'checked'}> ⠿ ${esc(c)}</label>`).join('')}</div>`+F('Nombre de lignes max (vide = toutes)','max',b.max||'','number','min="1"')+FILT(b);
  else if(b.type==='text'||b.type==='com')h=`<label class="f">Texte<textarea data-k="html" rows="5">${esc((b.html||'').replace(/<br>/g,'\n'))}</textarea></label><div class="hint">Jetons : {{mois}}, {{periode}}, {{client}}…</div>`;
  else if(b.type==='image')h+=`<label class="btn" style="justify-content:center">Choisir un fichier (logo…)<input type="file" accept="image/*" data-img="1" hidden></label><div class="hint">Ou Ctrl+V d'une image copiée.</div>`;
+ else if(b.type==='conso')h+=consoUI(b);
  else if(b.type==='syno')h+=LIVE.synoFields(b).map(f=>S(...f)).join('')+`<div class="hint">Liens réglés dans Gestion de site › Synoptique.</div>`;
  else if(b.type==='plan'||b.type==='sst')h+=S('Site du planning','site','e',[['e',LIVE.site]])+`<div class="hint">Lu depuis ${b.type==='sst'?'GS_PlanningSst':'GS_Planning'} (SharePoint).</div>`;
  return h},
@@ -471,7 +473,7 @@ const repaint=()=>{const b=cur();if(!b)return render();const el=$(`[data-b="${b.
 /* ---------- actions ---------- */
 function setMode(m){if(st.rs)m='preview';st.mode=m;$$('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));document.body.classList.toggle('preview',m==='preview');if(m==='data')st.menu='data';if(m!=='build')st.sel=null;render()}
 function goPage(i){if(i<0||i>=R.pages.length)return;st.page=i;st.sel=null;render()}
-function newBlock(t){const d={text:{w:500,h:80,html:'Nouveau texte',size:16},image:{w:300,h:200,title:'Image'},com:{w:600,h:120,html:''},kpi:{w:220,h:120,title:'Nouveau KPI',value:'0',src:'GS_Devis'},table:{w:700,h:300,title:'Nouveau tableau',src:'GS_Devis',cols:SRCDATA.GS_Devis.cols.slice(),rows:DEVIS_OK.slice(0,6)},chart:{w:520,h:300,title:'Nouveau graphique',kind:'bar',range:'cumul',x:MOIS,series:[{name:'DI',data:[11,22,17,12,10,4,3,5,19,13,10]}],src:'GS_Gmao_Corr',xcol:'Créé le (mois)'},period:{w:360,h:90},plan:{w:1200,h:520,title:'Planning présence'},sst:{w:1200,h:500,title:'Planning SST'},syno:{w:900,h:420,title:'Synoptique',energy:'',bat:'all',root:''}}[t];const b=Object.assign({id:uid(),type:t},clone(d));b.l=Math.round((1280-b.w)/2/10)*10;b.t=Math.round((720-b.h)/2/10)*10;return b}
+function newBlock(t){const d={text:{w:500,h:80,html:'Nouveau texte',size:16},image:{w:300,h:200,title:'Image'},com:{w:600,h:120,html:''},kpi:{w:220,h:120,title:'Nouveau KPI',value:'0',src:'GS_Devis'},table:{w:700,h:300,title:'Nouveau tableau',src:'GS_Devis',cols:SRCDATA.GS_Devis.cols.slice(),rows:DEVIS_OK.slice(0,6)},chart:{w:520,h:300,title:'Nouveau graphique',kind:'bar',range:'cumul',x:MOIS,series:[{name:'DI',data:[11,22,17,12,10,4,3,5,19,13,10]}],src:'GS_Gmao_Corr',xcol:'Créé le (mois)'},period:{w:360,h:90},plan:{w:1200,h:520,title:'Planning présence'},sst:{w:1200,h:500,title:'Planning SST'},syno:{w:900,h:420,title:'Synoptique',energy:'',bat:'all',root:''},conso:{w:1200,h:460,title:'Consommations',energy:'',meters:[],view:'courbe'}}[t];const b=Object.assign({id:uid(),type:t},clone(d));b.l=Math.round((1280-b.w)/2/10)*10;b.t=Math.round((720-b.h)/2/10)*10;return b}
 function act(a,t){const b=cur(),p=page();
  const P=R.pages;
  switch(a){
@@ -676,6 +678,11 @@ function rulesUI(b){const r=b.rules||[];return`<details${r.length?' open':''}><s
   else if(b.type==='chart'&&b.kind!=='pie')h+=K('Empiler les barres / aires','stack',b.stack)+K('Courbes lissées','smooth',b.smooth)+`<div class="row">${P('Y min','ymin',b.ymin,'number')}${P('Y max','ymax',b.ymax,'number')}</div><div class="row">${P('Axe droit min','y2min',b.y2min,'number')}${P('Axe droit max','y2max',b.y2max,'number')}</div>`+P('Titre axe X','xtitle',b.xtitle)+P('Titre axe droit','y2title',b.y2title);
   return['chart','kpi','table'].includes(b.type)&&b.mode!=='manual'&&b.kind!=='pie'?h+rulesUI(b):h}}
 
+function consoUI(b){const o=LIVE.consoChoices(b),on=new Set(b.meters||[]);
+ const opt=(l,v)=>l.map(([a,t])=>`<option value="${a}"${a===esc(v)?' selected':''}>${t}</option>`).join('');
+ return`<label class="f">Énergie<select data-p="energy">${opt(o.energies,b.energy||'')}</select></label>${Q('Affichage','view',b.view||'courbe',[['courbe','Courbe 12 mois comparée à N-1'],['table','Tableau mois par mois']])}
+ <div><div class="k">Compteurs (cocher pour afficher)</div>${o.meters.map(([id,n])=>`<label class="chk card" style="margin:3px 0;padding:6px 8px"><input type="checkbox" data-meter="${id}" ${[...on].some(x=>esc(x)===id)?'checked':''}> ${n}</label>`).join('')||'<div class="hint">Aucun compteur pour cette énergie.</div>'}</div>`}
+
 /* ---------- menus Données et Rapport ---------- */
 function formatsUI(){const f=(R.formats||{})[st.src]||{};return`<details><summary>Formats des colonnes (dans les tableaux)</summary>${LIVE.colsOf(st.src).map(c=>`<label class="f">${esc(c)}<select data-fmt="${esc(c)}">${[['','Automatique'],['num','Nombre'],['eur','Montant €'],['dur','Durée (heures)'],['pct','Pourcentage'],['date','Date jj/mm/aaaa'],['text','Texte']].map(([a,b])=>`<option value="${a}"${a===(f[c]||'')?' selected':''}>${b}</option>`).join('')}</select></label>`).join('')}</details>`}
 function levelsUI(){return`<details><summary>Niveaux d'une colonne</summary><div class="hint" style="margin:6px 0">Découpe « A, B, C » : le niveau 2 donne B.</div>${(R.levels||[]).map((l,i)=>l.src===st.src?`<div class="card row"><span style="flex:1">${esc(l.col)} (niv. ${l.n})</span><button class="btn ic" data-act="lvldel" data-i="${i}" aria-label="Retirer">✕</button></div>`:'').join('')}<div class="row" style="margin-top:6px"><select id="lvcol" style="flex:1">${LIVE.colsOf(st.src).map(c=>`<option${c==='Localisation'?' selected':''}>${esc(c)}</option>`).join('')}</select><input type="number" id="lvn" value="2" min="1" max="9" style="width:56px" aria-label="Niveau"><button class="btn" data-act="lvladd">Ajouter</button></div></details>`}
@@ -726,6 +733,7 @@ function moveCol(b,c,d){if(!b.cols.includes(c))return toast('Coche la colonne av
 function applyP(b,path,v){
  if(path==='mode'){b.mode=v||undefined;if(v==='manual'&&!b.cells)b.cells=newManual();return}
  if(path==='src'){b.src=v;['cols','hide','colNames','groupBy','groupBy2','sortCol','ruleCol','outCols','rows','cat','val','col','xcol','keys'].forEach(k=>delete b[k]);if(b.type==='chart')b.series=[{name:'Nombre'}];return}
+ if(path==='energy'&&b.type==='conso'){b.energy=v;b.meters=[];return}
  if(path==='kind'){b.kind=v;if(v!=='pie'&&v!=='gauge'&&!b.series)b.series=[{name:'Nombre'}];return}
  setP(b,path,v);
  const m=/^series\.(\d+)\.(\w+)$/.exec(path);if(m){const s=b.series[+m[1]];if(m[2]==='col'){if(v){s.agg=s.agg||'sum';if(/^(Nombre|Série \d+|DI)$/.test(s.name||''))s.name=v}else delete s.agg}if(m[2]==='cmp'){delete s.n1}}}
@@ -741,6 +749,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,b=cur();
  if(!b)return;
  if(d.p!==undefined){if(t.type!=='checkbox'&&t.tagName!=='SELECT')return;snap();applyP(b,d.p,valueOf(t));repaint();renderInsp();return}
  if(d.pcol!==undefined){snap();const hide=new Set(b.hide||[]);if(t.checked){if(!b.cols.includes(d.pcol))b.cols.push(d.pcol);hide.delete(d.pcol)}else hide.add(d.pcol);b.hide=[...hide];repaint();renderInsp();return}
+ if(d.meter!==undefined){snap();const on=new Set(b.meters||[]);if(t.checked)on.add(d.meter);else on.delete(d.meter);b.meters=[...on];repaint();renderInsp();return}
  if(d.name!==undefined){snap();const n=b.colNames||(b.colNames={});if(!t.value||t.value===d.name)delete n[d.name];else n[d.name]=t.value;repaint();return}});
 /* saisie directe dans un tableau libre */
 document.addEventListener('focusout',e=>{const t=e.target,d=t.dataset;if(!d||d.cell===undefined)return;const el=t.closest('.pb');const b=el&&page().blocks.find(x=>x.id===el.dataset.b);if(!b)return;const[i,j]=d.cell.split(',').map(Number),v=t.innerText.replace(/\n+$/,'');if(b.cells[i][j]!==v){snap();b.cells[i][j]=v}});
@@ -838,7 +847,7 @@ body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),
 }
 #printAll{display:none}
 @media print{@page{size:A4 landscape;margin:0}body>*{display:none!important}body>#printAll{display:block!important}#printAll .page{width:100%!important;max-width:none!important;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}html,body{background:#fff!important}}
-.tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}.pb .syno{flex:1;min-height:0;height:100%;overflow:hidden}.pb .syno svg{display:block}body.preview .ch{cursor:pointer}
+.tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}.pb .syno{flex:1;min-height:0;height:100%;overflow:hidden}.pb .syno svg{display:block}.pb .conso{overflow:auto}.pb .conso .tb{font-size:.8em}body.preview .ch{cursor:pointer}
 </style>
 
 </body>
