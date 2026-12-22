@@ -2,7 +2,7 @@
    décroissant), historique des index avec correction et ajout. Écritures ligne par ligne, jamais de suppression. */
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, indexOf, chartConso, linkedOf, lastPeriods, periodOf, prevPeriod, checkIndex } from '../core/meters.js';
+import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, indexOf, chartConso, linkedOf, parentsOf, ancestorsOf, lastPeriods, periodOf, prevPeriod, checkIndex } from '../core/meters.js';
 import { meterIdFor, hn } from '../core/meter-import.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -87,6 +87,18 @@ export async function metersData(ctx) {
     };
   }
 
+  /* Compteurs déplacés sous le général `to` : retirés de leurs anciens généraux (une écriture par ancien général),
+     après l'enregistrement du nouveau lien pour ne jamais laisser un compteur sans général */
+  async function detach(ids, to) {
+    const ok = [], ko = [], nm = (id) => (st.meters.find((o) => o.id === id) || {}).name || id;
+    for (const p of st.meters.filter((o) => o.id !== to && linkedOf(o).some((k) => ids.includes(k)))) {
+      const out = linkedOf(p).filter((k) => ids.includes(k)), rest = linkedOf(p).filter((k) => !ids.includes(k));
+      try { await store.saveMeter(p, rest.length ? { linkedMeters: rest } : { linkedMeters: [], isCalculated: false }); ok.push(`${out.map(nm).join(', ')} retiré de ${p.name}.`); }
+      catch (e) { ko.push(`${out.map(nm).join(', ')} dans ${p.name} (${e.message})`); }
+    }
+    return { ok, ko };
+  }
+
   /* Fiche : infos modifiables + historique des index */
   function card(m, msg = '') {
     const isNew = !m;
@@ -94,8 +106,11 @@ export async function metersData(ctx) {
     const w = store.canWrite(base.clientId);
     const can = isAdmin && w.ok;
     const x = X();
-    const peers = st.meters.filter((o) => o.clientId === base.clientId && o.id !== base.id && o.energyType === base.energyType && !o.isGeneral);
+    const above = ancestorsOf(st.meters, base.id);
+    const peers = st.meters.filter((o) => o.clientId === base.clientId && o.id !== base.id && o.energyType === base.energyType && !above.has(o.id));
     const linked = new Set(linkedOf(base));
+    const takenBy = (id) => parentsOf(st.meters, id).filter((p) => p.id !== base.id);
+    const takenTxt = (id) => { const t = takenBy(id); return t.length ? ` <small class="muted">· ${linked.has(id) ? 'aussi' : 'déjà'} rattaché à ${t.map((p) => esc(p.name)).join(', ')}</small>` : ''; };
     const ps = isNew ? [] : st.readings.filter((r) => r.meterId === base.id).map((r) => r.period).sort().reverse();
     const cur = periodOf(new Date());
     openDrawer(`<h2 style="margin:0 0 4px">${isNew ? 'Nouveau compteur' : esc(base.name)}</h2><p class="muted" style="margin:0 0 14px">${esc(base.clientId)}${isNew ? '' : ` · ${ps.length} relevé(s)`}</p>
@@ -108,7 +123,8 @@ export async function metersData(ctx) {
       <div id="k_genbox" style="${base.isGeneral ? '' : 'display:none;'}margin:4px 0 8px 24px">
         <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="k_calc"${base.isGeneral && base.isCalculated !== false ? ' checked' : ''}${can ? '' : ' disabled'}> Calculé = somme des sous-compteurs (pas de relevé)</label>
         <small class="muted">Sous-compteurs (${ENERGY_LABEL[base.energyType] || base.energyType}) :</small>
-        <div style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px">${peers.length ? peers.map((o) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-ln="${esc(o.id)}"${linked.has(o.id) ? ' checked' : ''}${can ? '' : ' disabled'}> ${esc(o.name)}</label>`).join('') : '<span class="muted" style="font-size:12.5px">Aucun autre compteur de cette énergie.</span>'}</div>
+        <div style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px">${peers.length ? peers.map((o) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-ln="${esc(o.id)}"${linked.has(o.id) ? ' checked' : ''}${can ? '' : ' disabled'}> <span>${esc(o.name)}${o.isGeneral ? ' <span class="tag okk">Général</span>' : ''}${takenTxt(o.id)}</span></label>`).join('') : '<span class="muted" style="font-size:12.5px">Aucun autre compteur de cette énergie.</span>'}</div>
+        ${can && peers.some((o) => !linked.has(o.id) && takenBy(o.id).length) ? '<small class="muted">Cocher un compteur déjà rattaché le déplace sous ce général.</small>' : ''}
       </div>
       ${can ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin:12px 0 4px"><button class="btn pri" id="kSave">${ic('check')}${isNew ? 'Créer le compteur' : 'Enregistrer la fiche'}</button></div>` : `<p class="muted" style="font-size:12px">${esc(isAdmin ? w.why : 'Modification réservée aux administrateurs.')}</p>`}
       ${isNew ? '' : `<h3 style="margin:18px 0 6px">Index</h3>
@@ -127,11 +143,20 @@ export async function metersData(ctx) {
       if (!name) return card(m, 'Erreur : le nom est obligatoire.');
       const dupe = st.meters.find((o) => o.clientId === base.clientId && o.id !== base.id && hn(o.name) === hn(name));
       if (dupe) return card(m, 'Erreur : un compteur porte déjà ce nom sur ce site.');
+      const shown = new Set(peers.map((o) => o.id));
+      const checked = [...D.querySelectorAll('[data-ln]:checked')].map((i) => i.dataset.ln);
+      // Liens non affichés (autre énergie, autre site) : gardés, l'utilisateur ne les a pas vus
+      const kids = g.checked ? [...linkedOf(base).filter((id) => !shown.has(id) || checked.includes(id)), ...checked.filter((id) => !linked.has(id))] : [];
+      const moved = kids.filter((id) => !linked.has(id));
       const patch = { name, energyType: D.querySelector('#k_en').value, unit: D.querySelector('#k_un').value, isDecreasing: D.querySelector('#k_dec').checked, isGeneral: g.checked,
-        isCalculated: g.checked && D.querySelector('#k_calc').checked, linkedMeters: g.checked ? [...D.querySelectorAll('[data-ln]:checked')].map((i) => i.dataset.ln) : [] };
+        isCalculated: g.checked && D.querySelector('#k_calc').checked, linkedMeters: kids };
       if (isNew) patch.id = meterIdFor(base.clientId, name, new Set(st.meters.map((o) => o.id)));
       sv.disabled = true; setSp('load');
-      try { const saved = await store.saveMeter(base, patch); setSp('ok'); toast(isNew ? 'Compteur créé' : 'Fiche enregistrée'); draw(); card(saved, isNew ? 'Compteur créé. Tu peux saisir ses index.' : 'Fiche enregistrée.'); }
+      try { const saved = await store.saveMeter(base, patch);
+        const r = await detach(moved, saved.id);
+        setSp(r.ko.length ? 'err' : 'ok'); toast(isNew ? 'Compteur créé' : 'Fiche enregistrée'); draw();
+        const done = isNew ? 'Compteur créé. Tu peux saisir ses index.' : 'Fiche enregistrée.';
+        card(saved, r.ko.length ? `Erreur : fiche enregistrée, mais ancien rattachement non retiré : ${r.ko.join(' ; ')}. Décoche-le dans la fiche de l'ancien général.` : [done, ...r.ok].join(' ')); }
       catch (e) { setSp('err'); card(m, 'Erreur : ' + e.message); }
     };
     const saveR = async (p, raw) => {

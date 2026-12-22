@@ -68,6 +68,13 @@ export function calcConso(curr, prev, decreasing) {
 /* Conso d'un compteur = index du mois − index du mois précédent (inverse si décroissant) */
 export const meterConso = (X, m, period) => calcConso(indexOf(X, m.id, period), indexOf(X, m.id, prevPeriod(period)), m.isDecreasing);
 export const linkedOf = (m) => (m && m.isGeneral ? [...new Set((m.linkedMeters || []).filter(Boolean))] : []);
+/* Généraux auxquels un compteur est rattaché, et tous les compteurs au-dessus de lui (à ne pas proposer : boucle) */
+export const parentsOf = (meters, id) => meters.filter((m) => m.id !== id && linkedOf(m).includes(id));
+export function ancestorsOf(meters, id) {
+  const up = new Set(), todo = [id];
+  while (todo.length) parentsOf(meters, todo.pop()).forEach((p) => { if (!up.has(p.id)) { up.add(p.id); todo.push(p.id); } });
+  return up;
+}
 export function isCalculated(m) {
   if (!m || !m.isGeneral) return false;
   if (m.isCalculated === true) return true;
