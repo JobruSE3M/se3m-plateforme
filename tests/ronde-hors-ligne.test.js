@@ -137,6 +137,7 @@ describe('Envoi des relevés gardés', () => {
     await a.q.envoyer(); expect(e.lus('a')).toHaveLength(1); expect(e.fake.db.GS_GeneralConsumptions.rows).toHaveLength(0);
     await a.q.envoyer(); await a.q.envoyer();
     expect(e.fake.db.GS_GeneralConsumptions.rows.map((r) => r.fields.ConsumptionValue)).toEqual([10]);
+    expect(e.fake.db.GS_GeneralConsumptions.rows[0].fields.Period).toBe(P); // rangée au mois du relevé, comme GSite
   });
   it('refus de SharePoint : le relevé reste gardé et l\'erreur est affichée', async () => {
     const e = await app(), a = await e.ouvrir(); await ronde(a.c);

@@ -4,8 +4,8 @@ import { consoHtml, consoChoices } from '../src/core/conso-block.js';
 import { synoHost } from '../src/core/syno-block.js';
 
 const meter = (id, name, o = {}) => ({ id, name, clientId: 'S', energyType: 'EAU FROIDE', unit: 'm³', isGeneral: false, linkedMeters: [], ...o });
-// index mensuels : conso = step chaque mois, de sept. 2024 à nov. 2026
-const months = Array.from({ length: 27 }, (_, i) => { const d = new Date(2024, 8 + i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; });
+// index mensuels : conso = step chaque mois, relevés de sept. 2024 à déc. 2026 (le relevé de déc. donne la conso de nov.)
+const months = Array.from({ length: 28 }, (_, i) => { const d = new Date(2024, 8 + i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; });
 const series = (meterId, step) => months.map((period, i) => ({ meterId, period, indexValue: i * step(period) }));
 const flat = (id, v) => months.map((period, i) => ({ meterId: id, period, indexValue: i * v }));
 const data = {
@@ -50,7 +50,7 @@ describe('bloc consommations : dessin', () => {
     const d = { ...data, readings: data.readings.filter((r) => r.period !== '2026-10-01') };
     const h = consoHtml(d, { ...o, view: 'table' });
     expect(cells(h)).toContain('—');
-    expect(cells(h)).toContain('100 *'); // oct. et nov. non calculables
+    expect(cells(h)).toContain('100 *'); // sept. et oct. non calculables
     expect(cells(h)).not.toContain('0 %');
     expect(h).toContain('* total partiel');
   });

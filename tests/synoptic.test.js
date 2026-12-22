@@ -32,6 +32,6 @@ describe('synoptique (4e)', () => {
     expect(T.roots.map((n) => [n.m.id, n.kids.map((k) => k.m.id)])).toEqual([['g', ['a']]]);
     expect(T.loose.map((m) => m.id)).toEqual(['z']);
     const X = energyIndex({ meters, readings: [{ meterId: 'g', period: '2026-01-01', indexValue: 0 }, { meterId: 'g', period: '2026-02-01', indexValue: 100 }, { meterId: 'a', period: '2026-01-01', indexValue: 0 }, { meterId: 'a', period: '2026-02-01', indexValue: 80 }] });
-    expect(balance(X, meters[0], [meters[1]], '2026-02-01', true)).toMatchObject({ own: 100, sum: 80, pct: 80, state: 'under' });
+    expect(balance(X, meters[0], [meters[1]], '2026-01-01', true)).toMatchObject({ own: 100, sum: 80, pct: 80, state: 'under' });
   });
 });

@@ -3,7 +3,7 @@
    même valeur = rien à écrire, valeur changée par quelqu'un d'autre = conflit à trancher, jamais d'écrasement.
    Ligne : { id, site, period, v (texte), base (index SharePoint vu à la saisie), valide, attente, conflit, err }
    Ligne « gen » : général calculé à enregistrer après ses sous-compteurs. */
-import { energyIndex, indexOf, isCalculated, linkedOf, sumLinked } from './meters.js';
+import { energyIndex, indexOf, isCalculated, linkedOf, prevPeriod, sumLinked } from './meters.js';
 
 export const ATTENTE_MAX = 8000; // au-delà, la ronde continue sans attendre la réponse
 export const nombre = (v) => Number(String(v).replace(',', '.'));
@@ -53,7 +53,7 @@ export function createQueue(store) {
       await store.load('generalConsumptions');
       const X = energyIndex({ meters: st.meters, readings: st.readings });
       for (const [k, i] of list) {
-        const m = X.byId.get(i.id), v = m ? sumLinked(X, m, i.period) : null;
+        const m = X.byId.get(i.id), v = m ? sumLinked(X, m, prevPeriod(i.period)) : null; // rangée au mois du relevé, comme GSite
         if (v != null) await store.upsertGeneralConsumption(m, i.period, v);
         poser(k, null);
       }

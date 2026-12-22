@@ -18,18 +18,32 @@ describe('calculs compteurs (repris de GSite)', () => {
     expect(normPeriod('2026-11-01T00:00:00Z')).toBe('2026-11-01');
     expect(readingId('meter_x-1', '2026-11-01')).toBe('reading_meter_x_1_20261101');
   });
-  it('conso = index − précédent, décroissant inversé', () => {
-    expect(meterConso(X, meters[1], '2026-11-01')).toBe(200);
-    expect(meterConso(X, meters[4], '2026-11-01')).toBe(10);
-    expect(meterConso(X, meters[1], '2026-10-01')).toBe(null);
+  it('le relevé du 1/11 moins celui du 1/10 = conso d\'octobre, décroissant inversé', () => {
+    expect(meterConso(X, meters[1], '2026-10-01')).toBe(200);
+    expect(meterConso(X, meters[4], '2026-10-01')).toBe(10);
+  });
+  it('dernier relevé au 1/11 : rien en novembre tant que le relevé du 1/12 manque', () => {
+    expect(meterConso(X, meters[1], '2026-11-01')).toBe(null);
+    expect(energyTotal(X, 'S', 'ELECTRICITE', '2026-11-01')).toBe(null);
+    const Y = energyIndex({ meters, readings: [...readings, R('A', '2026-12-01', 370)] });
+    expect(meterConso(Y, meters[1], '2026-11-01')).toBe(70);
+  });
+  it('passage d\'année : le relevé du 1/01 donne la conso de décembre', () => {
+    const Y = energyIndex({ meters, readings: [R('A', '2026-12-01', 10), R('A', '2027-01-01', 25)] });
+    expect(meterConso(Y, meters[1], '2026-12-01')).toBe(15);
+  });
+  it('conso générale enregistrée au mois du relevé : affichée le mois d\'avant', () => {
+    const Y = energyIndex({ meters, readings: [], generalConsumptions: [{ meterId: 'C', period: '2026-11-01', consumptionValue: 42 }] });
+    expect(chartConso(Y, meters[3], '2026-10-01')).toBe(42);
+    expect(chartConso(Y, meters[3], '2026-11-01')).toBe(null);
   });
   it('général relevé vs calculé, part non sous-comptée', () => {
-    expect(chartConso(X, meters[0], '2026-11-01')).toBe(500);
-    expect(chartConso(X, meters[3], '2026-11-01')).toBe(400);
-    expect(coverage(X, meters[0], '2026-11-01')).toMatchObject({ general: 500, sub: 400, unknown: 100, pct: 80 });
+    expect(chartConso(X, meters[0], '2026-10-01')).toBe(500);
+    expect(chartConso(X, meters[3], '2026-10-01')).toBe(400);
+    expect(coverage(X, meters[0], '2026-10-01')).toMatchObject({ general: 500, sub: 400, unknown: 100, pct: 80 });
   });
-  it('total énergie = généraux + compteurs non rattachés', () => expect(energyTotal(X, 'S', 'ELECTRICITE', '2026-11-01')).toBe(910));
-  it('général calculé : mois incomplet = vide', () => { const Y = energyIndex({ meters, readings: readings.filter((r) => !(r.meterId === 'B' && r.period === '2026-11-01')) }); expect(chartConso(Y, meters[3], '2026-11-01')).toBe(null); });
+  it('total énergie = généraux + compteurs non rattachés', () => expect(energyTotal(X, 'S', 'ELECTRICITE', '2026-10-01')).toBe(910));
+  it('général calculé : mois incomplet = vide', () => { const Y = energyIndex({ meters, readings: readings.filter((r) => !(r.meterId === 'B' && r.period === '2026-11-01')) }); expect(chartConso(Y, meters[3], '2026-10-01')).toBe(null); });
   it('contrôles : incohérent, dérive', () => {
     expect(checkIndex(X, meters[1], '2026-12-01', 250).state).toBe('incoherent');
     const rs = [100, 110, 120, 130, 140].map((v, i) => R('A', `2026-0${i + 1}-01`, v));
@@ -69,11 +83,11 @@ describe('conso (4f)', () => {
   const X = energyIndex({ meters, readings });
   it('delta', () => { expect(delta(110, 100)).toBe(10); expect(delta(5, 0)).toBe(null); expect(delta(null, 3)).toBe(null); });
   it('série N / N-1', () => {
-    const S = series(X, 'S', 'EAU FROIDE', '2026-02-01');
+    const S = series(X, 'S', 'EAU FROIDE', '2026-01-01');
     expect(S).toHaveLength(12);
-    expect(S[11]).toEqual({ p: '2026-02-01', n: 80, n1: 50 });
+    expect(S[11]).toEqual({ p: '2026-01-01', n: 80, n1: 50 });
   });
-  it('dernier mois rempli', () => { expect(lastFilled(X, 'S', 'EAU FROIDE', '2026-12-01')).toBe('2026-02-01'); });
+  it('dernier mois rempli', () => { expect(lastFilled(X, 'S', 'EAU FROIDE', '2026-12-01')).toBe('2026-01-01'); });
 });
 
 describe('fiche compteur (4d) et import (4b) côté store', () => {
@@ -113,8 +127,8 @@ describe('anomalies de conso', () => {
     const X = energyIndex({ meters, readings, generalConsumptions: [] });
     const P = Object.keys(idx);
     const AN = anomalies(X, meters, P);
-    expect([...AN.keys()].sort()).toEqual(['a|2026-04-01', 'a|2026-06-01']);
-    expect(energyTotal(X, 'S', 'EAU FROIDE', '2026-04-01', AN)).toBe(null);
-    expect(energyTotal(X, 'S', 'EAU FROIDE', '2026-05-01', AN)).toBe(10);
+    expect([...AN.keys()].sort()).toEqual(['a|2026-03-01', 'a|2026-05-01']);
+    expect(energyTotal(X, 'S', 'EAU FROIDE', '2026-03-01', AN)).toBe(null);
+    expect(energyTotal(X, 'S', 'EAU FROIDE', '2026-04-01', AN)).toBe(10);
   });
 });

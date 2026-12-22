@@ -11,7 +11,9 @@ import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, indexOf
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const label = (p) => { const [y, m] = p.split('-').map(Number); return `${MOIS[m - 1]} ${y}`; };
-let period = periodOf(new Date());
+/* conso donnée par le relevé affiché : celle du mois d'avant */
+const consoDe = (p) => { const m = MOIS[Number(prevPeriod(p).slice(5, 7)) - 1]; return `Conso ${/^[ao]/.test(m) ? 'd\'' : 'de '}${m}`; };
+let period = periodOf(new Date()); // mois du relevé
 let energy = 'all';
 let step = 0;
 let bat = 'all';
@@ -59,7 +61,7 @@ export async function ronde(ctx) {
       const it = calc ? null : q.lire(m.id, period);
       const v = it ? it.v : saved != null ? String(saved) : '';
       const chk = calc ? null : checkIndex(X, m, period, v === '' ? null : nombre(v));
-      const conso = calc ? sumLinked(X, m, period) : chk && chk.conso;
+      const conso = calc ? sumLinked(X, m, prevPeriod(period)) : chk && chk.conso;
       return { m, depth, calc, prev, saved, v, chk, conso, dirty: !!it, garde: !!(it && it.valide) };
     };
     const rows = list.map(row);
@@ -124,7 +126,7 @@ export async function ronde(ctx) {
       el.innerHTML = head + `<div class="card ronde-step">
         <small class="muted">${esc(ENERGY_LABEL[r.m.energyType] || r.m.energyType)} · ${step + 1} / ${list.length}${r.m.isGeneral ? ' · Général' : ''}</small>
         <h2 style="margin:4px 0 12px">${esc(r.m.name)}</h2>
-        <div class="row2"><div><small class="muted">Index précédent</small><b style="display:block;font-size:20px">${r.prev == null ? '—' : nf(r.prev)}</b></div><div><small class="muted">Conso</small><b style="display:block;font-size:20px">${r.conso == null ? '—' : nf(r.conso) + ' ' + esc(r.m.unit)}</b></div></div>
+        <div class="row2"><div><small class="muted">Index précédent</small><b style="display:block;font-size:20px">${r.prev == null ? '—' : nf(r.prev)}</b></div><div><small class="muted">${esc(consoDe(period))}</small><b style="display:block;font-size:20px">${r.conso == null ? '—' : nf(r.conso) + ' ' + esc(r.m.unit)}</b></div></div>
         <input id="rIn" inputmode="decimal" placeholder="Nouvel index (${esc(r.m.unit)})" value="${esc(r.v)}" ${ro ? 'disabled' : ''} style="width:100%;font-size:22px;min-height:56px;margin:14px 0 8px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--surf);color:var(--ink)">
         <div style="min-height:28px">${tagOf(r)}</div>
         ${r.chk && r.chk.state === 'incoherent' && !r.garde && !okBad.has(r.m.id) ? '<label class="muted" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="rOk"> Je confirme (remise à zéro ou changement de compteur)</label>' : ''}
@@ -133,7 +135,7 @@ export async function ronde(ctx) {
       wire(M, list);
       return;
     }
-    el.innerHTML = head + `<div class="card" style="padding:0"><div style="overflow:auto"><table><thead><tr><th>Compteur</th><th>Énergie</th><th class="num">Index ${esc(label(prevPeriod(period)))}</th><th class="num">Index ${esc(label(period))}</th><th class="num">Conso</th><th>État</th></tr></thead><tbody>
+    el.innerHTML = head + `<div class="card" style="padding:0"><div style="overflow:auto"><table><thead><tr><th>Compteur</th><th>Énergie</th><th class="num">Index ${esc(label(prevPeriod(period)))}</th><th class="num">Index ${esc(label(period))}</th><th class="num">${esc(consoDe(period))}</th><th>État</th></tr></thead><tbody>
       ${M.rows.map((r) => `<tr class="${r.dirty ? 'new' : ''}${r.chk && r.chk.state === 'incoherent' && !r.garde && !okBad.has(r.m.id) ? ' bad' : ''}"><td style="padding-left:${12 + r.depth * 20}px">${r.depth ? '└ ' : ''}${r.m.isGeneral ? '<b>' : ''}${esc(r.m.name)}${r.m.isGeneral ? '</b>' : ''}</td><td>${esc(ENERGY_LABEL[r.m.energyType] || r.m.energyType)}</td>
         <td class="num">${r.prev == null ? '—' : nf(r.prev)}</td>
         <td class="num">${r.calc ? '<span class="muted">Σ sous-compteurs</span>' : `<input data-m="${esc(r.m.id)}" inputmode="decimal" value="${esc(r.v)}" ${ro ? 'disabled' : ''} style="width:130px;text-align:right;min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--surf);color:var(--ink);font:inherit">`}</td>

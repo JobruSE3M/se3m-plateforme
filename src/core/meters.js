@@ -2,7 +2,10 @@
    pour que les deux outils restent compatibles.
    GS_Meters : Title (id), ClientId (= nom du site), Name, EnergyType, Unit, IsGeneral, IsDecreasing, IsCalculated, LinkedMeters (JSON)
    GS_Readings : Title, MeterId, Period (1er du mois), IndexValue, UserId — un index par compteur et par mois
-   GS_GeneralConsumptions : Title, MeterId, ClientId, Period, ConsumptionValue */
+   GS_GeneralConsumptions : Title, MeterId, ClientId, Period, ConsumptionValue
+   Enregistrement : index et consos de généraux sont rangés au mois du RELEVÉ (comme GSite).
+   Affichage (règle de Joe, 22/12/2026) : une conso est rangée au mois CONSOMMÉ. Relevé du 1/11 − relevé du 1/10 = octobre.
+   Dans toutes les fonctions de conso ci-dessous, `period` est donc le mois consommé ; le relevé qui le ferme est le mois suivant. */
 export const ENERGY_TYPES = ['ELECTRICITE', 'GAZ', 'CHALEUR/FROID', 'EAU FROIDE', 'EAU INCENDIE', 'ECS', 'FIOUL/GNR'];
 /* Couleur par fluide (demande Joe 10/12) : élec jaune, eau froide / ECS bleu */
 export const ENERGY_COLOR = { ELECTRICITE: '#E3B505', GAZ: '#E67E22', 'CHALEUR/FROID': '#C0392B', 'EAU FROIDE': '#2E6FE8', ECS: '#4AA3D8', 'EAU INCENDIE': '#B03A2E', 'FIOUL/GNR': '#6B5B4B' };
@@ -51,6 +54,7 @@ export function addMonths(period, n) {
   return periodOf(d);
 }
 export const prevPeriod = (p) => addMonths(p, -1);
+export const nextPeriod = (p) => addMonths(p, 1);
 export const lastPeriods = (end, n) => Array.from({ length: n }, (_, i) => addMonths(end, i - n + 1));
 
 /* ---------- index de calcul ---------- */
@@ -65,8 +69,8 @@ export function calcConso(curr, prev, decreasing) {
   if (curr == null || prev == null || isNaN(curr) || isNaN(prev)) return null;
   return Math.round((decreasing ? prev - curr : curr - prev) * 100) / 100;
 }
-/* Conso d'un compteur = index du mois − index du mois précédent (inverse si décroissant) */
-export const meterConso = (X, m, period) => calcConso(indexOf(X, m.id, period), indexOf(X, m.id, prevPeriod(period)), m.isDecreasing);
+/* Conso d'un mois = index relevé au début du mois suivant − index relevé au début du mois (inverse si décroissant) */
+export const meterConso = (X, m, period) => calcConso(indexOf(X, m.id, nextPeriod(period)), indexOf(X, m.id, period), m.isDecreasing);
 export const linkedOf = (m) => (m && m.isGeneral ? [...new Set((m.linkedMeters || []).filter(Boolean))] : []);
 /* Généraux auxquels un compteur est rattaché, et tous les compteurs au-dessus de lui (à ne pas proposer : boucle) */
 export const parentsOf = (meters, id) => meters.filter((m) => m.id !== id && linkedOf(m).includes(id));
@@ -89,7 +93,7 @@ export function sumLinked(X, m, period) {
 }
 /* Conso « affichée » d'un compteur : conso générale stockée > calculée (Σ liés) > index */
 export function chartConso(X, m, period) {
-  if (m.isGeneral) { const g = X.G.get(m.id + '|' + period); if (g && !isNaN(g.consumptionValue)) return Math.round(g.consumptionValue * 100) / 100; }
+  if (m.isGeneral) { const g = X.G.get(m.id + '|' + nextPeriod(period)); if (g && !isNaN(g.consumptionValue)) return Math.round(g.consumptionValue * 100) / 100; }
   if (isCalculated(m)) return sumLinked(X, m, period);
   return meterConso(X, m, period);
 }
@@ -137,7 +141,7 @@ export function anomalies(X, list, periods, factor = 5) {
   return out;
 }
 
-/* ---------- contrôles de saisie ---------- */
+/* ---------- contrôles de saisie (`period` = mois du relevé) ---------- */
 export const DRIFT_FACTOR = 2;
 export function checkIndex(X, m, period, value, factor = DRIFT_FACTOR) {
   if (value == null || value === '' || isNaN(value)) return null;
@@ -145,7 +149,7 @@ export function checkIndex(X, m, period, value, factor = DRIFT_FACTOR) {
   if (prev == null) return { state: 'first', conso: null };
   const conso = calcConso(Number(value), prev, m.isDecreasing);
   if (conso < 0) return { state: 'incoherent', conso, prev };
-  const hist = lastPeriods(prevPeriod(period), 12).map((p) => meterConso(X, m, p)).filter((c) => c != null && c >= 0);
+  const hist = lastPeriods(addMonths(period, -2), 12).map((p) => meterConso(X, m, p)).filter((c) => c != null && c >= 0);
   if (hist.length >= 3) {
     const avg = hist.reduce((a, b) => a + b, 0) / hist.length;
     if (avg > 0 && conso > factor * avg) return { state: 'drift', conso, prev, avg: Math.round(avg * 100) / 100 };

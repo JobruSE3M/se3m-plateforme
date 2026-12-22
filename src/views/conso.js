@@ -1,6 +1,7 @@
 /* Gestion de site › Consommations (lot 4f) : par énergie, 3 indicateurs, barres N (12 mois) + ligne N-1 en pointillés,
    tableau par compteur du mois choisi. Lecture seule : les chiffres viennent des relevés (GS_Readings) et des
-   consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite. */
+   consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite,
+   mais rangés au mois consommé (relevé du 1/11 = conso d'octobre) alors que GSite les range au mois du relevé. */
 import { esc, nf } from '../ui/dom.js';
 import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, missingMeters, anomalies, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
 
@@ -101,7 +102,7 @@ export async function conso(ctx) {
       <div style="flex-basis:100%;display:flex;gap:6px;overflow:auto">${ens.map((e) => `<button class="btn${e === energy ? ' pri' : ' ghost'}" data-en="${esc(e)}"><span style="width:9px;height:9px;border-radius:50%;background:${ENERGY_COLOR[e] || 'var(--muted)'};display:inline-block"></span>${esc(ENERGY_LABEL[e] || e)}</button>`).join('')}</div>
     </div>
     ${anList.length ? `<div class="card" style="margin-top:14px;border-left:3px solid var(--warn, #c98a00)"><b>${anList.length} conso${anList.length > 1 ? 's' : ''} incohérente${anList.length > 1 ? 's' : ''} écartée${anList.length > 1 ? 's' : ''} des totaux</b>
-      <div class="muted" style="font-size:12.5px;margin:4px 0 6px">Index qui recule ou saut &gt; 5 × la conso habituelle (souvent une ligne décalée à l'import). Corrige l'index dans Données › Historique › Compteurs.</div>
+      <div class="muted" style="font-size:12.5px;margin:4px 0 6px">Index qui recule ou saut &gt; 5 × la conso habituelle (souvent une ligne décalée à l'import). La conso d'octobre vient des relevés d'octobre et de novembre : corrige l'index dans Données › Historique › Compteurs.</div>
       <div style="font-size:12.5px;display:grid;gap:2px">${anList.slice(0, 8).map((a) => `<div>${MC[mo(a.p)]} ${a.p.slice(0, 4)} · ${esc(a.m.name)} : <b>${nf(a.c)} ${esc(unit)}</b>${a.kind === 'neg' ? ' (index en baisse)' : ` (habituel ≈ ${nf(a.med)})`}</div>`).join('')}${anList.length > 8 ? `<div class="muted">… et ${anList.length - 8} autre(s)</div>` : ''}</div></div>` : ''}
     <div class="grid g3" style="margin-top:14px">
       <div class="card kpi"><small>${ML[mo(end)]} ${end.slice(0, 4)}</small><b>${fmt(last.n)}</b><span class="v">${partiel.length ? `<span class="muted">Total partiel, sans relevé : ${esc(partiel.slice(0, 3).map((m) => m.name).join(', '))}${partiel.length > 3 ? ` et ${partiel.length - 3} autre(s)` : ''}</span>` : last.n1 != null && !n1Ok(last) ? '<span class="muted">N-1 incomplet</span>' : `${varTag(delta(last.n, last.n1))} <span class="muted">vs ${ML[mo(end)]} ${Number(end.slice(0, 4)) - 1}</span>`}</span></div>

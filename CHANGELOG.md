@@ -82,6 +82,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-11 : application installable sur iPhone et Android : manifeste, icônes SE3M, theme-color (f7e3cf0).
 - 2026-12-11 : données à jour sans F5 : relecture en fond toutes les 5 min et au retour sur l'onglet (3681565).
 - 2026-12-11 : consommations et synoptique : couleur par fluide (b23b300, 5da335d).
+- 2026-12-22 : consommations rangées au mois consommé : le relevé du 1/11 donne la conso d'octobre (écrans, synoptique, ronde, fiche compteur, blocs de rapport). Index et données enregistrées inchangés ; GSite garde l'ancien rangement.
 - 2026-12-12 : identifiants SharePoint mémorisés, listes de l'accueil lues en parallèle (2c13daf).
 - 2026-12-11 : bouton Vue RS / admin fixe au-dessus du nom (e539d79).
 - 2026-12-11 : enregistrement ouvert à tous les sites (6a40e65).

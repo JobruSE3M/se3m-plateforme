@@ -9,7 +9,7 @@ const data = {
   meters: [meter('g', 'G', ['a', 'b']), meter('a', 'A'), meter('b', 'B', ['c', 'd']), meter('c', 'C'), meter('d', 'D'), meter('z', 'Z')],
   readings, generalConsumptions: [],
 };
-const o = { site: 'S', energy: 'EAU FROIDE', bat: 'all', root: '', period: '2026-11-01' };
+const o = { site: 'S', energy: 'EAU FROIDE', bat: 'all', root: '', period: '2026-10-01' };
 const EMPTY = 'Aucun lien entre compteurs';
 
 describe('bloc synoptique : dessin', () => {
