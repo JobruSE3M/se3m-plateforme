@@ -63,7 +63,7 @@ select,input[type=text],input[type=number],input[type=date]{font-size:12px;paddi
 .prow.on{background:var(--chip);border-color:var(--line)}
 .prow i{width:44px;height:25px;border-radius:3px;background:#fff;border:1px solid var(--line);flex:none;position:relative}
 .prow i::after{content:"";position:absolute;left:4px;right:4px;bottom:4px;height:8px;background:var(--acc);opacity:.7;border-radius:1px}
-main{flex:999 1 520px;display:flex;flex-direction:column;align-items:center;gap:10px}
+main{flex:999 1 300px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .ptitle{font-size:12px;color:var(--mut)}
 .page{width:100%;max-width:840px;aspect-ratio:16/9;background:#fff;color:#1c2430;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.14);padding:clamp(12px,2.6vw,26px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto 1fr auto;gap:clamp(6px,1.4vw,14px);position:relative}
 .page h3{grid-column:span 3;margin:0;font-size:clamp(13px,2vw,20px)}
@@ -161,6 +161,7 @@ addEventListener('message',e=>{if(e.data&&e.data.se3mTheme)set(e.data.se3mTheme)
 <script>if(window.self!==window.top)document.documentElement.classList.add('embed')</script>
 <style>.body{position:relative}#inspT{font-size:12px}
 body.noinsp .insp{display:none}body.nomenu .menu{display:none}
+@media(min-width:901px) and (max-width:1250px){.menu{width:232px}.insp{width:268px}}  /* menu + réglages ouverts ensemble : tiennent sur une ligne (sinon les réglages passaient sous le menu) */
 .pbar{display:flex;align-items:center;gap:6px;width:min(100%,calc((100vh - 170px)*16/9))}.pbar .ptitle{flex:1}.pbar .btn{min-height:28px;padding:4px 10px;font-size:12px}
 body.preview #menuT,body.preview #inspT{display:none}
 .pstrip{width:min(100%,calc((100vh - 390px)*16/9));padding:10px 12px;display:flex;flex-direction:column;gap:8px}

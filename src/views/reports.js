@@ -1,7 +1,8 @@
 /* Reporting › Rapports (lot 5) : rapports du site (GS_StudioConfigs) + propositions automatiques par site et bâtiment
    (RM + RE). « Ouvrir » ou « Créer » ouvre l'éditeur (studio intégré). Rien n'est écrit ici : la création se fait
-   dans l'éditeur, au clic sur Enregistrer. */
-import { esc } from '../ui/dom.js';
+   dans l'éditeur, au clic sur Enregistrer. Seule écriture ici : « Supprimer » (administrateur, après confirmation) retire
+   un rapport enregistré de GS_StudioConfigs, avec ses éventuels morceaux « nom§2 », « nom§3 »… */
+import { esc, toast } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { proposeReports, buildingsOf } from '../core/reports.js';
 
@@ -12,13 +13,15 @@ export async function reports(ctx) {
   el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div></div>';
   setSp('load');
   try {
-    if (!cache) cache = graph.items('GS_StudioConfigs', { select: ['Title', 'Modified'] }).then((it) => it.map((i) => ({ t: i.fields.Title || '', m: i.fields.Modified || '' })).filter((c) => c.t && !c.t.includes('§')).sort((a, b) => a.t.localeCompare(b.t)));
-    const [configs] = await Promise.all([cache, store.load('meters').catch(() => []), store.load('entries').catch(() => [])]);
+    if (!cache) cache = graph.items('GS_StudioConfigs', { select: ['Title', 'Modified'] }).then((it) => it.map((i) => ({ id: i.id, t: i.fields.Title || '', m: i.fields.Modified || '' })).filter((c) => c.t));
+    const [rows] = await Promise.all([cache, store.load('meters').catch(() => []), store.load('entries').catch(() => [])]);
+    const configs = rows.filter((c) => !c.t.includes('§')).sort((a, b) => a.t.localeCompare(b.t));
     setSp('ok');
     if (!isCurrent()) return;
     const bats = buildingsOf(st.site, st.meters || [], st.entries || []);
     const { list, others } = proposeReports(st.site, configs.map((c) => c.t), bats);
     const ro = store.role === 'rs' || store.role === 'ra';
+    const canDel = store.role === 'admin';  /* l'éditeur refuse déjà la suppression aux autres rôles */
     const open = (o) => { st.repOpen = o; go('rep', 'edit'); };
     const mod = new Map(configs.map((c) => [c.t, c.m]));
     const all = [...list, ...others.map((n) => ({ type: '', label: '', bat: null, name: n, exists: true }))];
@@ -27,7 +30,7 @@ export async function reports(ctx) {
     const th = `<div class="th">${TH.map((x) => `<i style="left:${x[0]}%;top:${x[1]}%;width:${x[2]}%;height:${x[3]}%;background:${x[4]};opacity:.75"></i>`).join('')}</div>`;
     const card = (p) => `<div class="card rep tile${p.exists ? '' : ' todo'}" ${p.exists ? `data-open="${esc(p.name)}"` : ro ? '' : `data-new="${esc(p.name)}" data-from="${esc(p.from || '')}" data-loc="${esc(p.type === 'RM' && p.bat ? p.bat : '')}"`} tabindex="0">${th}
       <b>${esc(p.name)}</b><small>${esc(shortName)}${p.type ? ` · ${p.type === 'RM' ? 'Rapport mensuel' : 'Rapport énergétique'}` : ''}${p.bat ? ` · bâtiment ${esc(p.bat)}` : ''}</small>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small>`}</div></div>`;
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${p.exists ? `<span class="tag okk">Enregistré</span><small class="muted">${mod.get(p.name) ? 'modifié le ' + fr(mod.get(p.name)) : ''}</small>${canDel ? `<span class="sp"></span><button class="btn" data-del="${esc(p.name)}" title="Supprimer ce rapport de SharePoint">Supprimer</button>` : ''}` : `<span class="tag wip">À créer</span><small class="muted">${p.from ? 'copie de « ' + esc(p.from) + ' »' : 'rapport vide'}</small>`}</div></div>`;
     const shortName = st.site.replace(/\s*-\s*(\d{3,6})\s*$/, ' · $1');
     let seg = st.repSeg || 'all';
     const draw = () => {
@@ -36,6 +39,18 @@ export async function reports(ctx) {
         ${L.length ? `<div class="grid g3">${L.map(card).join('')}</div>` : '<div class="card empty"><b>Aucun rapport ici</b></div>'}
         <p class="muted" style="font-size:12px;margin-top:12px">« À créer » : proposé automatiquement (RM et RE pour le site et chaque bâtiment${bats.length ? ' : ' + bats.map(esc).join(', ') : ''}). Clique pour l'ouvrir dans l'éditeur, en copie du rapport du site filtrée sur le bâtiment ; il n'est créé qu'à l'enregistrement.</p>`;
       el.querySelectorAll('[data-seg]').forEach((b) => (b.onclick = () => { seg = st.repSeg = b.dataset.seg; draw(); }));
+      el.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (e) => {
+        e.stopPropagation();
+        const name = b.dataset.del;
+        if (!confirm(`Supprimer définitivement le rapport « ${name} » de SharePoint ?\nCette action est irréversible.`)) return;
+        b.disabled = true;
+        try {
+          const ids = rows.filter((c) => c.t === name || c.t.startsWith(name + '§')).map((c) => c.id);
+          for (const id of ids) await graph.deleteItem('GS_StudioConfigs', id, { confirmed: true });
+          cache = null; toast('Rapport supprimé');
+          reports(ctx);
+        } catch (err) { b.disabled = false; cache = null; toast('Non supprimé : ' + err.message); }
+      }));
       el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => open({ cfg: b.dataset.open })));
       el.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { cache = null; open({ new: b.dataset.new, from: b.dataset.from, loc: b.dataset.loc }); }));
       el.querySelectorAll('.rep[tabindex]').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter') b.click(); }));
