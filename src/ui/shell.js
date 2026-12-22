@@ -161,12 +161,20 @@ export function createShell({ store, views, demo, onLogout }) {
     d.classList.add('open');
     d.querySelector('[data-close]').onclick = closeDrawer;
   }
+  /* Une page quittée (enregistrement qui finit après coup) ne rouvre pas le panneau et ne remplace pas la fiche de la nouvelle
+     page ; panneau fermé : son contenu est posé sans l'ouvrir, la page y branche ses boutons juste après */
+  function drawerFrom(n, html) {
+    if (n === seq) return openDrawer(html);
+    const d = $('#drawer');
+    if (!d.classList.contains('open')) d.innerHTML = html;
+  }
   function closeDrawer() { $('#drawer').classList.remove('open'); }
 
   /* ---------- rendu ---------- */
   let seq = 0;
   function render() {
     if (!can(store.role, route(), store.rights)) { cur = { app: 'home', v: 'dash' }; }
+    closeDrawer(); // page ou site changé : la fiche ouverte ne correspond plus à l'écran
     applyRole();
     renderMenus();
     const { a, v } = viewMeta(cur.app, cur.v);
@@ -177,7 +185,7 @@ export function createShell({ store, views, demo, onLogout }) {
     el.className = 'view';
     const fn = views[route()] || views.placeholder;
     const my = ++seq;
-    const ctx = { store, st, el, route: route(), meta: v, go, toast, openDrawer, setSp, isCurrent: () => my === seq };
+    const ctx = { store, st, el, route: route(), meta: v, go, toast, openDrawer: (html) => drawerFrom(my, html), setSp, isCurrent: () => my === seq };
     Promise.resolve(fn(ctx)).catch((e) => {
       if (my !== seq) return;
       el.innerHTML = `<div class="msg err">${ic('alert')}<div><b>Lecture impossible.</b> ${esc(e.message)}<br>Vérifie ta connexion puis recharge la page. Si le problème reste, envoie ce message à Joe.</div></div>`;
