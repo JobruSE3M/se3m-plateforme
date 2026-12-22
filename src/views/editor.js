@@ -10,7 +10,7 @@ export function editor(ctx) {
   const o = st.repOpen || {};
   const q = new URLSearchParams();
   if (o.cfg) q.set('cfg', o.cfg);
-  if (o.new) { q.set('new', o.new); if (o.from) q.set('from', o.from); if (o.loc) q.set('loc', o.loc); }
+  if (o.new) { q.set('new', o.new); if (o.from) q.set('from', o.from); if (o.loc) q.set('loc', o.loc); if (o.tpl) q.set('tpl', o.tpl); }
   st.repOpen = null;
   resetReports();
   el.className = 'view flush';

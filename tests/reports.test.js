@@ -15,3 +15,23 @@ describe('lot 5 : propositions de rapports', () => {
     expect(others).toEqual(['ESSEC – vieux test']);
   });
 });
+
+import { freeName, nameError, renamePlan } from '../src/core/reports.js';
+describe('nouveau rapport et renommage', () => {
+  it('freeName : le nom libre, sinon (2), (3)…', () => {
+    expect(freeName('X – Rapport mensuel', ['Autre'])).toBe('X – Rapport mensuel');
+    expect(freeName('X – Rapport mensuel', ['x – rapport mensuel'])).toBe('X – Rapport mensuel (2)');
+    expect(freeName('X – RM', ['X – RM', 'X – RM (2)'])).toBe('X – RM (3)');
+  });
+  it('nameError : vide, réservé, déjà pris ; le nom actuel (même casse changée) reste permis', () => {
+    expect(nameError('  ', 'A', [])).toMatch(/vide/);
+    expect(nameError('A§2', 'A', [])).toMatch(/réservés/);
+    expect(nameError('B', 'A', ['A', 'b'])).toMatch(/déjà/);
+    expect(nameError('a', 'A', ['A', 'B'])).toBe('');
+    expect(nameError('C', 'A', ['A', 'B'])).toBe('');
+  });
+  it('renamePlan : le rapport et ses morceaux, pas les autres', () => {
+    const rows = [{ id: 1, t: 'A' }, { id: 2, t: 'A§2' }, { id: 3, t: 'AB' }, { id: 4, t: 'tpl§A' }];
+    expect(renamePlan(rows, 'A', 'Z')).toEqual([{ id: 1, from: 'A', to: 'Z' }, { id: 2, from: 'A§2', to: 'Z§2' }]);
+  });
+});

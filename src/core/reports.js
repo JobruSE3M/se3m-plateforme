@@ -47,3 +47,23 @@ export function proposeReports(site, configs = [], buildings = []) {
   const others = mine.filter((c) => !used.has(c));
   return { list: out, others };
 }
+
+/* Nouveau rapport : « base », sinon « base (2) », « base (3) »… (jamais un nom déjà pris) */
+export function freeName(base, taken = []) {
+  const t = new Set(taken.map(hn));
+  if (!t.has(hn(base))) return base;
+  for (let i = 2; ; i++) { const n = `${base} (${i})`; if (!t.has(hn(n))) return n; }
+}
+/* Renommage : message d'erreur (vide si le nom convient). « § » sert aux morceaux d'un gros rapport, « | » aux commentaires. */
+export function nameError(name, old, taken = []) {
+  const n = String(name || '').trim();
+  if (!n) return 'Le nom est vide.';
+  if (/[§|]/.test(n)) return 'Les caractères « § » et « | » sont réservés.';
+  if (n.length > 200) return 'Nom trop long (200 caractères au plus).';
+  if (hn(n) !== hn(old) && taken.some((t) => hn(t) === hn(n))) return 'Un rapport porte déjà ce nom.';
+  return '';
+}
+/* Lignes de GS_StudioConfigs à renommer : le rapport et ses morceaux « nom§2 », « nom§3 »… */
+export function renamePlan(rows, oldName, newName) {
+  return rows.filter((c) => c.t === oldName || c.t.startsWith(oldName + '§')).map((c) => ({ id: c.id, from: c.t, to: newName + c.t.slice(oldName.length) }));
+}

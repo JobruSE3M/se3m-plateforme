@@ -346,7 +346,8 @@
 
   /* ---------- configs ---------- */
   const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
-  async function loadCfg() { if (SNAP) return SNAP.R; if (!q.get('cfg')) return null; try { return await API('configs/' + encodeURIComponent(q.get('cfg'))); } catch (e) { return null; } }
+  /* ouverture : le rapport demandé (cfg) ; nouveau rapport : copie du rapport « from » s'il est demandé (modèle du site), sinon null → modèle de base */
+  async function loadCfg() { if (SNAP) return SNAP.R; const n = q.get('cfg') || (q.get('new') && q.get('from')); if (!n) return null; try { return await API('configs/' + encodeURIComponent(n)); } catch (e) { return null; } }
   const saveCfg = (R) => API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
   const deleteCfg = () => API('configs/' + encodeURIComponent(cfgName), { method: 'DELETE' });
   const configs = () => API('configs').catch(() => []);
@@ -360,5 +361,5 @@
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
     return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { syno, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '' };
+  window.LIVE = { syno, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
 })();

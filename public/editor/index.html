@@ -290,6 +290,17 @@ const TNAME={text:'Zone de texte',image:'Image',table:'Tableau',chart:'Graphique
 let R,st={menu:'insert',page:2,sel:null,tab:'data',mode:'build',per:'prev',footer:true,clip:null,dirty:false};
 const LS='studio-maquette-v3';
 function seed(){R={client:LIVE.shortSite||'Client',pages:clone(SEED)};SPEC(R);R.pages.forEach(p=>p.blocks.forEach(b=>b.id=uid()))}
+/* modèle de base du Rapport énergétique (RE) : utilisé par « Nouveau RE » quand le site n'a pas encore de RE à copier */
+function seedRE(){seed();
+ const by=re=>R.pages.find(p=>re.test(p.title));
+ const pick=(re,t)=>{const p=by(re);if(!p)return null;const c=clone(p);c.title=t;const h=c.blocks.find(b=>b.type==='text'&&b.head);if(h)h.html=t;return c};
+ const cover={title:'Rapport énergétique {{client}} – {{mois}}',blocks:[{type:'text',l:140,t:250,w:1000,h:150,html:'Rapport énergétique {{client}} – {{mois}}',size:40,align:'center',head:true},{type:'image',l:455,t:40,w:370,h:220,title:'Logo client'}]};
+ const som={title:'Sommaire',blocks:[H('Sommaire'),{type:'text',l:80,t:100,w:1100,h:500,html:'1. Faits marquants à impact énergétique<br>2. Interventions correctives<br>3. Suivi du préventif<br>4. Consommations et synoptique<br>5. Analyse et préconisations',size:20,lh:2}]};
+ const fm={title:'1. Faits marquants à impact énergétique',blocks:[H('1. Faits marquants à impact énergétique'),{type:'table',l:40,t:80,w:1200,h:470,title:'Faits marquants à impact énergétique',src:'GS_Entries',where:['Impact énergétique = Oui'],cols:['Date','Localisation','Type','Opérations','Actions','Impact énergétique'],rows:[]},COM(40,560,1200,130)]};
+ const conso={title:'4. Consommations et synoptique',blocks:[H('4. Consommations et synoptique'),{type:'text',card:true,l:40,t:90,w:1200,h:90,size:14,html:'Insère ici le bloc Synoptique (Insérer › Synoptique) ou les graphiques de consommation du mois, puis commente-les ci-dessous.'},COM(40,200,1200,400)]};
+ const ana={title:'5. Analyse et préconisations',blocks:[H('5. Analyse et préconisations'),COM(40,90,1200,560)]};
+ R.pages=[cover,som,fm,pick(/^8\.1/,'2. Interventions correctives par catégorie'),pick(/^9\.1/,'3. Suivi du préventif'),conso,ana].filter(Boolean);
+ R.pages.forEach(p=>p.blocks.forEach(b=>b.id=uid()))}
 const HIST=[],FUT=[];
 let CFGS=[];
 const FP=b=>{const p=R.pages.find(pg=>pg.blocks.includes(b));return (p&&p.filters)||[]};
@@ -791,9 +802,10 @@ async function boot(){
  $('#perLbl').textContent=PER[st.per][0]+' · '+PER[st.per][2];
  const [sp,cfg]=await Promise.all([LIVE.status(),LIVE.loadCfg(),LIVE.load(),LIVE.configs().then(c=>CFGS=c)]);
  $('#spWho').textContent=sp.connected?`Connecté : ${sp.user} (${sp.role})`:'Non connecté';$('[data-pop=spPop] .dot').style.background=sp.connected?'':'var(--dng)';
- if(cfg&&Array.isArray(cfg.pages)&&cfg.pages.every(p=>Array.isArray(p.blocks)&&p.blocks.every(b=>'l' in b))){R=cfg;if(cfg.per&&PER[cfg.per])st.per=cfg.per}
- else{seed();if(cfg)toast('Ancienne config du studio : rapport repris du modèle SE3M. Enregistrer remplacera l\'ancienne.');
-  if(LIVE.loc)R.pages.forEach(p=>p.blocks.forEach(b=>{if(b.src==='GS_Entries'||b.src==='GS_Gmao_Corr'||b.src==='GS_Gmao_Prev')b.where=(b.where||[]).concat('Localisation ~ '+LIVE.loc)}));
+ const applyLoc=()=>{if(LIVE.loc)R.pages.forEach(p=>p.blocks.forEach(b=>{if(b.src==='GS_Entries'||b.src==='GS_Gmao_Corr'||b.src==='GS_Gmao_Prev')b.where=(b.where||[]).concat('Localisation ~ '+LIVE.loc)}))};
+ if(cfg&&Array.isArray(cfg.pages)&&cfg.pages.every(p=>Array.isArray(p.blocks)&&p.blocks.every(b=>'l' in b))){R=cfg;if(cfg.per&&PER[cfg.per])st.per=cfg.per;if(LIVE.isNew){R.pages.forEach(p=>p.blocks.forEach(b=>{b.id=uid()}));applyLoc();dirty()}}
+ else{if(LIVE.tpl==='RE'&&!cfg)seedRE();else seed();if(cfg&&!LIVE.isNew)toast('Ancienne config du studio : rapport repris du modèle SE3M. Enregistrer remplacera l\'ancienne.');
+  applyLoc();
   if(LIVE.isNew)dirty()}
  R.pages.forEach(p=>p.blocks.forEach(b=>{if(!b.id)b.id=uid()}));
  await loadComs();
