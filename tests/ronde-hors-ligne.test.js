@@ -139,6 +139,11 @@ describe('Envoi des relevés gardés', () => {
     expect(e.fake.db.GS_GeneralConsumptions.rows.map((r) => r.fields.ConsumptionValue)).toEqual([10]);
     expect(e.fake.db.GS_GeneralConsumptions.rows[0].fields.Period).toBe(P); // rangée au mois du relevé, comme GSite
   });
+  it('général calculé de général calculé : les deux sont enregistrés', async () => {
+    const e = await app({ meters: [cpt('t', { IsGeneral: true, IsCalculated: true, LinkedMeters: '["g"]' }), cpt('g', { IsGeneral: true, IsCalculated: true, LinkedMeters: '["a"]' }), cpt('a')], readings: [rel('a', PP, 100)] });
+    const a = await garde(e); await a.q.envoyer();
+    expect(e.fake.db.GS_GeneralConsumptions.rows.map((r) => [r.fields.MeterId, r.fields.ConsumptionValue]).sort()).toEqual([['g', 10], ['t', 10]]);
+  });
   it('refus de SharePoint : le relevé reste gardé et l\'erreur est affichée', async () => {
     const e = await app(), a = await e.ouvrir(); await ronde(a.c);
     a.store.st.readings.push({ spId: '404', id: 'x', meterId: 'a', period: P, indexValue: 105 }); await ronde(a.c);

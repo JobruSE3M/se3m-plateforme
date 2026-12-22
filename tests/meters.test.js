@@ -44,6 +44,17 @@ describe('calculs compteurs (repris de GSite)', () => {
   });
   it('total énergie = généraux + compteurs non rattachés', () => expect(energyTotal(X, 'S', 'ELECTRICITE', '2026-10-01')).toBe(910));
   it('général calculé : mois incomplet = vide', () => { const Y = energyIndex({ meters, readings: readings.filter((r) => !(r.meterId === 'B' && r.period === '2026-11-01')) }); expect(chartConso(Y, meters[3], '2026-10-01')).toBe(null); });
+  it('général calculé de généraux calculés : Σ des sous-compteurs de chacun', () => {
+    const N = [M('A'), M('B'), M('D', { isDecreasing: true }), M('C1', { isGeneral: true, linkedMeters: ['A', 'B'], isCalculated: true }), M('C2', { isGeneral: true, linkedMeters: ['D'], isCalculated: true }), M('T', { isGeneral: true, linkedMeters: ['C1', 'C2'], isCalculated: true })];
+    expect(chartConso(energyIndex({ meters: N, readings }), N[5], '2026-10-01')).toBe(410);
+    expect(energyTotal(energyIndex({ meters: N, readings }), 'S', 'ELECTRICITE', '2026-10-01')).toBe(410);
+    // un sous-compteur sans relevé, même au 2e niveau : vide, jamais une somme partielle
+    expect(chartConso(energyIndex({ meters: N, readings: readings.filter((r) => r.meterId !== 'B') }), N[5], '2026-10-01')).toBe(null);
+  });
+  it('généraux calculés qui se contiennent l\'un l\'autre : vide, sans planter', () => {
+    const N = [M('C1', { isGeneral: true, linkedMeters: ['C2'], isCalculated: true }), M('C2', { isGeneral: true, linkedMeters: ['C1'], isCalculated: true })];
+    expect(chartConso(energyIndex({ meters: N, readings }), N[0], '2026-10-01')).toBe(null);
+  });
   it('contrôles : incohérent, dérive', () => {
     expect(checkIndex(X, meters[1], '2026-12-01', 250).state).toBe('incoherent');
     const rs = [100, 110, 120, 130, 140].map((v, i) => R('A', `2026-0${i + 1}-01`, v));

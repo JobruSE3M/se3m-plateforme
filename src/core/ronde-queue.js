@@ -3,7 +3,7 @@
    même valeur = rien à écrire, valeur changée par quelqu'un d'autre = conflit à trancher, jamais d'écrasement.
    Ligne : { id, site, period, v (texte), base (index SharePoint vu à la saisie), valide, attente, conflit, err }
    Ligne « gen » : général calculé à enregistrer après ses sous-compteurs. */
-import { energyIndex, indexOf, isCalculated, linkedOf, prevPeriod, sumLinked } from './meters.js';
+import { ancestorsOf, energyIndex, indexOf, isCalculated, prevPeriod, sumLinked } from './meters.js';
 
 export const ATTENTE_MAX = 8000; // au-delà, la ronde continue sans attendre la réponse
 export const nombre = (v) => Number(String(v).replace(',', '.'));
@@ -77,7 +77,7 @@ export function createQueue(store) {
       const m = X.byId.get(it.id), n = nombre(it.v), s = indexOf(X, it.id, it.period);
       if (!m) { modif(it, { err: 'compteur introuvable' }); r.erreurs.push('compteur introuvable'); continue; }
       if (s != null && s !== n && s !== it.base) { modif(it, { conflit: s, attente: true }); r.conflits++; continue; }
-      const gen = st.meters.filter((g) => isCalculated(g) && linkedOf(g).includes(m.id));
+      const up = ancestorsOf(st.meters, m.id), gen = st.meters.filter((g) => up.has(g.id) && isCalculated(g)); // généraux au-dessus, à tous les niveaux
       try {
         await store.upsertReading(m, it.period, n);
         gen.forEach((g) => poser('G|' + cle(g.id, it.period), { gen: true, id: g.id, period: it.period }));

@@ -85,10 +85,13 @@ export function isCalculated(m) {
   if (m.isCalculated === false) return false;
   return linkedOf(m).length > 0;
 }
-export function sumLinked(X, m, period) {
+/* Un sous-compteur lui-même « calculé » n'a pas d'index : sa conso est la somme de ses propres sous-compteurs.
+   `seen` arrête une boucle (deux généraux qui se contiennent) : le mois reste vide. */
+export function sumLinked(X, m, period, seen = []) {
   // Mois incomplet (un sous-compteur sans conso) = null : une somme partielle serait trompeuse
+  const up = [...seen, m.id];
   let t = 0, n = 0, miss = false;
-  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = meterConso(X, s, period); if (c == null) miss = true; else { t += c; n++; } });
+  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = !isCalculated(s) ? meterConso(X, s, period) : up.includes(id) ? null : sumLinked(X, s, period, up); if (c == null) miss = true; else { t += c; n++; } });
   return n && !miss ? Math.round(t * 100) / 100 : null;
 }
 /* Conso « affichée » d'un compteur : conso générale stockée > calculée (Σ liés) > index */
