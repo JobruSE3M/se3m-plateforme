@@ -115,7 +115,7 @@ export function detectMeters(aoa) {
   const P = [...byP.values()].sort((a, b) => a.j - b.j);
   const dupPeriods = pcols.length - P.length;
 
-  const meters = [], groups = []; let section = null, group = '', last = null, parent = '';
+  const meters = [], groups = []; let section = null, group = '', last = null, parent = ''; const kids = new Set();
   body.forEach((row, k) => {
     row = row || [];
     const line = start + k + 1;
@@ -136,6 +136,7 @@ export function detectMeters(aoa) {
     // Registre nu (« HPH 121 ») sous un en-tête de compteur sans valeurs : on rattache à son compteur
     if (name && !nums.length && !reg && !en && looksMeter(name) && !bare) parent = name;
     else if (name && !bare && nums.length) parent = '';
+    if (bare && parent) kids.add(parent);
     let base = bare && parent ? `${parent} ${name}` : name;
     if (!name && reg && last) base = last.base;
     if (!base) return;
@@ -146,6 +147,7 @@ export function detectMeters(aoa) {
     if (name) last = m;
     meters.push(m);
   });
+  meters.forEach((m) => { if (!m.readings.length && !m.reg && kids.has(m.base)) m.hasKids = true; }); // en-tête de compteur dont les registres suivent
   return { dateRow: dr, twoRows: dateRows.length > 1, periods: P.map((p) => p.period), dupPeriods, nameCol, enCol, regCol, groups, meters };
 }
 
@@ -157,7 +159,7 @@ export const meterIdFor = (site, name, taken) => {
 };
 
 /* Plan d'import pour un site. edits[key] = { name, energyType, unit, skip } ; overwrite = écraser les valeurs différentes */
-export function planMeterImport(det, { site, meters = [], readings = [], edits = {}, overwrite = false, prefix = '' }) {
+export function planMeterImport(det, { site, meters = [], readings = [], edits = {}, overwrite = false, prefix = '', keepEmpty = false }) {
   prefix = String(prefix || '').trim();
   const withPrefix = (n) => (!prefix || hn(n).startsWith(hn(prefix)) ? n : `${prefix} – ${n}`);
   const mine = meters.filter((m) => m.clientId === site);
@@ -175,7 +177,7 @@ export function planMeterImport(det, { site, meters = [], readings = [], edits =
     const isNew = !meter;
     if (isNew) {
       meter = { id: meterIdFor(site, name, taken), clientId: site, name, energyType: e.energyType || m.energyType, unit: e.unit || m.unit, isGeneral: false, isDecreasing: e.isDecreasing != null ? !!e.isDecreasing : /\bcuve\b|niveau|jauge/.test(hn(name)), isCalculated: false, linkedMeters: [] };
-      if (m.readings.length || e.keepEmpty) out.newMeters.push(meter);
+      if (m.readings.length || e.keepEmpty || (keepEmpty && !m.hasKids && e.keepEmpty !== false)) out.newMeters.push(meter);
     }
     const row = { ...m, name, isNew, meter, energyType: meter.energyType, unit: meter.unit, nCreate: 0, nSame: 0, nDiff: 0, incoh: [] };
     const seq = [...m.readings].sort((a, b) => a.period.localeCompare(b.period));
@@ -187,7 +189,7 @@ export function planMeterImport(det, { site, meters = [], readings = [], edits =
       else { row.nDiff++; const d = { meterId: meter.id, name, period: x.period, from: Number(ex.indexValue), to: x.value, spId: ex.spId }; out.diffs.push(d); if (overwrite) out.updates.push(d); }
     });
     if (row.incoh.length) out.incoh.push({ name, list: row.incoh });
-    if (isNew && !m.readings.length && !e.keepEmpty) row.empty = true;
+    if (isNew && !m.readings.length && !e.keepEmpty && !(keepEmpty && !m.hasKids)) row.empty = true;
     out.rows.push(row);
   });
   return out;

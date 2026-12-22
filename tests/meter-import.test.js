@@ -25,6 +25,26 @@ describe('import compteurs : modèle « Nom compteur / Emplacement »', () => {
   });
 });
 
+describe('import d une liste de compteurs sans relevé', () => {
+  const aoa = [
+    ['Nom compteur', 'Emplacement', D('2024-01-01'), D('2024-02-01')],
+    ['Date du relevé', null, null, null],
+    ['Électricité', null, null, null],
+    ['N°30001234567890 - TARIF VERT', null, null, null],
+    ['HPH 121', null, null, null],
+    ['HCH 122', null, null, null],
+    ['Eau', null, null, null],
+    ['EAU - Bureaux', "Arrivée d'eau", null, null],
+  ];
+  it("par défaut rien n'est créé, avec keepEmpty les compteurs sont créés (sans les en-têtes de registres)", () => {
+    const d = detectMeters(aoa);
+    expect(planMeterImport(d, { site: 'S1' }).newMeters).toHaveLength(0);
+    const P = planMeterImport(d, { site: 'S1', keepEmpty: true });
+    expect(P.newMeters.map((m) => m.name)).toEqual(['N°30001234567890 - TARIF VERT HPH 121', 'N°30001234567890 - TARIF VERT HCH 122', 'EAU - Bureaux']);
+    expect(P.creates).toHaveLength(0);
+  });
+});
+
 describe('import compteurs (4b)', () => {
   it('format ERIA : 2 lignes de dates, sections énergie, mois = date du relevé', () => {
     const aoa = [

@@ -9,7 +9,7 @@ import { sheetAoa, detectMeters, planMeterImport } from '../core/meter-import.js
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MOIS[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const S = { wb: null, file: '', sheet: '', site: '', det: null, edits: {}, overwrite: false, prefix: '', msg: '', sending: false, confirm: false, showAll: false };
+const S = { wb: null, file: '', sheet: '', site: '', det: null, edits: {}, overwrite: false, prefix: '', msg: '', sending: false, confirm: false, showAll: false, keepEmpty: false };
 const UNITS = ['kWh', 'MWh', 'kVArh', 'm³', 'Litres', 'h'];
 const sel = (opts, val, attrs = '') => `<select ${attrs}>${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
 
@@ -27,7 +27,7 @@ export async function meterImport(ctx) {
 
   function readSheet() {
     const aoa = sheetAoa(window.XLSX, S.wb.Sheets[S.sheet]);
-    S.det = detectMeters(aoa); S.edits = {}; S.confirm = false; S.msg = '';
+    S.det = detectMeters(aoa); S.keepEmpty = !S.det.error && !S.det.meters.some((m) => m.readings.length); S.edits = {}; S.confirm = false; S.msg = '';
     draw();
   }
 
@@ -50,14 +50,14 @@ export async function meterImport(ctx) {
 
   function body(d) {
     if (!S.site) return '<p class="ferr">Choisis le site des compteurs.</p>';
-    const P = planMeterImport(d, { site: S.site, meters: st.meters, readings: st.readings, edits: S.edits, overwrite: S.overwrite, prefix: S.prefix });
+    const P = planMeterImport(d, { site: S.site, meters: st.meters, readings: st.readings, edits: S.edits, overwrite: S.overwrite, prefix: S.prefix, keepEmpty: S.keepEmpty });
     S.plan = P;
     const w = store.canWrite(S.site);
     const nUpd = P.updates.length;
     const total = P.newMeters.length + P.creates.length + nUpd;
     const rows = S.showAll ? P.rows : P.rows.filter((r) => !r.skip || true);
-    if (!d.meters.some((m) => m.readings.length)) return `<p class="ferr">Ce fichier ne contient aucun index : les colonnes de mois sont vides (modèle non rempli ?). ${d.meters.length} compteur(s) reconnus, 0 relevé à importer.</p>`;
     let h = `<p class="muted" style="font-size:12.5px">Structure lue : ${d.meters.length} compteur(s), ${d.periods.length} mois (${ml(d.periods[0])} → ${ml(d.periods[d.periods.length - 1])})${d.twoRows ? ', mois = ligne « Date du relevé »' : ''}${d.groups.length ? `, bâtiments : ${d.groups.map(esc).join(', ')}` : ''}.</p>
+      <label class="muted" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="mKeep"${S.keepEmpty ? ' checked' : ''}> Créer aussi les compteurs sans relevé (liste de compteurs seule)${d.meters.some((m) => m.readings.length) ? '' : ' <b class="ferr">Ce fichier ne contient aucun index : seule la liste des compteurs peut être importée.</b>'}</label>
       <div class="stats" style="margin:10px 0"><div class="stat"><small>Compteurs à créer</small><b>${P.newMeters.length}</b></div><div class="stat"><small>Relevés à ajouter</small><b>${nf(P.creates.length)}</b></div><div class="stat"><small>Déjà identiques</small><b>${nf(P.same)}</b></div><div class="stat"><small>Valeurs différentes</small><b>${P.diffs.length}</b></div></div>
       ${P.incoh.length ? `<details class="warnbox" open><summary><b class="ferr">Index incohérents (index qui baisse) sur ${P.incoh.length} compteur(s)</b> : vérifie le fichier avant d'importer</summary><p style="font-size:12.5px;margin:6px 0">${P.incoh.slice(0, 40).map((x) => `${esc(x.name)} : ${x.list.slice(0, 4).map((i) => `${ml(i.period)} ${nf(i.prev)} → ${nf(i.value)}`).join(' ; ')}${x.list.length > 4 ? ' …' : ''}`).join('<br>')}</p></details>` : ''}
       ${P.diffs.length ? `<details><summary>${P.diffs.length} relevé(s) déjà dans SharePoint avec une autre valeur</summary><p style="font-size:12.5px">${P.diffs.slice(0, 60).map((x) => `${esc(x.name)} · ${ml(x.period)} : ${nf(x.from)} (SharePoint) / ${nf(x.to)} (fichier)`).join('<br>')}</p></details>
@@ -88,6 +88,7 @@ export async function meterImport(ctx) {
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) load(f); });
     if (q('#mSheet')) q('#mSheet').onchange = (e) => { S.sheet = e.target.value; readSheet(); };
     if (q('#mPre')) q('#mPre').onchange = (e) => { S.prefix = e.target.value.trim(); S.edits = {}; draw(); };
+    if (q('#mKeep')) q('#mKeep').onchange = (e) => { S.keepEmpty = e.target.checked; draw(); };
     if (q('#mOver')) q('#mOver').onchange = (e) => { S.overwrite = e.target.checked; draw(); };
     const ed = (k) => (S.edits[k] = S.edits[k] || {});
     el.querySelectorAll('[data-nm]').forEach((i) => (i.onchange = () => { ed(i.dataset.nm).name = i.value; draw(); }));
