@@ -174,14 +174,21 @@
     return (r) => r['Énergie'] === e && !r.Alerte && (ids.size ? ids.has(r.id) : r['Dans le total'] === 'Oui');
   }
   /* compteurs suivis les 12 mois d'avant mais sans conso un mois de la période : le total affiché est partiel */
-  function consoMissing(b, per) {
-    const [a, z] = rangeOf(per, b.range); if (!a) return 0;
+  function consoMissing(b, per, shift = 0) {
+    const [a, z] = rangeOf(per, b.range, shift); if (!a) return 0;
     const ok = (DATA[CONSO] || []).filter(consoPick(b)), last = new Date(Math.min(z, today)), names = new Set();
     for (let d = new Date(a.getFullYear(), a.getMonth(), 1); d <= last; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
       const from = new Date(d.getFullYear() - 1, d.getMonth(), 1), has = new Set(ok.filter((r) => +r.Mois === +d).map((r) => r.id));
       ok.forEach((r) => { if (r.Mois >= from && r.Mois < d && !has.has(r.id)) names.add(r.id); });
     }
     return names.size;
+  }
+  /* N comparé à N-1 : compteurs qui n'ont pas les mêmes mois relevés les deux années (l'évolution serait faussée) */
+  function consoUneven(r0, r1) {
+    const now = new Set(r0.map((r) => r.id + '|' + r.Mois.getFullYear() + '|' + r.Mois.getMonth())), old = new Set(r1.map((r) => r.id + '|' + (r.Mois.getFullYear() + 1) + '|' + r.Mois.getMonth())), ids = new Set();
+    now.forEach((k) => { if (!old.has(k)) ids.add(k.slice(0, k.lastIndexOf('|', k.lastIndexOf('|') - 1))); });
+    old.forEach((k) => { if (!now.has(k)) ids.add(k.slice(0, k.lastIndexOf('|', k.lastIndexOf('|') - 1))); });
+    return ids.size;
   }
   /* énergies qui ont une conso dans le total sur les 12 mois de la période */
   function consoEnergies(per) {
@@ -297,9 +304,27 @@
         const miss = a === 'sum' && mine.length ? consoMissing(b, per) : 0;
         b.note = miss ? `Total partiel : ${miss} compteur${miss > 1 ? 's' : ''} sans relevé` : '';
       }
+      /* valeur à afficher : N (par défaut), N-1 ou évolution en % */
+      delete b.evo;
+      if (b.show && a !== 'pct') {
+        if (b.cmp) delete b.sub;
+        const old = only(rowsFor(b, per, pageFilters, -1)), wait = b.src === CONSO && !SNAP && !synoOk, many = (n) => (n > 1 ? 's' : '');
+        if (b.src === CONSO) b.note = '';
+        if (!wait && b.show === 'n1') {
+          v = b.src === CONSO && !old.length ? '—' : fr(agg(old, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '');
+          const n = b.src === CONSO && a === 'sum' && old.length ? consoMissing(b, per, -1) : 0;
+          if (n) b.note = `Total partiel : ${n} compteur${many(n)} sans relevé`;
+        } else if (!wait) {
+          const x0 = agg(mine, a, b.col), x1 = agg(old, a, b.col);
+          if (!mine.length || !old.length || !x1) v = '—';
+          else { b.evo = Math.round((x0 - x1) / Math.abs(x1) * 10000) / 100; v = (b.evo > 0 ? '+' : '') + b.evo.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %'; }
+          const n = b.src === CONSO && b.evo != null ? consoUneven(mine, old) : 0;
+          if (n) b.note = `Comparaison partielle : ${n} compteur${many(n)} sans relevé une des deux années`;
+        }
+      }
       b.value = v;
       if (mark) b.selected = true; else delete b.selected;
-      if (b.cmp === 'n1' || b.cmp === 'n2') { const r1 = only(rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2)); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); if (b.src === CONSO && !r1.length) b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + '—'; }
+      if (!(b.show && a !== 'pct') && (b.cmp === 'n1' || b.cmp === 'n2')) { const r1 = only(rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2)); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); if (b.src === CONSO && !r1.length) b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + '—'; }
       if (unit0) b.unit = unit0; else delete b.unit;
     }
   }
@@ -308,7 +333,7 @@
     const c = JSON.parse(JSON.stringify(R));
     // pages masquées (listes décochées) : gardées avec le rapport, nettoyées comme les autres
     const off = Object.values(c.off || {}).flat().map((x) => x.page);
-    [...c.pages, ...off].forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; delete b.note; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
+    [...c.pages, ...off].forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; delete b.note; delete b.evo; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
     return c;
   }
 

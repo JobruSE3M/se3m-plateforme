@@ -66,4 +66,20 @@ describe('blocs branchés sur les consommations', () => {
     const saved = out.off.Consommations[0];
     expect([saved.at, saved.page.title, saved.page.blocks[0].energy, 'value' in saved.page.blocks[0]]).toEqual([3, 'C', 'EAU FROIDE', false]);
   });
+  it('KPI : valeur N-1 et évolution en %, rien de calculé à l’enregistrement', async () => {
+    const d = base(); d.readings = d.readings.map((r) => (r.meterId === 's' && r.period === per(0) ? { ...r, indexValue: r.indexValue + 5 } : r));
+    const L = await open(d), n1 = kpi({ show: 'n1' }), evo = kpi({ show: 'evo', cmp: 'n1', sub: 'N-1 : vieux' });
+    L.fill(n1, 'prev', []); L.fill(evo, 'prev', []);
+    expect([n1.value, n1.note, evo.value, evo.evo, evo.note, evo.sub]).toEqual(['25 m³', '', '+20,00 %', 20, '', undefined]);
+    const out = L.strip({ pages: [{ blocks: [evo] }] }).pages[0].blocks[0];
+    expect([out.show, 'evo' in out, 'value' in out]).toEqual(['evo', false, false]);
+  });
+  it('évolution : relevé manquant une des deux années annoncé, pas de N-1 = tiret', async () => {
+    const d = base(); d.readings = d.readings.filter((r) => !(r.meterId === 's' && r.period === per(-12)));
+    let L = await open(d); const a = kpi({ show: 'evo' }); L.fill(a, 'prev', []);
+    expect([a.value, a.note]).toEqual(['+25,00 %', 'Comparaison partielle : 1 compteur sans relevé une des deux années']);
+    const e = base(); e.readings = e.readings.filter((r) => r.period >= per(-6));
+    L = await open(e); const b = kpi({ show: 'evo' }), n = kpi({ show: 'n1' }); L.fill(b, 'prev', []); L.fill(n, 'prev', []);
+    expect([b.value, n.value]).toEqual(['—', '—']);
+  });
 });
