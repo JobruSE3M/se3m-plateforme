@@ -85,3 +85,22 @@ export function proposeTree(meters, S, { tol = 0.06, maxKids = 8, minMonths = 6 
   });
   return props.sort((a, b) => a.err - b.err);
 }
+
+/* Disposition verticale de l'arbre avec des cartes de hauteurs différentes (nom sur plusieurs lignes) :
+   chaque sous-arbre a sa propre bande, donc aucune carte n'en recouvre une autre. Rend { top: Map(id → y), height }. */
+export function stackTree(roots, heightOf, gap = 14, rootGap = 40) {
+  const top = new Map(), H = new Map();
+  const size = (n) => { const s = Math.max(heightOf(n.m.id) + gap, n.kids.reduce((t, k) => t + size(k), 0)); H.set(n.m.id, s); return s; };
+  const put = (n, y) => {
+    const h = heightOf(n.m.id), s = H.get(n.m.id);
+    if (!n.kids.length) { top.set(n.m.id, y + (s - gap - h) / 2); return; }
+    let ky = y + (s - n.kids.reduce((t, k) => t + H.get(k.m.id), 0)) / 2;
+    n.kids.forEach((k) => { put(k, ky); ky += H.get(k.m.id); });
+    const mid = (k) => top.get(k.m.id) + heightOf(k.m.id) / 2;
+    const want = (mid(n.kids[0]) + mid(n.kids[n.kids.length - 1])) / 2 - h / 2;
+    top.set(n.m.id, Math.min(Math.max(want, y), y + s - gap - h));
+  };
+  let y = 0;
+  roots.forEach((n, i) => { if (i) y += rootGap; size(n); put(n, y); y += H.get(n.m.id); });
+  return { top, height: Math.max(0, y - gap) };
+}

@@ -1,14 +1,26 @@
 /* Bloc « Synoptique » de l'éditeur de rapport : dessin SVG de l'arbre des compteurs (lecture seule).
    Mêmes calculs que Gestion de site › Synoptique. Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
 import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, batsOf, inBat, energyIndex, chartConso, linkedOf, isCalculated } from './meters.js';
-import { buildTree, balance, withLinks } from './synoptic.js';
+import { buildTree, balance, withLinks, stackTree } from './synoptic.js';
 import { consoHtml, consoChoices } from './conso-block.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const STATE = { ok: '#639922', under: '#E08A00', over: '#C0392B' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-const cut = (s, n = 24) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+// SVG ne revient pas à la ligne tout seul : nom complet coupé en lignes, largeur estimée (police 12)
+const wide = (s) => [...s].reduce((t, c) => t + (/[MW@]/.test(c) ? 11 : /[A-ZÀ-Þ–—]/.test(c) ? 8.6 : /[ .,;:'()|ilj]/.test(c) ? 4 : 6.8), 0);
+const wrap = (name, max) => {
+  const out = []; let line = '';
+  for (let w of String(name ?? '').split(/\s+/).filter(Boolean)) {
+    if (line && wide(line + ' ' + w) <= max) { line += ' ' + w; continue; }
+    if (line) out.push(line);
+    while (wide(w) > max) { let n = w.length - 1; while (n > 1 && wide(w.slice(0, n)) > max) n--; out.push(w.slice(0, n)); w = w.slice(n); }
+    line = w;
+  }
+  if (line || !out.length) out.push(line);
+  return out;
+};
 const linksOf = (meters) => new Map(meters.map((m) => [m.id, linkedOf(m)]).filter(([, k]) => k.length));
 
 export function synoOptions(data, site) {
@@ -40,25 +52,21 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
   const title = `${ENERGY_LABEL[en] || 'Synoptique'} · ${MOIS[Number(period.slice(5, 7)) - 1]} ${period.slice(0, 4)}`;
   if (!roots.length) return '<div class="hint">Aucun lien entre compteurs : réglez-les dans Gestion de site › Synoptique.</div>';
 
-  const W = 200, H = 96, GX = 50, TOP = 30;
-  const pos = new Map(), flat = [];
-  let row = 0, maxD = 0;
-  const lay = (n) => {
-    flat.push(n); maxD = Math.max(maxD, n.depth);
-    if (!n.kids.length) { pos.set(n.m.id, { d: n.depth, r: row++ }); return; }
-    n.kids.forEach(lay);
-    const rs = n.kids.map((k) => pos.get(k.m.id).r);
-    pos.set(n.m.id, { d: n.depth, r: (Math.min(...rs) + Math.max(...rs)) / 2 });
-  };
-  roots.forEach((n) => { lay(n); row += 0.3; });
-  const xy = (id) => { const p = pos.get(id); return [1 + p.d * (W + GX), TOP + p.r * H]; };
+  const W = 200, GX = 50, TOP = 30, LH = 15;
+  const flat = [], names = new Map();
+  let maxD = 0;
+  const walk = (n) => { flat.push(n); maxD = Math.max(maxD, n.depth); names.set(n.m.id, wrap(n.m.name, W - 32)); n.kids.forEach(walk); };
+  roots.forEach(walk);
+  const more = (id) => (names.get(id).length - 1) * LH, high = (id) => 82 + more(id);
+  const { top, height: treeH } = stackTree(roots, high, 14, 29);
+  const xy = (n) => [1 + n.depth * (W + GX), TOP + top.get(n.m.id)];
   const color = ENERGY_COLOR[en] || '#2E6FE8';
   const paths = flat.flatMap((n) => n.kids.map((k) => {
-    const [ax, ay] = xy(n.m.id), [zx, zy] = xy(k.m.id), x1 = ax + W, y1 = ay + 40, y2 = zy + 40, mx = (x1 + zx) / 2;
+    const [ax, ay] = xy(n), [zx, zy] = xy(k), x1 = ax + W, y1 = ay + high(n.m.id) / 2, y2 = zy + high(k.m.id) / 2, mx = (x1 + zx) / 2;
     return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${zx},${y2}" fill="none" stroke="${color}" stroke-width="2"/>`;
   })).join('');
   const cards = flat.map((n) => {
-    const m = n.m, [x, y] = xy(m.id), kids = n.kids.map((k) => k.m);
+    const m = n.m, [x, y0] = xy(n), y = y0 + more(m.id), kids = n.kids.map((k) => k.m);
     // les sous-compteurs d'un nœud comptent dans le bilan même quand l'affichage les masque
     const under = (links.get(m.id) || []).map((id) => view.find((v) => v.id === id)).filter(Boolean);
     const c = chartConso(X, m, period);
@@ -68,9 +76,9 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
       const txt = b.state === 'ok' ? `Σ sous-compteurs = ${nf(b.pct)} %` : b.state === 'over' ? `Σ dépasse de ${nf(-b.gap)} ${m.unit}` : `Non sous-compté : ${nf(b.gap)} ${m.unit}`;
       foot = `<rect x="${x + 10}" y="${y + 56}" width="${W - 20}" height="4" rx="2" fill="#E6E9EF"/><rect x="${x + 10}" y="${y + 56}" width="${(W - 20) * Math.min(100, Math.max(0, b.pct)) / 100}" height="4" rx="2" fill="${STATE[b.state]}"/><text x="${x + 10}" y="${y + 74}" font-size="11" fill="${STATE[b.state]}">${esc(txt)}</text>`;
     } else if (kids.length && isCalculated(m)) foot = `<text x="${x + 10}" y="${y + 74}" font-size="11" fill="#6B7280">Calculé = Σ des sous-compteurs</text>`;
-    return `<g><title>${esc(m.name)}</title><rect x="${x}" y="${y}" width="${W}" height="82" rx="9" fill="#FFFFFF" stroke="#D5DAE3"/><circle cx="${x + 14}" cy="${y + 18}" r="4" fill="${color}"/><text x="${x + 24}" y="${y + 22}" font-size="12" fill="#4B5563">${esc(cut(m.name))}</text><text x="${x + 10}" y="${y + 46}" font-size="17" font-weight="700" fill="#111827">${c == null ? '—' : `${esc(nf(c))} ${esc(m.unit)}`}</text>${foot}</g>`;
+    return `<g><title>${esc(m.name)}</title><rect x="${x}" y="${y0}" width="${W}" height="${high(m.id)}" rx="9" fill="#FFFFFF" stroke="#D5DAE3"/><circle cx="${x + 14}" cy="${y0 + 18}" r="4" fill="${color}"/>${names.get(m.id).map((l, i) => `<text x="${x + 24}" y="${y0 + 22 + i * LH}" font-size="12" fill="#4B5563">${esc(l)}</text>`).join('')}<text x="${x + 10}" y="${y + 46}" font-size="17" font-weight="700" fill="#111827">${c == null ? '—' : `${esc(nf(c))} ${esc(m.unit)}`}</text>${foot}</g>`;
   }).join('');
-  const width = (maxD + 1) * (W + GX) - GX + 2, height = TOP + (row - 0.3) * H;
+  const width = (maxD + 1) * (W + GX) - GX + 2, height = TOP + treeH + 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" font-family="inherit"><text x="1" y="16" font-size="14" font-weight="700" fill="#111827">${esc(title)}</text>${paths}${cards}</svg>`;
 }
 

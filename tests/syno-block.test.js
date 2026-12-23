@@ -45,6 +45,15 @@ describe('bloc synoptique : dessin', () => {
     const host = synoHost({ load: async (k) => { if (k === 'generalConsumptions') throw new Error('404'); } }, data);
     await expect(host.load()).resolves.toBeUndefined();
   });
+  it('nom long : affiché en entier sur plusieurs lignes, cartes sans chevauchement', () => {
+    const name = 'ESSEC – COMPTEUR EAU GENERALE RECUPERATION PIERRE NANTERME (CCL)';
+    const svg = synoSvg({ ...data, meters: data.meters.map((m) => (['a', 'c'].includes(m.id) ? { ...m, name } : m)) }, o);
+    const texts = [...svg.matchAll(/fill="#4B5563">([^<]*)</g)].map((x) => x[1]);
+    expect(texts.join(' ')).toContain(name); expect(svg).not.toContain('…');
+    const rects = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="200" height="([\d.]+)"/g)].map((r) => r.slice(1).map(Number));
+    expect(rects).toHaveLength(5);
+    rects.forEach((r, i) => rects.slice(i + 1).forEach((q) => expect(r[0] !== q[0] || r[1] + r[2] <= q[1] || q[1] + q[2] <= r[1]).toBe(true)));
+  });
   it('les noms sont échappés', () => {
     const meters = data.meters.map((m) => (m.id === 'a' ? { ...m, name: 'A<&"' } : m));
     expect(synoSvg({ ...data, meters }, o)).toContain('A&lt;&amp;&quot;');
