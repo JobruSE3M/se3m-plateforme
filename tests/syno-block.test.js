@@ -48,11 +48,17 @@ describe('bloc synoptique : dessin', () => {
   it('nom long : affiché en entier sur plusieurs lignes, cartes sans chevauchement', () => {
     const name = 'ESSEC – COMPTEUR EAU GENERALE RECUPERATION PIERRE NANTERME (CCL)';
     const svg = synoSvg({ ...data, meters: data.meters.map((m) => (['a', 'c'].includes(m.id) ? { ...m, name } : m)) }, o);
-    const texts = [...svg.matchAll(/fill="#4B5563">([^<]*)</g)].map((x) => x[1]);
+    const texts = [...svg.matchAll(/fill="#1F2937">([^<]*)</g)].map((x) => x[1]);
     expect(texts.join(' ')).toContain(name); expect(svg).not.toContain('…');
-    const rects = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="200" height="([\d.]+)"/g)].map((r) => r.slice(1).map(Number));
+    const rects = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="9"/g)].map((r) => r.slice(1).map(Number));
     expect(rects).toHaveLength(5);
-    rects.forEach((r, i) => rects.slice(i + 1).forEach((q) => expect(r[0] !== q[0] || r[1] + r[2] <= q[1] || q[1] + q[2] <= r[1]).toBe(true)));
+    rects.forEach((r, i) => rects.slice(i + 1).forEach((q) => expect(r[0] + r[2] <= q[0] || q[0] + q[2] <= r[0] || r[1] + r[3] <= q[1] || q[1] + q[3] <= r[1]).toBe(true)));
+  });
+  it('rapport : une dizaine de compteurs lisibles dans un bloc pleine page, un bloc plus grand donne un texte plus grand', () => {
+    const ids = Array.from({ length: 9 }, (_, i) => 'k' + i);
+    const meters = [meter('g', 'ESSEC – COMPTEUR EAU GENERALE', ['b', ...ids]), meter('b', 'ESSEC – COMPTEUR EAU GENERALE RGT', ['c', 'd']), meter('c', 'ESSEC – COMPTEUR RGT (TOUR)'), meter('d', 'ESSEC – COMPTEUR SG RGT'), ...ids.map((i) => meter(i, 'ESSEC – COMPTEUR RECUPERATION EP ' + i))];
+    const txt = (w, h) => Number(/data-txt="([\d.]+)"/.exec(synoSvg({ ...data, meters }, { ...o, w, h }))[1]);
+    expect(txt(1182, 558)).toBeGreaterThanOrEqual(12); expect(txt(1182, 558)).toBeGreaterThan(txt(600, 300));
   });
   it('les noms sont échappés', () => {
     const meters = data.meters.map((m) => (m.id === 'a' ? { ...m, name: 'A<&"' } : m));

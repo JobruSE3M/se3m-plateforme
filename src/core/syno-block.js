@@ -8,9 +8,10 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const STATE = { ok: '#639922', under: '#E08A00', over: '#C0392B' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-// SVG ne revient pas à la ligne tout seul : nom complet coupé en lignes, largeur estimée (police 12)
+// SVG ne revient pas à la ligne tout seul : nom complet coupé en lignes, largeur estimée (police 12 ; k = taille / 12)
 const wide = (s) => [...s].reduce((t, c) => t + (/[MW@]/.test(c) ? 11 : /[A-ZÀ-Þ–—]/.test(c) ? 8.6 : /[ .,;:'()|ilj]/.test(c) ? 4 : 6.8), 0);
-const wrap = (name, max) => {
+const wrap = (name, room, k = 1) => {
+  const max = room / k;
   const out = []; let line = '';
   for (let w of String(name ?? '').split(/\s+/).filter(Boolean)) {
     if (line && wide(line + ' ' + w) <= max) { line += ' ' + w; continue; }
@@ -32,7 +33,7 @@ export function synoOptions(data, site) {
   return { energies: ENERGY_TYPES.filter((e) => ms.some((m) => m.energyType === e)), bats: batsOf(ms), roots: parents, linked: childOf.size };
 }
 
-export function synoSvg(data, { site, energy, bat, root, period }) {
+export function synoSvg(data, { site, energy, bat, root, period, w = 880, h = 380 }) {
   const all = (data.meters || []).filter((m) => m.clientId === site);
   const links = linksOf(all);
   const picked = root ? all.find((m) => m.id === root) : null;
@@ -52,30 +53,45 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
   const title = `${ENERGY_LABEL[en] || 'Synoptique'} · ${MOIS[Number(period.slice(5, 7)) - 1]} ${period.slice(0, 4)}`;
   if (!roots.length) return '<div class="hint">Aucun lien entre compteurs : réglez-les dans Gestion de site › Synoptique.</div>';
 
-  const W = 200, TOP = 30, LH = 15;
-  const flat = [], names = new Map();
-  const walk = (n) => { flat.push(n); names.set(n.m.id, wrap(n.m.name, W - 32)); n.kids.forEach(walk); };
-  roots.forEach(walk);
-  const more = (id) => (names.get(id).length - 1) * LH, high = (id) => 82 + more(id);
-  const { at, links: lk, width: treeW, height: treeH } = layTree(roots, { W, heightOf: high, cols: 4, maxW: 4 * (W + 38) });
-  const xy = (n) => { const p = at.get(n.m.id); return [1 + p.x, TOP + p.y]; };
+  const TOP = 30, F = 13, LH = 16, MAX = 1.35;
   const color = ENERGY_COLOR[en] || '#2E6FE8';
-  const paths = `<g transform="translate(1 ${TOP})">${lk.map((l) => `<path d="${l.d}" fill="none" stroke="${color}" stroke-width="2"/>`).join('')}</g>`;
-  const cards = flat.map((n) => {
-    const m = n.m, [x, y0] = xy(n), y = y0 + more(m.id), kids = n.kids.map((k) => k.m);
+  const flat = [], info = new Map();
+  const walk = (n) => {
+    const m = n.m; flat.push(n);
     // les sous-compteurs d'un nœud comptent dans le bilan même quand l'affichage les masque
     const under = (links.get(m.id) || []).map((id) => view.find((v) => v.id === id)).filter(Boolean);
-    const c = chartConso(X, m, period);
     const b = under.length ? balance(X, m, under, period, true) : null;
-    let foot = '';
-    if (b && b.pct != null) {
-      const txt = b.state === 'ok' ? `Σ sous-compteurs = ${nf(b.pct)} %` : b.state === 'over' ? `Σ dépasse de ${nf(-b.gap)} ${m.unit}` : `Non sous-compté : ${nf(b.gap)} ${m.unit}`;
-      foot = `<rect x="${x + 10}" y="${y + 56}" width="${W - 20}" height="4" rx="2" fill="#E6E9EF"/><rect x="${x + 10}" y="${y + 56}" width="${(W - 20) * Math.min(100, Math.max(0, b.pct)) / 100}" height="4" rx="2" fill="${STATE[b.state]}"/><text x="${x + 10}" y="${y + 74}" font-size="11" fill="${STATE[b.state]}">${esc(txt)}</text>`;
-    } else if (kids.length && isCalculated(m)) foot = `<text x="${x + 10}" y="${y + 74}" font-size="11" fill="#6B7280">Calculé = Σ des sous-compteurs</text>`;
-    return `<g><title>${esc(m.name)}</title><rect x="${x}" y="${y0}" width="${W}" height="${high(m.id)}" rx="9" fill="#FFFFFF" stroke="#D5DAE3"/><circle cx="${x + 14}" cy="${y0 + 18}" r="4" fill="${color}"/>${names.get(m.id).map((l, i) => `<text x="${x + 24}" y="${y0 + 22 + i * LH}" font-size="12" fill="#4B5563">${esc(l)}</text>`).join('')}<text x="${x + 10}" y="${y + 46}" font-size="17" font-weight="700" fill="#111827">${c == null ? '—' : `${esc(nf(c))} ${esc(m.unit)}`}</text>${foot}</g>`;
+    const foot = b && b.pct != null ? (b.state === 'ok' ? `Σ sous-compteurs = ${nf(b.pct)} %` : b.state === 'over' ? `Σ dépasse de ${nf(-b.gap)} ${m.unit}` : `Non sous-compté : ${nf(b.gap)} ${m.unit}`)
+      : n.kids.length && isCalculated(m) ? 'Calculé = Σ des sous-compteurs' : '';
+    info.set(m.id, { c: chartConso(X, m, period), foot, bar: b && b.pct != null ? b : null });
+    n.kids.forEach(walk);
+  };
+  roots.forEach(walk);
+  // plusieurs dispositions essayées : on garde celle qui donne le texte le plus grand dans la place du bloc (w × h)
+  let best = null;
+  for (const W of [200, 175, 230, 265]) {
+    const box = new Map(flat.map((n) => {
+      const t = info.get(n.m.id), name = wrap(n.m.name, W - 32, F / 12), foot = t.foot ? wrap(t.foot, W - 20) : [];
+      const val = 24 + name.length * LH, bar = t.bar ? 10 : 0;
+      return [n.m.id, { name, foot, val, bar, h: val + 10 + bar + foot.length * 15 + (foot.length ? 2 : 0) }];
+    }));
+    for (const cols of [4, 3, 5, 2, 6, 1, 8]) for (const per of [0, 2, 3, 4, 5, 6, 8]) {
+      const l = layTree(roots, { W, heightOf: (id) => box.get(id).h, cols, gap: 14, rowGap: 30, stackGap: 8, rootGap: 24, maxW: per * (W + 32) });
+      const k = Math.min(w / (l.width + 2), h / (TOP + l.height + 2), MAX);
+      if (!best || k > best.k + 0.005) best = { ...l, W, box, k };
+    }
+  }
+  const { W, box, at, k } = best;
+  const width = Math.max(best.width + 2, w / k), height = TOP + best.height + 2, X0 = (width - best.width) / 2;
+  const paths = `<g transform="translate(${X0} ${TOP})">${best.links.map((l) => `<path d="${l.d}" fill="none" stroke="${color}" stroke-width="2"/>`).join('')}</g>`;
+  const cards = flat.map(({ m }) => {
+    const p = at.get(m.id), x = X0 + p.x, y = TOP + p.y, t = info.get(m.id), q = box.get(m.id), ink = t.bar ? STATE[t.bar.state] : '#6B7280';
+    const by = y + q.val + 9;
+    const bar = t.bar ? `<rect x="${x + 10}" y="${by}" width="${W - 20}" height="5" rx="2" fill="#E6E9EF"/><rect x="${x + 10}" y="${by}" width="${(W - 20) * Math.min(100, Math.max(0, t.bar.pct)) / 100}" height="5" rx="2" fill="${ink}"/>` : '';
+    return `<g><title>${esc(m.name)}</title><rect x="${x}" y="${y}" width="${W}" height="${q.h}" rx="9" fill="#FFFFFF" stroke="#C3CAD6"/><circle cx="${x + 14}" cy="${y + 15}" r="4" fill="${color}"/>${q.name.map((l, i) => `<text x="${x + 24}" y="${y + 19 + i * LH}" font-size="${F}" fill="#1F2937">${esc(l)}</text>`).join('')}<text x="${x + 10}" y="${y + q.val}" font-size="18" font-weight="700" fill="#111827">${t.c == null ? '—' : `${esc(nf(t.c))} ${esc(m.unit)}`}</text>${bar}${q.foot.map((l, i) => `<text x="${x + 10}" y="${y + q.val + q.bar + 16 + i * 15}" font-size="12" fill="${ink}">${esc(l)}</text>`).join('')}</g>`;
   }).join('');
-  const width = Math.max(treeW, 300) + 2, height = TOP + treeH + 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" font-family="inherit"><text x="1" y="16" font-size="14" font-weight="700" fill="#111827">${esc(title)}</text>${paths}${cards}</svg>`;
+  // data-txt : taille des noms dans la page (repère 1280 × 720), sert à prévenir quand c'est trop petit
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" data-txt="${(F * k).toFixed(1)}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" font-family="inherit"><text x="1" y="16" font-size="15" font-weight="700" fill="#111827">${esc(title)}</text>${paths}${cards}</svg>`;
 }
 
 /* Exposé à l'iframe de l'éditeur (window.SE3M_HOST.synoptic) */
