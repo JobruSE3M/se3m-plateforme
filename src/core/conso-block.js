@@ -1,7 +1,7 @@
 /* Bloc « Consommations » de l'éditeur de rapport : les compteurs cochés sur 12 mois, comparés à N-1 (lecture seule).
    Un graphique ou deux lignes par compteur, jamais de somme entre compteurs (un général compterait deux fois ses
    sous-compteurs). Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
-import { ENERGY_TYPES, ENERGY_COLOR, energyIndex, chartConso, linkedOf, lastPeriods, addMonths } from './meters.js';
+import { ENERGY_TYPES, ENERGY_COLOR, ENERGY_LABEL, energyIndex, chartConso, linkedOf, lastPeriods, addMonths, prevPeriod, periodOf, anomalies, splitConfirmed } from './meters.js';
 import { withLinks } from './synoptic.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -80,3 +80,20 @@ export function consoHtml(data, { site, energy, meters, view, period }) {
   return view === 'table' ? table(rows, periods) : curves(rows, periods, ENERGY_COLOR[en] || '#2E6FE8');
 }
 
+/* Source « Consommations » de l'éditeur : une ligne par compteur et par mois consommé. « Dans le total » = compteur de tête
+   (rattaché à aucun général), même règle que l'écran Consommations : jamais un général avec ses sous-compteurs.
+   Les consos incohérentes non confirmées sont signalées (Alerte) ; l'éditeur ne les compte pas. */
+export function consoRows(data, site, now = new Date()) {
+  const ms = (data.meters || []).filter((m) => m.clientId === site), ids = new Set(ms.map((m) => m.id));
+  const readings = (data.readings || []).filter((r) => ids.has(r.meterId)), gc = (data.generalConsumptions || []).filter((g) => ids.has(g.meterId));
+  const seen = [...readings, ...gc].map((r) => r.period).filter(Boolean).sort();
+  if (!seen.length) return [];
+  const X = energyIndex({ meters: ms, readings, generalConsumptions: gc });
+  const { bad } = splitConfirmed(X, anomalies(X, ms, lastPeriods(periodOf(now), 36)));
+  const linked = new Set(ms.flatMap(linkedOf));
+  const periods = []; for (let q = prevPeriod(seen[0]); q <= seen[seen.length - 1]; q = addMonths(q, 1)) periods.push(q);
+  return ENERGY_TYPES.flatMap((e) => ms.filter((m) => m.energyType === e).sort((a, b) => a.name.localeCompare(b.name, 'fr')).flatMap((m) => periods.map((q) => ({
+    id: m.id, mois: q, compteur: m.name, energie: ENERGY_LABEL[e] || e, unite: m.unit, type: m.isGeneral ? 'Général' : linked.has(m.id) ? 'Sous-compteur' : 'Compteur',
+    total: linked.has(m.id) ? 'Non' : 'Oui', conso: chartConso(X, m, q), alerte: bad.has(m.id + '|' + q) ? 'Incohérente' : '',
+  })).filter((r) => r.conso != null)));
+}

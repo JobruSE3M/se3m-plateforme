@@ -309,8 +309,8 @@ function seedRE(){seed();
 const HIST=[],FUT=[];
 let CFGS=[];
 const FP=b=>{const p=R.pages.find(pg=>pg.blocks.includes(b));return (p&&p.filters)||[]};
-const OPTX=(b,v)=>{const c=LIVE.colsOf(b.src);const d=[...c.filter(x=>/^(Date|Créé le|Date prévue|Date de réalisation)$/.test(x)).map(x=>x+' (mois)'),...c.filter(x=>/^Localisation$/.test(x)).flatMap(x=>[x+' (niv. 1)',x+' (niv. 2)',x+' (niv. 3)'])];const all=[...c,...d,...levelCols(b.src).filter(x=>!d.includes(x))];if(v&&!all.includes(v))all.unshift(v);return all.map(x=>[x,x])};
-const NUMC=b=>{const r=(LIVE.DATA[b.src]||[])[0]||{};return LIVE.colsOf(b.src).filter(c=>typeof r[c]==='number'||/Montant|Temps|Durée/.test(c)).map(c=>[c,c])};
+const OPTX=(b,v)=>{const c=LIVE.colsOf(b.src);const d=[...c.filter(x=>/^(Date|Créé le|Date prévue|Date de réalisation|Mois)$/.test(x)).map(x=>x+' (mois)'),...c.filter(x=>/^Localisation$/.test(x)).flatMap(x=>[x+' (niv. 1)',x+' (niv. 2)',x+' (niv. 3)'])];const all=[...c,...d,...levelCols(b.src).filter(x=>!d.includes(x))];if(v&&!all.includes(v))all.unshift(v);return all.map(x=>[x,x])};
+const NUMC=b=>{const r=(LIVE.DATA[b.src]||[])[0]||{};return LIVE.colsOf(b.src).filter(c=>typeof r[c]==='number'||/Montant|Temps|Durée|^Conso$/.test(c)).map(c=>[c,c])};
 const FILT=b=>`<details><summary>Période et filtres du bloc</summary><div class="hint" style="margin-top:6px">Site ${esc(LIVE.site)} · filtres de la page appliqués.</div>${S('Période du bloc','range',b.range||'',[['','Période du rapport ('+PER[st.per][2]+')'],['cumul','Cumul depuis janvier'],['all','Toutes les données']])}<label class="f">Filtres (un par ligne : Col = a|b · Col != a · Col ~ texte)<textarea data-k="where" rows="3">${esc((Array.isArray(b.where)?b.where:String(b.where||'').split('\n')).filter(Boolean).join('\n'))}</textarea></label></details>`;
 async function loadComs(){const C=await LIVE.comments(st.per);R&&R.pages.forEach(p=>p.blocks.forEach(b=>{if(b.type==='com'){const c=C[b.id];b.html=c?c.texte:'';b.ok=c?!!c.valide:false}}))}
 function SPEC(T){const W={};
@@ -427,7 +427,7 @@ function sugg(){const c=page().blocks.find(b=>b.type==='chart'&&b.kind==='bar'&&
 const F=(l,k,v,t='text',x='')=>`<label class="f">${l}<input type="${t}" data-k="${k}" value="${esc(v??'')}" ${x}></label>`;
 const S=(l,k,v,o)=>`<label class="f">${l}<select data-k="${k}">${o.map(([a,b])=>`<option value="${a}"${String(a)===String(v??'')?' selected':''}>${b}</option>`).join('')}</select></label>`;
 const C=(l,k,v)=>`<label class="chk"><input type="checkbox" data-k="${k}" ${v?'checked':''}> ${l}</label>`;
-const SRCS=['GS_Devis','GS_Entries','GS_Gmao_Corr','GS_Gmao_Prev'].map(x=>[x,x]);
+const SRCS=['GS_Devis','GS_Entries','GS_Gmao_Corr','GS_Gmao_Prev','Consommations'].map(x=>[x,LIVE.srcName(x)]);
 /* options de graphique partagées par camembert et courbes/barres */
 function legendPosUI(b){return S('Position de la légende','legendPos',b.legendPos||'',[['','Automatique'],['top','Haut'],['bottom','Bas'],['left','Gauche'],['right','Droite'],['none','Aucune']])}
 function labelsUI(b){return (b.kind==='pie'?'':S('Position des étiquettes','labelPos',b.labelPos||'top',[['top','Dessus'],['inside','Dedans'],['bottom','Dessous']]))+F('Taille des étiquettes (px)','labelSize',b.labelSize||'','number')+F('Couleur des étiquettes','labelColor',b.labelColor||'#1c2430','color')+F('Unité affichée (ex. kWh)','unit',b.unit||'')}
@@ -438,7 +438,7 @@ data:b=>{let h=F('Titre','title',b.title);
   if(b.kind==='pie')h+=S('Catégorie','cat',b.cat,OPTX(b,b.cat))+S('Valeur (vide = nombre de lignes)','val',b.val||'',[['','— nombre de lignes —'],...NUMC(b)])+S('Agrégat','agg',b.agg||'sum',[['sum','Somme'],['count','Nombre'],['avg','Moyenne']])+F('Top N (reste = « Autres »)','topN',b.topN||'','number','min="1"');
   else h+=S('Axe X','xcol',b.xcol,OPTX(b,b.xcol))+S('Regroupement dates','gran',b.gran||'',[['','Aucun'],['m','Mois'],['w','Semaine'],['q','Trimestre']])+`<div><div class="k">Séries (superposables)</div>${b.series.map((s,i)=>`<div class="card ser"><span class="sw" style="background:${s.color||(i?'#f59e0b':(b.color||'#2e6fe8'))}"></span><span style="flex:1">${esc(s.name)} · ${s.type==='line'?'courbe':'barres'}${s.axis?' · axe droit':''}</span>${i?`<button class="btn ic" data-act="sdel" data-i="${i}" aria-label="Retirer la série">✕</button>`:''}</div>`).join('')}<button class="ghost" data-act="sadd" style="margin-top:6px">+ Ajouter une série (N-1)</button></div>`;
   h+=``+FILT(b)}
- else if(b.type==='kpi')h+=F('Valeur affichée (calculée)','value',b.value,'text','readonly')+S('Source de ce bloc','src',b.src,SRCS)+S('Agrégat','agg',b.agg||'count',[['count','Nombre de lignes'],['sum','Somme'],['avg','Moyenne'],['pct','% de lignes = … (cases)']])+(b.agg==='sum'||b.agg==='avg'?S('Colonne','col',b.col||'',[['','—'],...NUMC(b)])+F('Unité','unit',b.unit||''):'')+(b.agg==='pct'?F('Lignes comptées (ex. Etat = Archivé)','pct',b.pct||''):'')+S('Comparer à','cmp',b.cmp||'',[['','Aucun'],['n1','N-1'],['n2','N-2']])+FILT(b);
+ else if(b.type==='kpi')h+=F('Valeur affichée (calculée)','value',b.value,'text','readonly')+Q('Source de ce bloc','src',b.src,SRCS)+S('Agrégat','agg',b.agg||'count',[['count','Nombre de lignes'],['sum','Somme'],['avg','Moyenne'],['pct','% de lignes = … (cases)']])+(b.agg==='sum'||b.agg==='avg'?S('Colonne','col',b.col||'',[['','—'],...NUMC(b)])+F('Unité','unit',b.unit||''):'')+(b.agg==='pct'?F('Lignes comptées (ex. Etat = Archivé)','pct',b.pct||''):'')+S('Comparer à','cmp',b.cmp||'',[['','Aucun'],['n1','N-1'],['n2','N-2']])+FILT(b);
  else if(b.type==='table')h+=S('Source de ce bloc','src',b.src,SRCS)+`<div><div class="k">Colonnes (cocher pour afficher)</div>${b.cols.map(c=>`<label class="chk card" style="margin:3px 0;padding:6px 8px"><input type="checkbox" data-col="${esc(c)}" ${(b.hide||[]).includes(c)?'':'checked'}> ⠿ ${esc(c)}</label>`).join('')}</div>`+F('Nombre de lignes max (vide = toutes)','max',b.max||'','number','min="1"')+FILT(b);
  else if(b.type==='text'||b.type==='com')h=`<label class="f">Texte<textarea data-k="html" rows="5">${esc((b.html||'').replace(/<br>/g,'\n'))}</textarea></label><div class="hint">Jetons : {{mois}}, {{periode}}, {{client}}…</div>`;
  else if(b.type==='image')h+=`<label class="btn" style="justify-content:center">Choisir un fichier (logo…)<input type="file" accept="image/*" data-img="1" hidden></label><div class="hint">Ou Ctrl+V d'une image copiée.</div>`;
@@ -467,7 +467,7 @@ function render(){
  ($('#pinfo')||{}).textContent=`${st.page+1} / ${R.pages.length}`;
  $('#crumbC').textContent=R.client+(LIVE.code?' · '+LIVE.code:'');$('#crumbN').textContent=(LIVE.cfgName.split(' – ')[1]||LIVE.cfgName);$('#note').textContent=`Rapport ${LIVE.site} · ${PER[st.per][1]} · données SharePoint lues en direct.`;
  const D=st.mode==='data';$('#page').hidden=D;$('#dview').hidden=!D;
- if(D){const s=SRCDATA[st.src];$('#dview').innerHTML=`<div class="dh"><strong>${st.src}</strong><span class="hint">${s.n} lignes · aperçu des ${s.rows.length} premières</span></div><div class="tw"><table class="tb big"><thead><tr>${s.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+ if(D){const s=SRCDATA[st.src];$('#dview').innerHTML=`<div class="dh"><strong>${esc(LIVE.srcName(st.src))}</strong><span class="hint">${s.n} lignes · aperçu des ${s.rows.length} premières</span></div><div class="tw"><table class="tb big"><thead><tr>${s.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
  else{$('#page').innerHTML=page().blocks.map(blockHTML).join('')+(st.footer&&st.page?`<div class="pfoot"><span>SE3M · ${esc(R.client)}</span><span>${PER[st.per][1]}</span><span>${st.page+1} / ${R.pages.length}</span></div>`:'')+'<i class="guide gv" hidden></i><i class="guide gh" hidden></i>';drawCharts()}
  renderInsp()}
 function renderInsp(){const I=$('#insp'),b=cur();
@@ -504,7 +504,7 @@ function act(a,t){const b=cur(),p=page();
  case'fdel':snap();p.filters.splice(+t.dataset.i,1);render();break;
  case'reset':snap();seed();st.page=0;st.sel=null;render();toast('Rapport repris du modèle SE3M (Ctrl+Z pour annuler)');break;
  case'import':toast('Import Excel/CSV : menu Données › Envoi GMAO ou Import historique de la plateforme');break;
- case'reload':toast('Lecture de '+st.src+'…');LIVE.loadSrc(st.src).then(()=>{render();toast('Liste '+st.src+' relue sur SharePoint')});break;
+ case'reload':toast('Lecture : '+LIVE.srcName(st.src)+'…');LIVE.loadSrc(st.src).then(()=>{render();toast(LIVE.srcName(st.src)+' : liste relue sur SharePoint')});break;
  case'pull':toast('Lecture SharePoint…');Promise.all([LIVE.load(),LIVE.configs().then(c=>CFGS=c)]).then(()=>{render();toast('Données et configs relues')});break;
  case'histo':toast('Historique : menu Données › Import historique de la plateforme');break;
  case'pdf':printAll();break;
@@ -637,7 +637,7 @@ function chartOpt(b){const fs=Math.max(8,$('#page').clientWidth/115),h=hlOn(),so
 
 /* ---------- chiffres clés et tableaux ---------- */
 function kpiHTML(b){const v=numOf(b.value),c=LIVE.ruleColor(b.rules,v)||(b.rule&&v<b.rule?'#c0101e':b.color||'#1c2430');
- return`<div class="kl">${esc(tok(b.title))}</div><div class="big" style="color:${c}">${esc(b.value)}</div>${b.sub?`<div class="kl">${esc(b.sub)}</div>`:''}${b.selected&&st.hl?`<div class="kl">▸ Sélection : ${esc(st.hl.label)}</div>`:''}`}
+ return`<div class="kl">${esc(tok(b.title))}</div><div class="big" style="color:${c}">${esc(b.value)}</div>${b.sub?`<div class="kl">${esc(b.sub)}</div>`:''}${b.note?`<div class="kl" style="color:#b45309">${esc(b.note)}</div>`:''}${b.selected&&st.hl?`<div class="kl">▸ Sélection : ${esc(st.hl.label)}</div>`:''}`}
 function manualHTML(b){const ed=st.mode==='build',head=b.header!==false;
  return`<div class="tw"><table class="tb man">${b.cells.map((r,i)=>`<tr>${r.map((v,j)=>{const tag=head&&!i?'th':'td';return`<${tag} data-cell="${i},${j}"${ed?' contenteditable="true"':''}>${esc(tok(v))}</${tag}>`}).join('')}</tr>`).join('')}</table></div>`}
 function tableHTML(b){if(b.mode==='manual')return manualHTML(b);
@@ -683,6 +683,55 @@ function rulesUI(b){const r=b.rules||[];return`<details${r.length?' open':''}><s
   else if(b.type==='chart'&&b.kind!=='pie')h+=K('Empiler les barres / aires','stack',b.stack)+K('Courbes lissées','smooth',b.smooth)+`<div class="row">${P('Y min','ymin',b.ymin,'number')}${P('Y max','ymax',b.ymax,'number')}</div><div class="row">${P('Axe droit min','y2min',b.y2min,'number')}${P('Axe droit max','y2max',b.y2max,'number')}</div>`+P('Titre axe X','xtitle',b.xtitle)+P('Titre axe droit','y2title',b.y2title);
   return['chart','kpi','table'].includes(b.type)&&b.mode!=='manual'&&b.kind!=='pie'?h+rulesUI(b):h}}
 
+/* source « Consommations » : réglages de départ d'un bloc, puis énergie et compteurs à cocher */
+const CONSO='Consommations';
+function consoInit(b){
+ if(b.type==='kpi'){b.agg='sum';b.col='Conso'}
+ else if(b.type==='table'){b.cols=['Mois','Compteur','Conso','Unité'];b.df='m'}
+ else if(b.kind==='pie'||b.kind==='gauge'){b.cat=b.cat||'Compteur';b.val='Conso';b.agg='sum'}
+ else{b.xcol=b.xcol||'Mois (mois)';b.series=[{name:'Conso',agg:'sum',col:'Conso'}]}}
+function consoPickUI(b){LIVE.needConso();const o=LIVE.consoChoices(b),on=new Set((b.meters||[]).map(esc));
+ return`<label class="f">Énergie<select data-p="energy">${o.energies.map(([a,t])=>`<option value="${a}"${a===esc(b.energy||'')?' selected':''}>${t}</option>`).join('')}</select></label>
+ <details${on.size?' open':''}><summary>Compteurs${on.size?' ('+on.size+' cochés)':' : généraux'}</summary><div class="hint" style="margin:6px 0">Rien de coché : les généraux et les compteurs non rattachés, sans compter deux fois les sous-compteurs.</div>${o.meters.map(([id,n])=>`<label class="chk card" style="margin:3px 0;padding:6px 8px"><input type="checkbox" data-meter="${id}" ${on.has(id)?'checked':''}> ${n}</label>`).join('')}</details>`}
+{const data1=INS.data;INS.data=b=>data1(b)+(b.src===CONSO&&b.mode!=='manual'?consoPickUI(b):'')}
+
+/* ---------- listes du rapport : cocher ajoute les pages du mensuel, décocher les masque sans les perdre (R.off) ---------- */
+const LISTES=[['GS_Devis',/^6\.[12]/],['GS_Entries',/^(4\.|5\.|7\.1)/],['GS_Gmao_Corr',/^8\./],['GS_Gmao_Prev',/^9\.1/],[CONSO,null]];
+const pageListe=p=>{const s=new Set(p.blocks.map(b=>b.type==='syno'||b.type==='conso'?CONSO:b.mode==='manual'?null:b.src).filter(Boolean));return s.size===1?[...s][0]:null};
+const pagesOf=n=>R.pages.filter(p=>pageListe(p)===n);
+const sansNum=t=>String(t||'').replace(/^\d+(\.\d+)*\.?\s*/,'');
+/* page déjà là : mêmes titres de blocs, ou même titre de page si ses blocs n'en ont pas */
+const titresOf=p=>p.blocks.filter(b=>b.src&&b.title).map(b=>b.title);
+const dejaLa=m=>{const t=titresOf(m);return R.pages.some(p=>t.length?t.every(x=>titresOf(p).includes(x)):sansNum(p.title)===sansNum(m.title))};
+function pageConso([e,l]){const k=(o)=>({type:'kpi',src:CONSO,energy:e,agg:'sum',col:'Conso',cmp:'n1',t:80,h:130,...o}),v={agg:'sum',col:'Conso'};
+ return{title:'Consommations – '+l,blocks:[H('Consommations – '+l),k({l:40,w:300,title:l+' : {{mois}}'}),k({l:350,w:300,title:l+' : cumul',range:'cumul'}),
+  {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Mois (mois)',l:40,t:220,w:740,h:330,legendPos:'bottom',title:l+' : conso par mois, comparée à N-1',series:[{name:'Année en cours',...v},{name:'N-1',n1:true,...v,color:'#c9cfd6'}]},
+  {type:'chart',kind:'bar',src:CONSO,energy:e,xcol:'Compteur',l:790,t:80,w:450,h:470,title:l+' : par compteur, {{mois}}',series:[{name:'Conso',...v}]},COM(40,560,1200,130)]}}
+function modelesOf(n){if(n===CONSO)return LIVE.consoEnergies(st.per).map(pageConso);
+ const re=LISTES.find(x=>x[0]===n)[1];
+ return tplBase().map(x=>x.page).filter(p=>re.test(p.title)).map(p=>{const h=p.blocks.find(b=>b.type==='text'&&b.head);p.title=sansNum(p.title);if(h)h.html=sansNum(h.html);
+  if(LIVE.loc&&n!=='GS_Devis')p.blocks.forEach(b=>{if(b.src)b.where=(b.where||[]).concat('Localisation ~ '+LIVE.loc)});return p})}
+async function ajouterPages(n){
+ if(n===CONSO){toast('Lecture des compteurs…');await LIVE.loadConso()}
+ const add=modelesOf(n).filter(m=>!dejaLa(m));
+ if(!add.length){render();return toast(n===CONSO&&LIVE.ERR[n]?'Compteurs indisponibles':n===CONSO&&!LIVE.consoEnergies(st.per).length?'Aucune consommation sur les 12 derniers mois':'Les pages du mensuel sont déjà là')}
+ snap();add.forEach(p=>p.blocks.forEach(b=>b.id=uid()));
+ const mine=R.pages.map(pageListe).lastIndexOf(n),fin=R.pages.findIndex(p=>/analyse|préconisation/i.test(p.title)),at=mine>=0?mine+1:fin>0?fin:R.pages.length;
+ R.pages.splice(at,0,...add);st.page=at;st.sel=null;await loadComs();render();
+ toast(LIVE.srcName(n)+' : '+add.length+' page'+(add.length>1?'s ajoutées':' ajoutée')+' (Ctrl+Z pour annuler)')}
+async function cocherListe(n,on){
+ if(!on){const out=R.pages.map((page,at)=>({at,page})).filter(x=>pageListe(x.page)===n);
+  if(!out.length)return render();
+  if(out.length===R.pages.length){render();return toast('Le rapport doit garder au moins une page')}
+  snap();(R.off=R.off||{})[n]=out;R.pages=R.pages.filter(p=>pageListe(p)!==n);fixSel();st.sel=null;render();
+  return toast(LIVE.srcName(n)+' : '+out.length+' page'+(out.length>1?'s masquées':' masquée')+', gardée'+(out.length>1?'s':'')+' avec le rapport')}
+ const back=(R.off||{})[n];if(!back||!back.length)return ajouterPages(n);
+ snap();back.forEach(x=>R.pages.splice(Math.min(x.at,R.pages.length),0,x.page));delete R.off[n];
+ st.page=R.pages.indexOf(back[0].page);st.sel=null;await loadComs();render();toast(LIVE.srcName(n)+' : pages remises')}
+function listesUI(){return`<div><div class="k">Listes du rapport</div><div class="hint" style="margin-bottom:4px">Cocher ajoute les pages du rapport mensuel. Décocher les masque sans les perdre.</div>${LISTES.map(([n])=>{const k=pagesOf(n).length,o=((R.off||{})[n]||[]).length;
+ return`<div class="card row" style="margin:3px 0;padding:6px 8px;flex-wrap:nowrap"><label class="chk" style="flex:1;min-width:0;margin:0"><input type="checkbox" style="flex:none" data-liste="${esc(n)}" ${k?'checked':''}><span style="min-width:0">${esc(LIVE.srcName(n))}<br><span class="hint">${k?k+' page'+(k>1?'s':''):o?o+' masquée'+(o>1?'s':''):'aucune page'}</span></span></label>${k?`<button class="btn ic" data-act="listeadd" data-n="${esc(n)}" title="Ajouter les pages du mensuel qui manquent" aria-label="Ajouter les pages du mensuel : ${esc(LIVE.srcName(n))}">＋</button>`:''}</div>`}).join('')}</div>`}
+{const rep0=MENUS.report;MENUS.report=()=>rep0().replace('</h2>',()=>'</h2>'+listesUI())}
+
 function consoUI(b){const o=LIVE.consoChoices(b),on=new Set(b.meters||[]);
  const opt=(l,v)=>l.map(([a,t])=>`<option value="${a}"${a===esc(v)?' selected':''}>${t}</option>`).join('');
  return`<label class="f">Énergie<select data-p="energy">${opt(o.energies,b.energy||'')}</select></label>${Q('Affichage','view',b.view||'courbe',[['courbe','Courbe 12 mois comparée à N-1'],['table','Tableau mois par mois']])}
@@ -691,10 +740,10 @@ function consoUI(b){const o=LIVE.consoChoices(b),on=new Set(b.meters||[]);
 /* ---------- menus Données et Rapport ---------- */
 function formatsUI(){const f=(R.formats||{})[st.src]||{};return`<details><summary>Formats des colonnes (dans les tableaux)</summary>${LIVE.colsOf(st.src).map(c=>`<label class="f">${esc(c)}<select data-fmt="${esc(c)}">${[['','Automatique'],['num','Nombre'],['eur','Montant €'],['dur','Durée (heures)'],['pct','Pourcentage'],['date','Date jj/mm/aaaa'],['text','Texte']].map(([a,b])=>`<option value="${a}"${a===(f[c]||'')?' selected':''}>${b}</option>`).join('')}</select></label>`).join('')}</details>`}
 function levelsUI(){return`<details><summary>Niveaux d'une colonne</summary><div class="hint" style="margin:6px 0">Découpe « A, B, C » : le niveau 2 donne B.</div>${(R.levels||[]).map((l,i)=>l.src===st.src?`<div class="card row"><span style="flex:1">${esc(l.col)} (niv. ${l.n})</span><button class="btn ic" data-act="lvldel" data-i="${i}" aria-label="Retirer">✕</button></div>`:'').join('')}<div class="row" style="margin-top:6px"><select id="lvcol" style="flex:1">${LIVE.colsOf(st.src).map(c=>`<option${c==='Localisation'?' selected':''}>${esc(c)}</option>`).join('')}</select><input type="number" id="lvn" value="2" min="1" max="9" style="width:56px" aria-label="Niveau"><button class="btn" data-act="lvladd">Ajouter</button></div></details>`}
-MENUS.data=()=>{if(!srcNames().includes(st.src))st.src='GS_Devis';const file=(R.files||{})[st.src];return`<h2>Données</h2><label class="f">Source principale<select data-set="src">${srcNames().map(x=>`<option${x===st.src?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
+MENUS.data=()=>{if(!srcNames().includes(st.src))st.src='GS_Devis';if(st.src===CONSO)LIVE.needConso();const file=(R.files||{})[st.src];return`<h2>Données</h2><label class="f">Source principale<select data-set="src">${srcNames().map(x=>`<option value="${esc(x)}"${x===st.src?' selected':''}>${esc(LIVE.srcName(x))}</option>`).join('')}</select></label>
  <label class="btn" style="justify-content:center">⬆ Importer Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" data-xlsx="1" hidden></label>
  <div class="row">${file?'<button class="btn" data-act="filedel" style="color:var(--dng)">Retirer ce fichier</button>':'<button class="btn" data-act="reload">↻ Relire</button>'}<button class="btn" data-act="histo">📥 Historique</button><button class="btn" data-act="envoi">📤 Envoi GMAO</button></div>
- <div class="card">${SRCDATA[st.src].n} lignes · ${file?'fichier importé, enregistré avec le rapport':'liste SharePoint lue en direct'}${LIVE.ERR[st.src]?'<br><b style="color:var(--dng)">'+esc(LIVE.ERR[st.src])+'</b>':''}</div>${formatsUI()}${levelsUI()}`};
+ <div class="card">${SRCDATA[st.src].n} lignes · ${file?'fichier importé, enregistré avec le rapport':st.src===CONSO?'calculées depuis les compteurs et les relevés':'liste SharePoint lue en direct'}${LIVE.ERR[st.src]?'<br><b style="color:var(--dng)">'+esc(LIVE.ERR[st.src])+'</b>':''}</div>${formatsUI()}${levelsUI()}`};
 function cumulUI(){const M=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
  return`<label class="chk"><input type="checkbox" data-ref="1" ${R.refDate?'checked':''}> Figer la date de référence${R.refDate?' ('+R.refDate.split('-').reverse().join('/')+')':''}</label>
  <label class="f">Début du cumul<select data-cum="1">${M.map((m,i)=>`<option value="${i}"${i===+(R.cumStart||0)?' selected':''}>1er ${m}</option>`).join('')}</select></label>`}
@@ -722,6 +771,7 @@ const PLUS={
  lvladd:()=>{const col=$('#lvcol').value,n=Math.max(1,Math.min(9,+$('#lvn').value||1));if((R.levels||[]).some(l=>l.src===st.src&&l.col===col&&l.n===n))return toast('Ce niveau existe déjà');snap();(R.levels=R.levels||[]).push({src:st.src,col,n});redo2(`Colonne « ${col} (niv. ${n}) » ajoutée aux listes de colonnes`)},
  lvldel:(b,t)=>{snap();R.levels.splice(+t.dataset.i,1);redo2()},
  filedel:()=>{if(R.pages.some(p=>p.blocks.some(x=>x.src===st.src)))return toast('Des blocs utilisent ce fichier : change leur source d\'abord');snap();delete R.files[st.src];SRCS.splice(SRCS.findIndex(x=>x[0]===st.src),1);st.src='GS_Devis';redo2('Fichier retiré du rapport')},
+ listeadd:(b,t)=>ajouterPages(t.dataset.n),
  envoi:()=>goHost('#/data/gmao'),histo:()=>goHost('#/data/import'),
  logout:()=>{const x=LIVE.HOST&&window.parent.document.getElementById('logout');if(x)x.click();else toast('Déconnexion : depuis le menu du compte')},
  shrink:()=>shrinkImages(),
@@ -737,9 +787,9 @@ function moveCol(b,c,d){if(!b.cols.includes(c))return toast('Coche la colonne av
 /* ---------- saisie des réglages ---------- */
 function applyP(b,path,v){
  if(path==='mode'){b.mode=v||undefined;if(v==='manual'&&!b.cells)b.cells=newManual();return}
- if(path==='src'){b.src=v;['cols','hide','colNames','groupBy','groupBy2','sortCol','ruleCol','outCols','rows','cat','val','col','xcol','keys'].forEach(k=>delete b[k]);if(b.type==='chart')b.series=[{name:'Nombre'}];return}
- if(path==='energy'&&b.type==='conso'){b.energy=v;b.meters=[];return}
- if(path==='kind'){b.kind=v;if(v!=='pie'&&v!=='gauge'&&!b.series)b.series=[{name:'Nombre'}];return}
+ if(path==='src'){b.src=v;['cols','hide','colNames','groupBy','groupBy2','sortCol','ruleCol','outCols','rows','cat','val','col','xcol','keys','energy','meters','note'].forEach(k=>delete b[k]);if(b.type==='chart')b.series=[{name:'Nombre'}];if(b.type==='kpi'){delete b.agg;delete b.unit;delete b.pct}if(v===CONSO)consoInit(b);return}
+ if(path==='energy'&&(b.type==='conso'||b.src===CONSO)){b.energy=v;b.meters=[];return}
+ if(path==='kind'){b.kind=v;if(v!=='pie'&&v!=='gauge'&&!b.series)b.series=[{name:'Nombre'}];if(b.src===CONSO)consoInit(b);return}
  setP(b,path,v);
  const m=/^series\.(\d+)\.(\w+)$/.exec(path);if(m){const s=b.series[+m[1]];if(m[2]==='col'){if(v){s.agg=s.agg||'sum';if(/^(Nombre|Série \d+|DI)$/.test(s.name||''))s.name=v}else delete s.agg}if(m[2]==='cmp'){delete s.n1}}}
 const valueOf=t=>t.type==='checkbox'?t.checked:t.dataset.t==='num'?(t.value===''?undefined:+t.value):t.value;
@@ -747,6 +797,7 @@ let typingP=null;
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset,b=cur();if(!b||d.p===undefined||t.type==='checkbox'||t.tagName==='SELECT')return;
  if(!typingP)snap();else clearTimeout(typingP);typingP=setTimeout(()=>typingP=null,800);applyP(b,d.p,valueOf(t));dirty();repaint()});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,b=cur();
+ if(d.liste){cocherListe(d.liste,t.checked);return}
  if(d.fmt!==undefined){snap();R.formats=R.formats||{};const f=R.formats[st.src]||(R.formats[st.src]={});if(t.value)f[d.fmt]=t.value;else delete f[d.fmt];render();return}
  if(d.ref){snap();if(t.checked){const n=new Date();R.refDate=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`}else delete R.refDate;syncFiles();loadComs().then(render);return}
  if(d.cum){snap();R.cumStart=+t.value;render();return}
@@ -781,7 +832,7 @@ async function exportHTML(){
  toast('Préparation de la présentation…');
  try{
   await LIVE.synoReady(R);
-  const snap={...LIVE.snapshot(R),R:JSON.parse(JSON.stringify(R))};
+  const snap={...LIVE.snapshot(R),R:JSON.parse(JSON.stringify({...R,off:undefined}))};/* pages masquées : jamais dans le fichier envoyé */
   const json=JSON.stringify(snap,function(k,v){const o=this[k];return o instanceof Date?{__d:o.getTime()}:v});
   const clone=document.documentElement.cloneNode(true);clone.querySelectorAll('#presBar,style[data-pres]').forEach(x=>x.remove());clone.querySelectorAll('script').forEach(x=>{if(x.textContent.includes('SE3M_SNAPSHOT_TXT'))x.remove()});
   let h='<!DOCTYPE html>'+clone.outerHTML;
@@ -817,7 +868,7 @@ async function boot(){
  const [sp,cfg]=await Promise.all([LIVE.status(),LIVE.loadCfg(),LIVE.load(),LIVE.configs().then(c=>CFGS=c)]);
  $('#spWho').textContent=sp.connected?`Connecté : ${sp.user} (${sp.role})`:'Non connecté';$('[data-pop=spPop] .dot').style.background=sp.connected?'':'var(--dng)';
  const applyLoc=()=>{if(LIVE.loc)R.pages.forEach(p=>p.blocks.forEach(b=>{if(b.src==='GS_Entries'||b.src==='GS_Gmao_Corr'||b.src==='GS_Gmao_Prev')b.where=(b.where||[]).concat('Localisation ~ '+LIVE.loc)}))};
- if(cfg&&Array.isArray(cfg.pages)&&cfg.pages.every(p=>Array.isArray(p.blocks)&&p.blocks.every(b=>'l' in b))){R=cfg;if(cfg.per&&PER[cfg.per])st.per=cfg.per;if(LIVE.isNew){R.pages.forEach(p=>p.blocks.forEach(b=>{b.id=uid()}));applyLoc();dirty()}}
+ if(cfg&&Array.isArray(cfg.pages)&&cfg.pages.every(p=>Array.isArray(p.blocks)&&p.blocks.every(b=>'l' in b))){R=cfg;if(cfg.per&&PER[cfg.per])st.per=cfg.per;if(LIVE.isNew){[...R.pages,...Object.values(R.off||{}).flat().map(x=>x.page)].forEach(p=>p.blocks.forEach(b=>{b.id=uid()}));applyLoc();dirty()}}
  else{if(LIVE.tpl==='RE'&&!cfg)seedRE();else seed();if(cfg&&!LIVE.isNew)toast('Ancienne config du studio : rapport repris du modèle SE3M. Enregistrer remplacera l\'ancienne.');
   applyLoc();
   if(LIVE.isNew)dirty()}

@@ -74,7 +74,12 @@
     GS_Gmao_Prev: { col: 'EnsembleImmobilier', date: 'Date prévue', mine: (f) => gm(f.EnsembleImmobilier), row: (f) => { const m = /(\d{1,2})\D+(\d{4})/.exec(f.Semaine || ''); return { id: f.Title || '', Semaine: f.Semaine || '', 'Date prévue': m ? weekMonday(+m[2], +m[1]) : pdate(f.DateRealisation), Etat: f.Etat || '', Gamme: f.NomGamme || '', 'Code gamme': f.CodeGamme || '', Famille: f.Famille || '', Localisation: f.Localisation || '', 'Équipement': f.LibelleEquipement || '', 'Temps prévu': num(f.TempsPrevu), 'Temps réel': num(f.TempsReel), 'Date de réalisation': pdate(f.DateRealisation) }; } },
   };
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
-  const DATA = {}, ERR = {};
+  /* Consommations : pas une liste lue telle quelle, mais calculée par la plateforme (compteurs + relevés), à la demande */
+  const CONSO = 'Consommations';
+  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', Conso: num(f.conso), Alerte: f.alerte || '' }) };
+  const LABEL = { GS_Devis: 'Devis', GS_Entries: 'Événements', GS_Gmao_Corr: 'DI (correctif)', GS_Gmao_Prev: 'Préventif' };
+  const srcName = (n) => LABEL[n] || n;
+  const DATA = { [CONSO]: [] }, ERR = {};
   let PLANS = { plan: {}, sst: {} };
   /* Données gardées dans la plateforme (SE3M_HOST) : à la réouverture, affichage immédiat puis relecture en fond. */
   const keep = HOST ? (HOST.editorCache || (HOST.editorCache = {})) : {};
@@ -97,11 +102,12 @@
   const put = (n, all) => { DATA[n] = all.filter(SRC[n].mine).map(SRC[n].row); delete ERR[n]; };
   const putPlans = (p) => { PLANS = p; };
   async function loadSrc(n) {
+    if (SRC[n].calc) { synoRead = null; return loadSyno(); }
     try { put(n, await read(rowsPath(n))); }
     catch (e) { DATA[n] = []; ERR[n] = e.message; }
   }
   const PARTS = [
-    ...Object.keys(SRC).map((n) => ({ path: rowsPath(n), use: (d) => put(n, d), get: () => loadSrc(n) })),
+    ...Object.keys(SRC).filter((n) => !SRC[n].calc).map((n) => ({ path: rowsPath(n), use: (d) => put(n, d), get: () => loadSrc(n) })),
     { path: PLANS_PATH, use: putPlans, get: () => read(PLANS_PATH).then(putPlans).catch(() => {}) },
   ];
   async function refresh(parts) {
@@ -147,7 +153,7 @@
   }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
-  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations')) : Object.keys(SRC[n].row({})); }
+  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && c === 'id')) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && c === 'id')); }
   function get(r, c) {
     if (c in r) return r[c];
     let m = /^(.*) \(niv\. (\d)\)$/.exec(c); if (m) { const v = String(r[m[1]] ?? '').split(/\s*,\s*/)[+m[2] - 1]; return v ? v.toUpperCase() : '∅'; }
@@ -161,11 +167,34 @@
     const [, c, op, v] = m, alts = v.split('|').map(hn), re = new RegExp(hn(v), 'i');
     return (r) => { const x = hn(show(get(r, c.trim()))); const ok = op.includes('~') ? re.test(x) : alts.includes(x); return op.startsWith('!') ? !ok : ok; };
   }
+  /* Consommations : une seule énergie à la fois (unités différentes) ; compteurs cochés, sinon ceux « Dans le total » */
+  const consoEnergy = (b) => (b.energy ? EN[b.energy] || b.energy : (DATA[CONSO][0] || {})['Énergie']);
+  function consoPick(b) {
+    const e = consoEnergy(b), ids = new Set(b.meters || []);
+    return (r) => r['Énergie'] === e && !r.Alerte && (ids.size ? ids.has(r.id) : r['Dans le total'] === 'Oui');
+  }
+  /* compteurs suivis les 12 mois d'avant mais sans conso un mois de la période : le total affiché est partiel */
+  function consoMissing(b, per) {
+    const [a, z] = rangeOf(per, b.range); if (!a) return 0;
+    const ok = (DATA[CONSO] || []).filter(consoPick(b)), last = new Date(Math.min(z, today)), names = new Set();
+    for (let d = new Date(a.getFullYear(), a.getMonth(), 1); d <= last; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+      const from = new Date(d.getFullYear() - 1, d.getMonth(), 1), has = new Set(ok.filter((r) => +r.Mois === +d).map((r) => r.id));
+      ok.forEach((r) => { if (r.Mois >= from && r.Mois < d && !has.has(r.id)) names.add(r.id); });
+    }
+    return names.size;
+  }
+  /* énergies qui ont une conso dans le total sur les 12 mois de la période */
+  function consoEnergies(per) {
+    const z = endOf(per), a = new Date(z.getFullYear() - 1, z.getMonth() + 1, 1);
+    const on = new Set((DATA[CONSO] || []).filter((r) => r['Dans le total'] === 'Oui' && !r.Alerte && r.Conso && r.Mois >= a && r.Mois <= z).map((r) => r['Énergie']));
+    return Object.entries(EN).filter(([, l]) => on.has(l));
+  }
   function rowsFor(b, per, pageFilters, shift = 0) {
     const n = b.src; if (!SRC[n]) return [];
     const [a, z] = rangeOf(per, b.range, shift), dc = SRC[n].date;
     const wh = Array.isArray(b.where) ? b.where : String(b.where || '').split('\n');
     const conds = [...(pageFilters || []), ...wh].filter((x) => String(x).trim()).map(cond);
+    if (n === CONSO) conds.push(consoPick(b));
     return (DATA[n] || []).filter((r) => { const d = r[dc]; if (a && dc && (!d || d < a || d > z)) return false; return conds.every((f) => f(r)); });
   }
   const agg = (rows, a, col) => { if (!a || a === 'count') return rows.length; const v = rows.map((r) => num(get(r, col))).filter((x) => x != null); const s = v.reduce((t, x) => t + x, 0); return a === 'avg' ? (v.length ? s / v.length : 0) : s; };
@@ -222,6 +251,7 @@
      sel = sélection d'un graphique cliqué : { src, from, pred } ; elle agit sur les autres blocs de la même source. */
   function fill(b, per, pageFilters, sel) {
     if (b.mode === 'manual' || !b.src || !SRC[b.src]) return;
+    if (SRC[b.src].calc) needConso();
     const rows = rowsFor(b, per, pageFilters);
     const mark = sel && sel.src === b.src && sel.from !== b.id ? sel.pred : null;
     if (b.type === 'table') table(b, rows, mark);
@@ -260,15 +290,25 @@
       const a = b.agg || 'count', only = (list) => (mark ? list.filter(mark) : list), mine = only(rows); let v;
       if (a === 'pct') { const f = cond(b.pct); v = mine.length ? fr(mine.filter(f).length / mine.length * 100) + ' %' : '–'; }
       else { const x = agg(mine, a, b.col); v = fr(x, a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : ''); }
+      const unit0 = b.unit;
+      if (b.src === CONSO) {
+        b.unit = b.unit || (a === 'sum' || a === 'avg' ? (rows[0] || (DATA[CONSO] || []).find(consoPick(b)) || {})['Unité'] : '') || '';
+        if (a === 'sum' || a === 'avg') v = !SNAP && synoFail ? 'Compteurs indisponibles' : !SNAP && !synoOk ? '…' : mine.length ? fr(agg(mine, a, b.col), 1) + (b.unit ? ' ' + b.unit : '') : '—';
+        const miss = a === 'sum' && mine.length ? consoMissing(b, per) : 0;
+        b.note = miss ? `Total partiel : ${miss} compteur${miss > 1 ? 's' : ''} sans relevé` : '';
+      }
       b.value = v;
       if (mark) b.selected = true; else delete b.selected;
-      if (b.cmp === 'n1' || b.cmp === 'n2') { const r1 = only(rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2)); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); }
+      if (b.cmp === 'n1' || b.cmp === 'n2') { const r1 = only(rowsFor(b, per, pageFilters, b.cmp === 'n1' ? -1 : -2)); b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + (a === 'pct' ? (r1.length ? fr(r1.filter(cond(b.pct)).length / r1.length * 100) + ' %' : '–') : fr(agg(r1, a, b.col), a === 'count' ? 0 : 1) + (b.unit ? ' ' + b.unit : '')); if (b.src === CONSO && !r1.length) b.sub = (b.cmp === 'n1' ? 'N-1 : ' : 'N-2 : ') + '—'; }
+      if (unit0) b.unit = unit0; else delete b.unit;
     }
   }
   /* rien de calculé dans la config enregistrée */
   function strip(R) {
     const c = JSON.parse(JSON.stringify(R));
-    c.pages.forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
+    // pages masquées (listes décochées) : gardées avec le rapport, nettoyées comme les autres
+    const off = Object.values(c.off || {}).flat().map((x) => x.page);
+    [...c.pages, ...off].forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; delete b.note; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
     return c;
   }
 
@@ -309,11 +349,26 @@
   let synoOk = false, synoFail = false, synoRead = null;
   function loadSyno() {
     if (SNAP || !HOST || !HOST.synoptic) return Promise.resolve();
-    return synoRead || (synoRead = HOST.synoptic.load().then(() => { synoOk = true; }, () => { synoFail = true; }));
+    return synoRead || (synoRead = HOST.synoptic.load().then(() => {
+      synoOk = true; synoFail = false;
+      if (HOST.synoptic.rows) put(CONSO, HOST.synoptic.rows(site));
+    }).catch((e) => { synoFail = true; ERR[CONSO] = (e && e.message) || 'lecture impossible'; }));
+  }
+  /* lecture demandée par un bloc ou le menu Données : redessine à l'arrivée, sans couper une saisie de texte */
+  let consoAsked = false;
+  function needConso() {
+    if (consoAsked || SNAP || synoOk || synoFail || !HOST || !HOST.synoptic) return;
+    consoAsked = true;
+    const draw = (n = 0) => {
+      const el = document.activeElement;
+      if (n < 600 && (pressed || (el && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName))))) return void setTimeout(() => draw(n + 1), 500);
+      try { window.render(); } catch (e) { if (n < 600) setTimeout(() => draw(n + 1), 500); }
+    };
+    loadSyno().then(() => draw());
   }
   const synoBlocks = (R) => ((R && R.pages) || []).flatMap((p) => p.blocks.filter((b) => b.type === 'syno'));
   const consoBlocks = (R) => ((R && R.pages) || []).flatMap((p) => p.blocks.filter((b) => b.type === 'conso'));
-  const synoReady = (R) => (synoBlocks(R).length || consoBlocks(R).length ? loadSyno() : Promise.resolve());
+  const synoReady = (R) => (synoBlocks(R).length || consoBlocks(R).length || ((R && R.pages) || []).some((p) => p.blocks.some((b) => b.src === CONSO)) ? loadSyno() : Promise.resolve());
   const synoMsg = (t) => `<div class="hint">${t}</div>`;
   function synoArgs(b, per) {
     const e = endOf(per);
@@ -400,5 +455,5 @@
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
     return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { conso, consoChoices, syno, synoSmall, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
+  window.LIVE = { srcName, needConso, consoEnergies, loadConso: loadSyno, conso, consoChoices, syno, synoSmall, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
 })();

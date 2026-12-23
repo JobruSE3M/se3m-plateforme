@@ -52,6 +52,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-14 : la barre d'onglets du Suivi sur téléphone garde sa position (21a6651).
 
 ## Éditeur de rapports et export présentation
+- 2026-12-23 : listes à cocher dans le menu Rapport (Devis, Événements, DI, Préventif, Consommations) : cocher ajoute les pages du rapport mensuel, décocher les masque sans les perdre ; « Consommations » devient une source des KPI, graphiques et tableaux (sans compter deux fois les sous-compteurs, total partiel signalé) ; noms clairs des sources.
 - 2026-12-23 : un rapport qui n'a pas pu être lu n'est plus remplacé par le modèle de base (message, bouton Réessayer, enregistrement bloqué) ; un nouveau rapport n'écrase jamais un rapport du même nom (9c87b61).
 - 2026-12-17 : export présentation entièrement modifiable (menus, graphiques, couleurs) ; ré-export sans doublons (ba43792).
 - 2026-12-17 : export HTML = éditeur complet avec données figées, une page à la fois (9efb371).

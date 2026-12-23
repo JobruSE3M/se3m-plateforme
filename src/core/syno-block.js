@@ -2,7 +2,7 @@
    Mêmes calculs que Gestion de site › Synoptique. Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
 import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, batsOf, inBat, energyIndex, chartConso, linkedOf, isCalculated } from './meters.js';
 import { buildTree, balance, withLinks, layTree, hangTree } from './synoptic.js';
-import { consoHtml, consoChoices } from './conso-block.js';
+import { consoHtml, consoChoices, consoRows } from './conso-block.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const STATE = { ok: '#639922', under: '#E08A00', over: '#C0392B' };
@@ -109,5 +109,7 @@ export function synoHost(store, st) {
     // bloc « Consommations » : mêmes listes
     meters: (site, energy) => consoChoices(st, site, energy),
     conso: (opts) => consoHtml(st, opts),
+    // source « Consommations » des KPI, graphiques et tableaux
+    rows: (site) => consoRows(st, site),
   };
 }
