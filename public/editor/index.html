@@ -292,7 +292,7 @@ const svg=(p,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="n
 const RAIL=[['insert','Insérer'],['tpl','Modèles'],['data','Données'],['report','Rapport'],['client','Client'],['sp'],['help','Aide']];
 const PER=LIVE.PER;
 const TNAME={text:'Zone de texte',image:'Image',table:'Tableau',chart:'Graphique',kpi:'KPI',com:'Commentaire',plan:'Planning présence',sst:'Planning SST',period:'Dates rapport',syno:'Synoptique',conso:'Consommations'};
-let R,st={menu:'insert',page:2,sel:null,tab:'data',mode:'build',per:'prev',footer:true,clip:null,dirty:false};
+let R,st={menu:'insert',page:2,sel:null,tab:'data',mode:'build',per:'prev',footer:true,clip:null,dirty:false,rev:0,auto:false};
 const LS='studio-maquette-v3';
 function seed(){R={client:LIVE.shortSite||'Client',pages:clone(SEED)};SPEC(R);R.pages.forEach(p=>p.blocks.forEach(b=>b.id=uid()))}
 /* modèle de base du Rapport énergétique (RE) : utilisé par « Nouveau RE » quand le site n'a pas encore de RE à copier */
@@ -342,7 +342,36 @@ function exportHTMLold(){const keep=st.page,mode=st.mode;st.sel=null;if(mode!=='
  const doc=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(R.client)} – ${esc(PER[st.per][1])}</title><style>${css}\nbody{background:#eef1f4;padding:16px}.page{margin:0 auto 16px;max-width:1200px!important}</style></head><body class="preview">${h}</body></html>`;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));a.download=`${LIVE.cfgName} – ${PER[st.per][1]}.html`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Export HTML téléchargé')}
 const snap=()=>{HIST.push(JSON.stringify(R));if(HIST.length>80)HIST.shift();FUT.length=0;dirty()};
-const dirty=()=>{st.dirty=true;$('#saveState').textContent='Modifié';$('#saveState').classList.add('mod')};
+const etat=(t,mod)=>{const p=$('#saveState');p.textContent=t;p.classList.toggle('mod',!!mod)};
+const dirty=()=>{st.dirty=true;st.rev++;etat('Modifié',1);planAuto()};
+/* ---------- enregistrement automatique : 3 s après la dernière modification, 10 s au moins entre deux écritures.
+   Manuel pour un nouveau rapport (jusqu'au premier Enregistrer), un modèle, ou un ancien rapport repris du modèle de base. ---------- */
+let autoT=null,lastSave=0,saveP=null,failed=false,askP=null;
+const peutEcrire=()=>!window.SE3M_PRESENT&&!st.rs&&(!LIVE.HOST||!LIVE.HOST.role||LIVE.HOST.role==='admin');
+const autoOk=()=>peutEcrire()&&!LIVE.cfgName.startsWith('tpl§');
+const aPerdre=()=>st.dirty&&st.rev>0&&peutEcrire();
+function planAuto(ms){clearTimeout(autoT);if(!st.auto)return;autoT=setTimeout(()=>{if(!st.dirty||!st.auto)return;if(drag)return planAuto(1000);enregistrer(true)},Math.max(ms||3000,lastSave+10000-Date.now()))}
+function enregistrer(auto){
+ if(saveP)return saveP.then(ok=>auto&&!st.dirty?ok:enregistrer(auto));
+ clearTimeout(autoT);const rev=st.rev;R.per=st.per;etat('Enregistrement…',1);
+ return saveP=LIVE.saveCfg(R,auto).then(()=>{saveP=null;lastSave=Date.now();failed=false;st.auto=autoOk();
+  if(st.rev===rev){st.dirty=false;etat('Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}else{etat('Modifié',1);planAuto()}
+  if(!auto)toast('Rapport enregistré : '+LIVE.cfgName.replace('tpl§','Modèle ')+(st.auto?'. La suite s\'enregistre toute seule.':''));return true},
+ e=>{saveP=null;etat('Non enregistré',1);
+  if(/modifié ailleurs/.test(e.message)){st.auto=false;toast('Ce rapport a été modifié ailleurs. Recharge la page pour voir cette version, ou clique sur Enregistrer pour la remplacer par la tienne.')}
+  else{if(!auto||!failed)toast('Non enregistré : '+e.message);failed=true;planAuto(30000)}
+  return false})}
+/* quitter : true tout de suite si rien à perdre, sinon enregistre (automatique) ou demande */
+window.canLeave=()=>{const a=document.activeElement;if(a&&a!==document.body)a.blur();if(!aPerdre())return true;
+ return(async()=>{if(st.auto&&await Promise.race([enregistrer(true),new Promise(r=>setTimeout(r,8000,false))])&&!st.dirty)return true;return demander()})()};
+function demander(){return askP=askP||new Promise(fin=>{const d=document.createElement('div');d.className='quit';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','quitT');
+ d.innerHTML='<div class="quitb"><b id="quitT">Vous n\'avez pas enregistré le rapport.</b><p>Êtes-vous sûr de vouloir quitter ? Les dernières modifications seront perdues.</p><div class="row"><button class="btn pri" data-q="save">Enregistrer et quitter</button><button class="btn" data-q="stay">Rester</button><button class="btn" data-q="lose" style="color:var(--dng)">Quitter sans enregistrer</button></div></div>';
+ const end=ok=>{d.remove();removeEventListener('keydown',key,true);askP=null;fin(ok)},key=e=>{e.stopImmediatePropagation();if(e.key==='Escape')end(false)};
+ d.onclick=async e=>{const q=e.target.dataset.q;if(!q)return;if(q==='stay')return end(false);if(q==='lose'){clearTimeout(autoT);st.auto=false;st.dirty=false;return end(true)}
+  d.querySelectorAll('button').forEach(b=>b.disabled=true);end(await enregistrer(false)&&!st.dirty)};
+ addEventListener('keydown',key,true);document.body.appendChild(d);d.querySelector('[data-q=save]').focus()})}
+addEventListener('beforeunload',e=>{if(!aPerdre())return;if(st.auto)enregistrer(true);e.preventDefault();e.returnValue=''});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.auto&&aPerdre())enregistrer(true)});
 function undo(){if(!HIST.length)return toast('Rien à annuler');FUT.push(JSON.stringify(R));R=JSON.parse(HIST.pop());fixSel();render();toast('Annulé');dirty()}
 function redo(){if(!FUT.length)return toast('Rien à rétablir');HIST.push(JSON.stringify(R));R=JSON.parse(FUT.pop());fixSel();render();toast('Rétabli');dirty()}
 const fixSel=()=>{if(st.page>=R.pages.length)st.page=R.pages.length-1;if(st.sel&&!cur())st.sel=null};
@@ -509,7 +538,7 @@ function act(a,t){const b=cur(),p=page();
  case'histo':toast('Historique : menu Données › Import historique de la plateforme');break;
  case'pdf':printAll();break;
  case'html':exportHTML();break;
- case'save':R.per=st.per;$('#saveState').textContent='Enregistrement…';LIVE.saveCfg(R).then(()=>{st.dirty=false;$('#saveState').textContent='Enregistré à l\'instant';$('#saveState').classList.remove('mod');toast('Enregistré dans GS_StudioConfigs : '+LIVE.cfgName)}).catch(e=>{$('#saveState').textContent='Modifié';toast('Non enregistré : '+e.message)});break;
+ case'save':enregistrer(false);break;
  case'undo':undo();break;case'redo':redo();break;
  }}
 const repaintId=c=>{const el=$(`[data-b="${c.id}"]`);if(el)el.outerHTML=blockHTML(c)};
@@ -543,7 +572,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.num){v=Math.max(0,Math.round(v||0));if(d.k==='w')v=Math.max(40,Math.min(1280-b.l,v));if(d.k==='h')v=Math.max(30,Math.min(720-b.t,v))}
  b[d.k]=v;dirty();repaint()});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
- if(d.set==='per'){st.per=t.value;loadComs().then(render);return}if(d.set==='cfg'){location.search='?cfg='+encodeURIComponent(t.value);return}if(d.set==='src'){st.src=t.value;render();return}
+ if(d.set==='per'){st.per=t.value;loadComs().then(render);return}if(d.set==='cfg'){const v=t.value;Promise.resolve(window.canLeave()).then(ok=>{if(ok)location.search='?cfg='+encodeURIComponent(v);else render()});return}if(d.set==='src'){st.src=t.value;render();return}
  if(d.set==='footer'){st.footer=t.checked;render();return}
  if(d.img){const f=t.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{snap();cur().img=r.result;repaint()};r.readAsDataURL(f);return}
  const b=cur();if(!b)return;
@@ -795,7 +824,7 @@ const PLUS={
  envoi:()=>goHost('#/data/gmao'),histo:()=>goHost('#/data/import'),
  logout:()=>{const x=LIVE.HOST&&window.parent.document.getElementById('logout');if(x)x.click();else toast('Déconnexion : depuis le menu du compte')},
  shrink:()=>shrinkImages(),
- delcfg:()=>{if(!confirm(`Supprimer définitivement le rapport « ${LIVE.cfgName} » de SharePoint ?`))return;LIVE.deleteCfg().then(()=>{st.dirty=false;$('#saveState').textContent='Supprimé';toast('Rapport supprimé de GS_StudioConfigs');goHost('#/rep/list')}).catch(e=>toast('Non supprimé : '+e.message))}
+ delcfg:()=>{if(!confirm(`Supprimer définitivement le rapport « ${LIVE.cfgName} » de SharePoint ?`))return;const auto0=st.auto;st.auto=false;clearTimeout(autoT);Promise.resolve(saveP).then(()=>LIVE.deleteCfg()).then(()=>{st.dirty=false;$('#saveState').textContent='Supprimé';toast('Rapport supprimé de GS_StudioConfigs');goHost('#/rep/list')}).catch(e=>{st.auto=auto0;toast('Non supprimé : '+e.message)})}
 };
 function moveCol(b,c,d){if(!b.cols.includes(c))return toast('Coche la colonne avant de la déplacer');const i=b.cols.indexOf(c),j=i+d;if(j<0||j>=b.cols.length)return;snap();[b.cols[i],b.cols[j]]=[b.cols[j],b.cols[i]];redo2()}
 {const act0=act;act=(a,t)=>{if(PLUS[a])return PLUS[a](cur(),t);return act0(a,t)}}
@@ -901,6 +930,7 @@ async function boot(){
  h.insertAdjacentElement('afterend',b);
  const ci=R.pages.findIndex(pg=>pg.blocks.some(x=>x.type==='com'));if(ci>=0){st.page=ci;render()}}
  if(st.page>=R.pages.length)st.page=0;
+ st.rev=0;st.auto=!LIVE.isNew&&R===cfg&&autoOk();
  render()}
 
 }
@@ -926,6 +956,7 @@ body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),
 @media print{@page{size:A4 landscape;margin:0}body>*{display:none!important}body>#printAll{display:block!important}#printAll .page{width:100%!important;max-width:none!important;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}html,body{background:#fff!important}}
 .tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}.pb .syno{flex:1;min-height:0;height:100%;overflow:hidden}.pb .syno svg{display:block}.pb .conso{overflow:auto}.pb .conso .tb{font-size:.8em}body.preview .ch{cursor:pointer}
 .cpts{max-height:340px;overflow:auto}.cpts [hidden]{display:none!important}
+.quit{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(10,14,18,.55)}.quitb{max-width:440px;background:light-dark(#fff,#1e262e);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:14px}.quitb b{font-size:15px}.quitb p{margin:8px 0 14px}.quitb .row{flex-wrap:wrap;gap:8px}
 </style>
 
 </body>

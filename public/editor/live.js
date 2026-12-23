@@ -466,14 +466,14 @@
     cfgRead = true;
     return R;
   }
-  async function saveCfg(R) {
+  async function saveCfg(R, auto) {
     if (!cfgRead) throw new Error('le rapport n\'a pas été lu');
     if (!nameOk) { /* nouveau rapport : premier enregistrement seulement si le nom est libre */
       const tpl = cfgName.startsWith('tpl§');
       if ((await API(tpl ? 'tpls' : 'configs')).includes(tpl ? cfgName.slice(4) : cfgName)) throw new Error('ce nom existe déjà, ouvre-le depuis Rapports');
       nameOk = true;
     }
-    return API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
+    return API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)), auto: !!auto });
   }
   const deleteCfg = () => API('configs/' + encodeURIComponent(cfgName), { method: 'DELETE' });
   const configs = () => API('configs').catch(() => []);

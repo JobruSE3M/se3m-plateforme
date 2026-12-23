@@ -265,6 +265,7 @@
     const ds = new DecompressionStream('deflate'), w = ds.writable.getWriter(); w.write(arr); w.close();
     return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());
   }
+  const seen = {};  /* date SharePoint du rapport tel que lu ou écrit ici : l'enregistrement automatique n'écrase pas une version plus récente */
   const nowIso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
   /* ---------- import d'historique -> GS_Entries ---------- */
@@ -397,10 +398,12 @@
     if (p.startsWith('configs/')) {
       const name = decodeURIComponent(p.slice(8)), lid = await listId(L_CONF);
       if (!lid) throw new Error(`Liste « ${L_CONF} » introuvable`);
-      const all = await items(L_CONF), found = all.find(([, f]) => f.Title === name);
+      /* écrire ou supprimer : titres et dates suffisent, sans relire le contenu de tous les rapports */
+      const all = await items(L_CONF, method === 'GET' ? undefined : 'Title,Modified'), found = all.find(([, f]) => f.Title === name);
       const extras = all.filter(([, f]) => (f.Title || '').startsWith(name + '§'));  /* configs volumineuses : morceaux « nom§2 », « nom§3 »… */
       if (method === 'GET') {
         if (!found) throw new Error('inconnu');
+        seen[name] = found[1].Modified;
         let j = found[1].Json || '';
         const m = /^§(\d+)§/.exec(j);
         if (m) { j = j.slice(m[0].length); for (let k = 2; k <= +m[1]; k++) { const e = extras.find(([, f]) => f.Title === name + '§' + k); if (!e) throw new Error('Config incomplète : morceau ' + k + ' introuvable'); j += e[1].Json || ''; } }
@@ -408,19 +411,23 @@
       }
       if ((await role()) !== 'admin') throw new Error('Seuls les administrateurs peuvent modifier les configs');
       if (method === 'PUT') {
+        if (o.auto && found && seen[name] && found[1].Modified && found[1].Modified !== seen[name]) throw new Error('rapport modifié ailleurs depuis son ouverture');
         const packed = await pack(o.body), SZ = 50000, parts = [];
         for (let i = 0; i < packed.length; i += SZ) parts.push(packed.slice(i, i + SZ));
         if (parts.length > 8) throw new Error('Config trop volumineuse pour SharePoint (' + packed.length + ' caractères compressés, max 400 000) : allège les images');
         let base = { DateMaj: nowIso(), Auteur: st.acc.username };
         try { const have = new Set((await columns(L_CONF)).map(c => c.name)); base = Object.fromEntries(Object.entries(base).filter(([k]) => have.has(k))); } catch (e) { /* colonnes illisibles : on tente tout */ }
-        const sid = await siteId(), n = parts.length;
+        const sid = await siteId(), n = parts.length; let first;
         for (let k = 1; k <= n; k++) {
           const title = k === 1 ? name : name + '§' + k, js = (k === 1 && n > 1 ? '§' + n + '§' : '') + parts[k - 1];
           const ex = k === 1 ? found : extras.find(([, f]) => f.Title === title);
-          if (ex) await req('PATCH', `/sites/${sid}/lists/${lid}/items/${ex[0]}/fields`, { Json: js, ...base });
-          else await req('POST', `/sites/${sid}/lists/${lid}/items`, { fields: { Title: title, Json: js, ...base } });
+          const w = ex ? await req('PATCH', `/sites/${sid}/lists/${lid}/items/${ex[0]}/fields`, { Json: js, ...base })
+            : await req('POST', `/sites/${sid}/lists/${lid}/items`, { fields: { Title: title, Json: js, ...base } });
+          if (k === 1) first = ex ? ex[0] : w.id;
         }
         for (const [id, f] of extras) { const k = +(f.Title.split('§')[1] || 0); if (k > n) await req('DELETE', `/sites/${sid}/lists/${lid}/items/${id}`); }
+        delete seen[name];  /* date relue après l'écriture : c'est celle que verra le prochain enregistrement */
+        try { seen[name] = (await req('GET', `/sites/${sid}/lists/${lid}/items/${first}?$expand=fields($select=Modified)`)).fields.Modified; } catch (e) { /* date inconnue : pas de contrôle la fois suivante */ }
         return { ok: true, sp: 'SharePoint : config ' + (found ? 'mise à jour' : 'créée') };
       }
       if (method === 'DELETE') { for (const [id] of [...(found ? [found] : []), ...extras]) await req('DELETE', `/sites/${await siteId()}/lists/${lid}/items/${id}`); return { ok: true }; }

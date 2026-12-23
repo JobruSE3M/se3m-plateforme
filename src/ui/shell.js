@@ -65,7 +65,7 @@ export function createShell({ store, views, demo, onLogout }) {
   }
   // liste des sites rafraîchie quand l'Administration ajoute / supprime un site ou change des accès
   window.addEventListener('se3m-sites', siteOptions);
-  $('#site').onchange = (e) => { st.site = e.target.value; ls.set('site', st.site); render(); preloadSoon(); };
+  $('#site').onchange = (e) => { const v = e.target.value; leave(() => { st.site = v; ls.set('site', st.site); render(); preloadSoon(); }, () => { $('#site').value = st.site; }); };
 
   /* rapports lus en avance, quelques secondes après l'écran affiché (ou le changement de site) */
   let preloadTimer;
@@ -96,9 +96,11 @@ export function createShell({ store, views, demo, onLogout }) {
 
   $('#viewAs').onchange = (e) => {
     const v = e.target.value;
-    st.previewRs = v !== 'admin'; st.previewRole = st.previewRs ? v : 'rs';
-    if (!can(store.role, route(), store.rights)) go('home', 'dash'); else render();
-    toast(st.previewRs ? 'Aperçu : ' + ROLE_LABEL[store.role] : 'Retour à la vue admin');
+    leave(() => {
+      st.previewRs = v !== 'admin'; st.previewRole = st.previewRs ? v : 'rs';
+      if (!can(store.role, route(), store.rights)) go('home', 'dash'); else render();
+      toast(st.previewRs ? 'Aperçu : ' + ROLE_LABEL[store.role] : 'Retour à la vue admin');
+    }, applyRole);
   };
 
   /* ---------- menus ---------- */
@@ -122,7 +124,18 @@ export function createShell({ store, views, demo, onLogout }) {
   $('#sheet').onclick = (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-go]')) $('#sheet').classList.remove('on'); };
 
   /* ---------- navigation ---------- */
+  /* éditeur de rapport ouvert avec des modifications : il enregistre, ou demande, avant de laisser la place */
+  function leave(yes, no) {
+    const f = document.getElementById('studio');
+    let r = true;
+    try { if (f && f.contentWindow.canLeave) r = f.contentWindow.canLeave(); } catch (e) { /* éditeur pas encore chargé */ }
+    if (r === true) return yes();
+    Promise.resolve(r).then((ok) => (ok ? yes() : no()), yes);
+  }
   function go(app, v) {
+    leave(() => goNow(app, v), () => history.replaceState(null, '', `#/${cur.app}/${cur.v}`));
+  }
+  function goNow(app, v) {
     if (!can(store.role, app + ':' + v, store.rights)) { app = 'home'; v = 'dash'; }
     cur = { app, v };
     const h = `#/${app}/${v}`;
