@@ -34,6 +34,8 @@ const DEMO_READINGS = [];
   mk('demo_eau_san', 400, (i) => 0.43 - ((i * 3) % 4) / 100 - 0.01);
   let a = 50; gen.forEach((r, i) => { a += [3, 12, 25, 31, 8, 2, 0, 1, 18, 22, 6, 4, 9, 14][i % 14]; DEMO_READINGS.push({ ...r, Title: r.Title.replace('demo_eau_gen', 'demo_eau_arr'), MeterId: 'demo_eau_arr', IndexValue: a }); });
 }
+// Démo « conso à confirmer » : un gros mois de gaz (saut d'index, 7e relevé et suivants)
+DEMO_READINGS.filter((r) => r.MeterId === 'demo_gaz').slice(6).forEach((r) => { r.IndexValue += 30000; });
 const ago = (n) => iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n));
 const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
@@ -108,6 +110,7 @@ export const DEMO_LISTS = {
 import { GMAO_TYPES } from './gmao.js';
 const gcols = (k) => GMAO_TYPES[k].champs.map(([, n]) => ({ name: n, displayName: n, text: {} }));
 export const DEMO_COLUMNS = {
+  GS_Readings: [{ name: 'ConsoValidee', displayName: 'ConsoValidee', number: {} }],
   GS_Devis: gcols('devis'), GS_Gmao_Corr: [...gcols('di'), { name: 'TempsSaisi', displayName: 'TempsSaisi', text: {} }], GS_Gmao_Prev: [...gcols('oep'), { name: 'TempsSaisi', displayName: 'TempsSaisi', text: {} }],
   GS_Entries: [{ name: 'AvisRecu', choice: { choices: ['Oui', 'Non'] } }, { name: 'LienAvis', text: {} }, { name: 'NaturePassage', choice: { choices: ['Préventif', 'Correctif'] } }],
   GS_Users: [{ name: 'Title', displayName: 'Title', text: {} }, { name: 'Role', displayName: 'Role', choice: { choices: ['admin', 'user'] } }],

@@ -427,6 +427,20 @@ export function createStore(graph, email, writes = WRITES) {
     st.readings = [...list, saved];
     return saved;
   }
+  /* Confirme (conso = valeur affichée) ou annule (null) une conso signalée incohérente, sur le relevé qui ferme le mois.
+     Seule la colonne ConsoValidee est écrite ; l'index n'est jamais touché. */
+  async function confirmConso(meter, reading, conso) {
+    guard(meter.clientId, 'reading');
+    if (!reading || !reading.spId) throw new WriteError('Pas de relevé à confirmer pour ce mois.');
+    const name = LISTS.readings.name;
+    if (!(await graph.columns(name)).some((c) => c.name === 'ConsoValidee')) throw new WriteError(`Ajoute la colonne « ConsoValidee » (nombre) à la liste ${name} avant de confirmer.`);
+    await rewrite(name, reading.spId, (f) => {
+      if (conso != null && Number(f.IndexValue) !== reading.indexValue) throw new WriteError("L'index a changé dans SharePoint depuis l'affichage : recharge la page avant de confirmer.");
+      return { ConsoValidee: conso };
+    });
+    // la liste a pu être relue pendant l'écriture : on met à jour la ligne actuelle
+    [reading, (st.readings || []).find((r) => r.spId === reading.spId)].forEach((r) => { if (r) r.consoOk = conso; });
+  }
   /* Fiche compteur (4d) : création ou mise à jour d'UNE ligne GS_Meters (champs modifiés seulement). Pas de suppression. */
   async function saveMeter(m, patch) {
     guard(m.clientId);
@@ -512,7 +526,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, loadSite, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, upsertGeneralConsumption, checkProof,
+    st, load, loadSite, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, confirmConso, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };

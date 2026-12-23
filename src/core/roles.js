@@ -106,6 +106,7 @@ export function canWriteKind(role, kind, custom) {
   const r = rightsFor(role, custom);
   if (kind === 'stock') return r['site:stock'] === 'w';
   if (kind === 'task') return r['site:tasks'] === 'w';
+  if (kind === 'reading') return r['site:ronde'] === 'w'; // confirmer une conso signalée
   if (kind === 'cr') return r['cr:suivi'] === 'w'; // état et devis des réserves (Suivi des contrôles)
   return kind === 'planning' ? r['site:plan'] === 'w' || r['site:sst'] === 'w' : r['site:new'] === 'w' || r['data:hist'] === 'w';
 }

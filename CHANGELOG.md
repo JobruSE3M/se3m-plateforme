@@ -87,6 +87,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-23 : écrans de chargement à l'ouverture de l'app, dans l'éditeur de rapport (avec message si la lecture échoue) et dans l'import de l'historique ; barres grises animées partout (4f69b45).
 - 2026-12-22 : consommations rangées au mois consommé : le relevé du 1/11 donne la conso d'octobre (écrans, synoptique, ronde, fiche compteur, blocs de rapport). Index et données enregistrées inchangés ; GSite garde l'ancien rangement.
 - 2026-12-22 : un général calculé peut additionner d'autres généraux calculés (sa conso restait vide) ; la ronde enregistre les généraux de tous les niveaux.
+- 2026-12-23 : consommations : bouton « Confirmer » sur une conso signalée incohérente, qui revient alors dans les totaux ; « Annuler » pour revenir en arrière. Si un index change et que la conso n'est plus la même, l'alerte revient. Demande la colonne ConsoValidee (nombre) dans GS_Readings.
 - 2026-12-12 : identifiants SharePoint mémorisés, listes de l'accueil lues en parallèle (2c13daf).
 - 2026-12-11 : bouton Vue RS / admin fixe au-dessus du nom (e539d79).
 - 2026-12-11 : enregistrement ouvert à tous les sites (6a40e65).

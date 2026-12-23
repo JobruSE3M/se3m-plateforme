@@ -1,7 +1,7 @@
 /* Compteurs (lot 4) : même modèle et mêmes calculs que GSite (src/modules/api.js, energy-calc.js),
    pour que les deux outils restent compatibles.
    GS_Meters : Title (id), ClientId (= nom du site), Name, EnergyType, Unit, IsGeneral, IsDecreasing, IsCalculated, LinkedMeters (JSON)
-   GS_Readings : Title, MeterId, Period (1er du mois), IndexValue, UserId — un index par compteur et par mois
+   GS_Readings : Title, MeterId, Period (1er du mois), IndexValue, UserId, ConsoValidee (nombre, conso confirmée à la main) — un index par compteur et par mois
    GS_GeneralConsumptions : Title, MeterId, ClientId, Period, ConsumptionValue
    Enregistrement : index et consos de généraux sont rangés au mois du RELEVÉ (comme GSite).
    Affichage (règle de Joe, 22/12/2026) : une conso est rangée au mois CONSOMMÉ. Relevé du 1/11 − relevé du 1/10 = octobre.
@@ -40,7 +40,7 @@ export function meterToSP(m) {
   if (m.linkedMeters && m.linkedMeters.length) f.LinkedMeters = JSON.stringify(m.linkedMeters);
   return f;
 }
-export const readingFromSP = (id, f) => ({ spId: id, id: f.Title || '', meterId: f.MeterId || '', period: normPeriod(f.Period), indexValue: Number(f.IndexValue), userId: f.UserId || '' });
+export const readingFromSP = (id, f) => ({ spId: id, id: f.Title || '', meterId: f.MeterId || '', period: normPeriod(f.Period), indexValue: Number(f.IndexValue), userId: f.UserId || '', consoOk: f.ConsoValidee == null || f.ConsoValidee === '' ? null : Number(f.ConsoValidee) });
 export const readingId = (meterId, period) => 'reading_' + String(meterId).replace(/[^a-zA-Z0-9_]/g, '_') + '_' + normPeriod(period).replace(/-/g, '');
 export const readingToSP = (r) => ({ Title: r.id || readingId(r.meterId, r.period), MeterId: r.meterId, Period: normPeriod(r.period), IndexValue: Number(r.indexValue), UserId: r.userId || '' });
 export const gcFromSP = (id, f) => ({ spId: id, id: f.Title || '', meterId: f.MeterId || '', clientId: f.ClientId || '', period: normPeriod(f.Period), consumptionValue: Number(f.ConsumptionValue) });
@@ -142,6 +142,17 @@ export function anomalies(X, list, periods, factor = 5) {
     });
   });
   return out;
+}
+
+/* Relevé qui ferme le mois consommé (celui du mois suivant) : c'est lui qui porte la confirmation (colonne ConsoValidee).
+   Un général calculé n'a pas de conso propre à confirmer : null. */
+export const closingReading = (X, m, period) => (isCalculated(m) ? null : X.R.get(m.id + '|' + nextPeriod(period)) || null);
+/* Sépare les anomalies à écarter de celles confirmées à la main. La confirmation garde la conso validée :
+   si un index change et que la conso n'est plus la même, elle ne vaut plus et l'alerte revient. */
+export function splitConfirmed(X, AN) {
+  const bad = new Map(), ok = new Map();
+  AN.forEach((a, k) => { const r = closingReading(X, a.m, a.p); (r && r.consoOk != null && r.consoOk === a.c ? ok : bad).set(k, a); });
+  return { bad, ok };
 }
 
 /* ---------- contrôles de saisie (`period` = mois du relevé) ---------- */
