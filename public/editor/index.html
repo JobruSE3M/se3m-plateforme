@@ -397,7 +397,7 @@ const TPLK='studio-tpl-perso-v1';
 const tplName=t=>String(t||'Page').replace(new RegExp('\\s*[-–]\\s*'+PER[st.per][1]+'$','i'),'').replace(/^\d+(\.\d+)?\.\s*/,'').trim()||'Page';
 const tplBase=()=>{const T={pages:clone(SEED)};SPEC(T);return T.pages.map(p=>({n:tplName(tok(p.title)),src:'Modèle SE3M',page:p}))};
 const tplPerso=()=>{try{return JSON.parse(localStorage.getItem(TPLK))||[]}catch(e){return[]}};
-const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase()];
+const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),...LIVE.energies.map(e=>{const page=pageConso(e);return{n:e[1]+' : conso',src:'Modèle SE3M',page}})];
 const MENUS={
 tpl:()=>{const L=tplAll();return`<h2>Modèles de page</h2><div class="hint">Un modèle = une page toute faite (mise en page + visuels branchés sur les sources). Il est inséré après la page ${st.page+1}.</div>
  <button class="btn pri" data-act="tpladd">＋ Enregistrer la page ${st.page+1} comme modèle</button>
