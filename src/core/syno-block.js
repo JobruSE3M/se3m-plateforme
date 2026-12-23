@@ -1,7 +1,7 @@
 /* Bloc « Synoptique » de l'éditeur de rapport : dessin SVG de l'arbre des compteurs (lecture seule).
    Mêmes calculs que Gestion de site › Synoptique. Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
 import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, batsOf, inBat, energyIndex, chartConso, linkedOf, isCalculated } from './meters.js';
-import { buildTree, balance, withLinks, stackTree } from './synoptic.js';
+import { buildTree, balance, withLinks, layTree } from './synoptic.js';
 import { consoHtml, consoChoices } from './conso-block.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -52,19 +52,15 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
   const title = `${ENERGY_LABEL[en] || 'Synoptique'} · ${MOIS[Number(period.slice(5, 7)) - 1]} ${period.slice(0, 4)}`;
   if (!roots.length) return '<div class="hint">Aucun lien entre compteurs : réglez-les dans Gestion de site › Synoptique.</div>';
 
-  const W = 200, GX = 50, TOP = 30, LH = 15;
+  const W = 200, TOP = 30, LH = 15;
   const flat = [], names = new Map();
-  let maxD = 0;
-  const walk = (n) => { flat.push(n); maxD = Math.max(maxD, n.depth); names.set(n.m.id, wrap(n.m.name, W - 32)); n.kids.forEach(walk); };
+  const walk = (n) => { flat.push(n); names.set(n.m.id, wrap(n.m.name, W - 32)); n.kids.forEach(walk); };
   roots.forEach(walk);
   const more = (id) => (names.get(id).length - 1) * LH, high = (id) => 82 + more(id);
-  const { top, height: treeH } = stackTree(roots, high, 14, 29);
-  const xy = (n) => [1 + n.depth * (W + GX), TOP + top.get(n.m.id)];
+  const { at, links: lk, width: treeW, height: treeH } = layTree(roots, { W, heightOf: high, cols: 4, maxW: 4 * (W + 38) });
+  const xy = (n) => { const p = at.get(n.m.id); return [1 + p.x, TOP + p.y]; };
   const color = ENERGY_COLOR[en] || '#2E6FE8';
-  const paths = flat.flatMap((n) => n.kids.map((k) => {
-    const [ax, ay] = xy(n), [zx, zy] = xy(k), x1 = ax + W, y1 = ay + high(n.m.id) / 2, y2 = zy + high(k.m.id) / 2, mx = (x1 + zx) / 2;
-    return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${zx},${y2}" fill="none" stroke="${color}" stroke-width="2"/>`;
-  })).join('');
+  const paths = `<g transform="translate(1 ${TOP})">${lk.map((l) => `<path d="${l.d}" fill="none" stroke="${color}" stroke-width="2"/>`).join('')}</g>`;
   const cards = flat.map((n) => {
     const m = n.m, [x, y0] = xy(n), y = y0 + more(m.id), kids = n.kids.map((k) => k.m);
     // les sous-compteurs d'un nœud comptent dans le bilan même quand l'affichage les masque
@@ -78,7 +74,7 @@ export function synoSvg(data, { site, energy, bat, root, period }) {
     } else if (kids.length && isCalculated(m)) foot = `<text x="${x + 10}" y="${y + 74}" font-size="11" fill="#6B7280">Calculé = Σ des sous-compteurs</text>`;
     return `<g><title>${esc(m.name)}</title><rect x="${x}" y="${y0}" width="${W}" height="${high(m.id)}" rx="9" fill="#FFFFFF" stroke="#D5DAE3"/><circle cx="${x + 14}" cy="${y0 + 18}" r="4" fill="${color}"/>${names.get(m.id).map((l, i) => `<text x="${x + 24}" y="${y0 + 22 + i * LH}" font-size="12" fill="#4B5563">${esc(l)}</text>`).join('')}<text x="${x + 10}" y="${y + 46}" font-size="17" font-weight="700" fill="#111827">${c == null ? '—' : `${esc(nf(c))} ${esc(m.unit)}`}</text>${foot}</g>`;
   }).join('');
-  const width = (maxD + 1) * (W + GX) - GX + 2, height = TOP + treeH + 2;
+  const width = Math.max(treeW, 300) + 2, height = TOP + treeH + 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" font-family="inherit"><text x="1" y="16" font-size="14" font-weight="700" fill="#111827">${esc(title)}</text>${paths}${cards}</svg>`;
 }
 

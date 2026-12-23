@@ -86,21 +86,62 @@ export function proposeTree(meters, S, { tol = 0.06, maxKids = 8, minMonths = 6 
   return props.sort((a, b) => a.err - b.err);
 }
 
-/* Disposition verticale de l'arbre avec des cartes de hauteurs différentes (nom sur plusieurs lignes) :
-   chaque sous-arbre a sa propre bande, donc aucune carte n'en recouvre une autre. Rend { top: Map(id → y), height }. */
-export function stackTree(roots, heightOf, gap = 14, rootGap = 40) {
-  const top = new Map(), H = new Map();
-  const size = (n) => { const s = Math.max(heightOf(n.m.id) + gap, n.kids.reduce((t, k) => t + size(k), 0)); H.set(n.m.id, s); return s; };
-  const put = (n, y) => {
-    const h = heightOf(n.m.id), s = H.get(n.m.id);
-    if (!n.kids.length) { top.set(n.m.id, y + (s - gap - h) / 2); return; }
-    let ky = y + (s - n.kids.reduce((t, k) => t + H.get(k.m.id), 0)) / 2;
-    n.kids.forEach((k) => { put(k, ky); ky += H.get(k.m.id); });
-    const mid = (k) => top.get(k.m.id) + heightOf(k.m.id) / 2;
-    const want = (mid(n.kids[0]) + mid(n.kids[n.kids.length - 1])) / 2 - h / 2;
-    top.set(n.m.id, Math.min(Math.max(want, y), y + s - gap - h));
+/* Disposition de haut en bas : le général en haut, ses sous-compteurs dessous, cartes de hauteurs différentes.
+   Plus de « cols » sous-compteurs sans enfant : ils s'empilent en « cols » colonnes sous leur parent, le dessin reste lisible.
+   Les arbres se suivent de gauche à droite et passent à la ligne au-delà de maxW.
+   Rend { at: Map(id → {x, y}), links: [{ from, to, d }], width, height }. */
+export function layTree(roots, { W, heightOf, cols = 4, gap = 20, rowGap = 44, stackGap = 12, rootGap = 40, maxW = Infinity }) {
+  const at = new Map(), links = [], IN = 18;
+  const h = (n) => heightOf(n.m.id);
+  const units = new Map(), wide = new Map();
+  const size = (n) => {
+    const leaves = n.kids.filter((k) => !k.kids.length);
+    let us;
+    if (leaves.length > cols) {
+      const per = Math.ceil(leaves.length / cols);
+      us = n.kids.filter((k) => k.kids.length).map((k) => ({ n: k, w: size(k) }));
+      for (let i = 0; i < leaves.length; i += per) us.push({ stack: leaves.slice(i, i + per), w: W + IN });
+    } else us = n.kids.map((k) => ({ n: k, w: size(k) }));
+    units.set(n, us);
+    const w = Math.max(W, us.reduce((t, u) => t + u.w + gap, -gap));
+    wide.set(n, w);
+    return w;
   };
-  let y = 0;
-  roots.forEach((n, i) => { if (i) y += rootGap; size(n); put(n, y); y += H.get(n.m.id); });
-  return { top, height: Math.max(0, y - gap) };
+  let bottom = 0;
+  const put = (n, x, y, rowY, level) => {
+    const us = units.get(n), w = wide.get(n);
+    bottom = Math.max(bottom, y + h(n));
+    if (!us.length) { at.set(n.m.id, { x, y }); return x + W / 2; }
+    const next = rowY[level + 1];
+    let ux = x + (w - us.reduce((t, u) => t + u.w + gap, -gap)) / 2;
+    const mids = us.map((u) => {
+      const left = ux; ux += u.w + gap;
+      if (u.n) return put(u.n, left, next, rowY, level + 1);
+      let cy = next;
+      u.stack.forEach((k) => { at.set(k.m.id, { x: left + IN, y: cy }); cy += h(k) + stackGap; });
+      bottom = Math.max(bottom, cy - stackGap);
+      return left + IN + W / 2;
+    });
+    const mid = Math.min(Math.max((mids[0] + mids[mids.length - 1]) / 2, x + W / 2), x + w - W / 2);
+    at.set(n.m.id, { x: mid - W / 2, y });
+    const y1 = y + h(n), my = (y1 + next) / 2;
+    us.forEach((u, i) => {
+      if (u.n) { links.push({ from: n.m.id, to: u.n.m.id, d: `M${mid},${y1} C${mid},${my} ${mids[i]},${my} ${mids[i]},${next}` }); return; }
+      const cx = at.get(u.stack[0].m.id).x, tx = cx - IN + 4;
+      u.stack.forEach((k) => { const ky = at.get(k.m.id).y + h(k) / 2; links.push({ from: n.m.id, to: k.m.id, d: `M${mid},${y1} C${mid},${my} ${tx},${my} ${tx},${next} L${tx},${ky} L${cx},${ky}` }); });
+    });
+    return mid;
+  };
+  let x = 0, y = 0, width = 0;
+  roots.forEach((n) => {
+    const w = size(n);
+    if (x && x + w > maxW) { x = 0; y = bottom + rootGap; }
+    // même hauteur de départ pour toutes les cartes d'un même niveau de l'arbre
+    const tall = []; const walk = (k, l) => { tall[l] = Math.max(tall[l] || 0, h(k)); k.kids.forEach((q) => walk(q, l + 1)); }; walk(n, 0);
+    const rowY = [y]; tall.forEach((t, l) => { rowY[l + 1] = rowY[l] + t + rowGap; });
+    put(n, x, y, rowY, 0);
+    width = Math.max(width, x + w);
+    x += w + rootGap;
+  });
+  return { at, links, width, height: bottom };
 }

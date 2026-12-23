@@ -6,7 +6,7 @@
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, periodOf, addMonths, chartConso, linkedOf, ENERGY_COLOR } from '../core/meters.js';
-import { buildTree, balance, series, proposeTree, withLinks, stackTree } from '../core/synoptic.js';
+import { buildTree, balance, series, proposeTree, withLinks, layTree } from '../core/synoptic.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
@@ -82,28 +82,27 @@ export async function synoptic(ctx) {
         <div class="sy-top"><span class="sy-dot"></span><b title="${esc(m.name)}">${esc(m.name)}</b></div>
         <div class="sy-val">${c == null ? '<span class="muted">—</span>' : `${nf(c)} <small>${esc(m.unit)}</small>`}</div>${bar}</div>`;
     };
-    // disposition : colonnes par profondeur ; hauteurs mesurées après affichage (nom complet sur plusieurs lignes)
-    const W = 250, GX = 70;
-    const flat = []; let maxD = 0; const walk = (n) => { flat.push(n); maxD = Math.max(maxD, n.depth); n.kids.forEach(walk); }; T.roots.forEach(walk);
-    const svgW = (maxD + 1) * (W + GX);
+    // disposition de haut en bas ; hauteurs mesurées après affichage (nom complet sur plusieurs lignes)
+    const W = 250;
+    const flat = []; const walk = (n) => { flat.push(n); n.kids.forEach(walk); }; T.roots.forEach(walk);
+    const before = el.querySelector('.sy-board'), seen = before && before.dataset.board === energy ? before.scrollLeft : null;
     const place = () => {
       const cv = el.querySelector('.sy-canvas'); if (!cv) return;
+      const board = cv.parentElement, room = (board.clientWidth || 1000) - 50;
       const box = new Map([...cv.querySelectorAll('.sy-abs')].map((d) => [d.firstElementChild.dataset.id, d]));
       const hs = new Map([...box].map(([id, d]) => [id, d.offsetHeight || 90]));
-      const { top, height } = stackTree(T.roots, (id) => hs.get(id));
-      box.forEach((d, id) => { d.style.top = top.get(id) + 'px'; });
-      cv.style.height = height + 'px';
-      const mid = (id) => top.get(id) + hs.get(id) / 2;
-      cv.querySelector('svg').innerHTML = flat.flatMap((n) => n.kids.map((k) => {
-        const x1 = n.depth * (W + GX) + W, y1 = mid(n.m.id), x2 = k.depth * (W + GX), y2 = mid(k.m.id), mx = (x1 + x2) / 2;
-        return `<path class="sy-link${propIds.has(n.m.id + '>' + k.m.id) ? ' prop' : ''}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
-      })).join('');
+      const { at, links: lk, width, height } = layTree(T.roots, { W, heightOf: (id) => hs.get(id), cols: Math.min(4, Math.max(1, Math.floor(room / (W + 38)))), maxW: room });
+      box.forEach((d, id) => { d.style.left = at.get(id).x + 'px'; d.style.top = at.get(id).y + 'px'; });
+      cv.style.width = width + 'px'; cv.style.height = height + 'px';
+      cv.querySelector('svg').innerHTML = lk.map((l) => `<path class="sy-link${propIds.has(l.from + '>' + l.to) ? ' prop' : ''}" d="${l.d}"/>`).join('');
+      // arbre plus large que l'écran : on garde la position, sinon on part du premier général
+      if (width > room) board.scrollLeft = seen != null ? seen : at.get(T.roots[0].m.id).x + W / 2 - room / 2;
     };
 
     const pc = !mobile();
     const treeHtml = !T.roots.length ? `<div class="sy-empty">${ic('tree', 30)}<b>Aucun lien pour l'instant</b><span class="muted">${can ? (pc ? 'Glisse un compteur sur un autre (même dans la colonne de gauche) pour le rattacher, ou clique sur « Proposer l\'arbre ».' : 'Touche un compteur pour choisir son compteur parent, ou « Proposer l\'arbre ».') : 'Aucun sous-comptage défini pour cette énergie.'}</span></div>`
-      : pc ? `<div class="sy-canvas" style="width:${svgW}px;--ec:${color}"><svg width="100%" height="100%"></svg>
-          ${flat.map((n) => `<div class="sy-abs" style="left:${n.depth * (W + GX)}px;width:${W}px">${nodeHtml(n)}</div>`).join('')}</div>`
+      : pc ? `<div class="sy-canvas" style="--ec:${color}"><svg width="100%" height="100%"></svg>
+          ${flat.map((n) => `<div class="sy-abs" style="width:${W}px">${nodeHtml(n)}</div>`).join('')}</div>`
         : `<div class="sy-list">${flat.map((n) => `<div style="margin-left:${n.depth * 16}px" class="sy-li${n.depth ? ' sub' : ''}">${nodeHtml(n)}</div>`).join('')}</div>`;
 
     const propHtml = props == null ? '' : props.length ? `<div class="card sy-props"><h3 style="margin-top:0">${ic('spark')} ${props.length} proposition${props.length > 1 ? 's' : ''}</h3>
@@ -124,7 +123,7 @@ export async function synoptic(ctx) {
         <div class="sy-tl">${T.loose.map((m) => { const c = chartConso(XV, m, period); return `<div class="sy-chip" data-id="${esc(m.id)}" draggable="${can}" tabindex="0" style="--ec:${color}"><span class="sy-dot"></span><span class="sy-cn" title="${esc(m.name)}">${esc(m.name)}</span><small>${c == null ? '—' : nf(c)}</small></div>`; }).join('') || '<span class="muted" style="font-size:12.5px">Tous les compteurs sont dans l\'arbre.</span>'}</div>
         ${can && pc ? '<p class="muted sy-hint">Dépose ici un compteur pour le détacher.</p>' : ''}
       </aside>
-      <section class="card sy-board" style="--ec:${color}">${treeHtml}</section>
+      <section class="card sy-board" data-board="${esc(energy)}" style="--ec:${color}">${treeHtml}</section>
     </div>
     ${dirty.size && can ? `<div class="savebar"><b>${dirty.size} compteur${dirty.size > 1 ? 's' : ''} parent${dirty.size > 1 ? 's' : ''} modifié${dirty.size > 1 ? 's' : ''}</b><span class="sp"></span><button class="btn" id="yUndo">Annuler</button><button class="btn pri" id="ySave">${ic('check')}Enregistrer</button></div>` : ''}
     <p class="muted" style="font-size:12px;margin-top:8px">Bilan sur ${ml(period)} · unité ${esc(unit)}. Vert : la somme des sous-compteurs colle au général (± 5 %). Orange : part non sous-comptée. Rouge : la somme dépasse le général (lien ou index à vérifier).</p>`;

@@ -80,6 +80,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-18 : l'envoi GMAO ne remplace jamais une saisie manuelle (colonne TempsSaisi) (4dccc99).
 
 ## Application, téléphone et performances
+- 2026-12-23 : synoptique de haut en bas (écran et bloc des rapports) : le général en haut, ses sous-compteurs dessous ; quand ils sont nombreux, ils se rangent en colonnes selon la place.
 - 2026-12-23 : synoptique : nom complet des compteurs, sur plusieurs lignes, à l'écran et dans le bloc Synoptique des rapports ; la hauteur des cartes suit le nom.
 - 2026-12-23 : fiche compteur : recherche dans la liste des sous-compteurs (dès 6 compteurs) et nombre de cochés affiché ; une case cochée masquée par la recherche reste cochée (7018964).
 - 2026-12-11 : application installable sur iPhone et Android : manifeste, icônes SE3M, theme-color (f7e3cf0).
