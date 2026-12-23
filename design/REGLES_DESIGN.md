@@ -80,7 +80,7 @@ Chaque composant interactif a les états : repos, survol, focus clavier, actif (
 - **Tiroir latéral** (détail) plutôt qu'une modale : 440 px à droite, plein écran sur mobile, fermeture par croix et Échap. Modale seulement si une confirmation bloquante est indispensable.
 - **Toast** : en bas au centre, fond `--ink`, texte `--bg`, 2,2 s.
 - **États vides** : un titre court + une phrase qui dit quoi faire (jamais « Aucune donnée » seul).
-- **Chargement** : squelettes à la place du contenu, pas de spinner au milieu de la page.
+- **Chargement** : squelettes à la place du contenu, avec une roue « Chargement… » et une barre en haut, bien visibles (demande Joe 23/12/2026).
 
 ### 1.7 Mouvement
 - 150-250 ms (`160ms cubic-bezier(.2,.7,.2,1)`), uniquement pour montrer un changement d'état (survol, ouverture de tiroir, sélection).

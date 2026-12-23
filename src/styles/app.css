@@ -329,6 +329,20 @@ svg.mini{width:72px;height:22px;display:block}svg.mini rect{fill:var(--line2)}sv
 .sk{background:linear-gradient(90deg,var(--surf2) 25%,var(--sk-hi) 50%,var(--surf2) 75%) 0 0/200% 100%;border-radius:6px;height:14px;margin:8px 0;animation:sk 1.4s linear infinite;--sk-hi:color-mix(in srgb,var(--surf2) 45%,var(--surf))}
 :root[data-theme=dark] .sk{--sk-hi:var(--line)}
 @keyframes sk{from{background-position:200% 0}to{background-position:0 0}}
+/* roue + barre de chargement (demande Joe 23/12) : visibles tant que l'écran contient des barres grises .sk,
+   sauf le petit panneau SST de Nouvel événement (le formulaire reste utilisable) */
+.spin,#view:has(.sk):not(:has(.sstp .sk))::before{box-sizing:border-box;width:52px;height:52px;border-radius:50%;border:6px solid var(--line2);border-top-color:var(--acc);animation:spin .8s linear infinite}
+.spin{margin:8px auto 18px}
+#view:has(.sk):not(:has(.sstp .sk)){position:relative;min-height:300px}
+#view:has(.sk):not(:has(.sstp .sk))::before{content:"";position:absolute;z-index:6;top:112px;left:calc(50% - 26px)}
+#view:has(.sk):not(:has(.sstp .sk))::after{content:"Chargement…";position:absolute;z-index:5;top:88px;left:calc(50% - 90px);width:180px;height:136px;padding-top:92px;box-sizing:border-box;text-align:center;font-size:15px;font-weight:600;color:var(--ink);background:var(--surf);border:1px solid var(--line2);border-radius:var(--rl);box-shadow:0 10px 30px rgba(0,0,0,.18);pointer-events:none}
+.lbar,body:has(#view .sk):not(:has(.sstp .sk))::before{height:5px;background:linear-gradient(90deg,transparent,var(--acc) 30%,var(--acc) 70%,transparent) 0 0/45% 100% no-repeat var(--line);animation:lbar 1.2s ease-in-out infinite}
+.lbar{border-radius:3px}
+body:has(#view .sk):not(:has(.sstp .sk))::before{content:"";position:fixed;z-index:100;top:0;left:0;right:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes lbar{from{background-position:-80% 0}to{background-position:180% 0}}
+/* animations réduites : la roue tourne quand même, plus lentement (sinon l'app semble bloquée) */
+@media (prefers-reduced-motion:reduce){.spin,#view:has(.sk):not(:has(.sstp .sk))::before{animation:spin 2.4s linear infinite!important}}
 .pill .d.off{background:var(--faint)}.pill .d.err{background:var(--danger)}.pill .d.load{background:var(--warn)}
 .rail .foot .me .btn{margin-left:auto}
 .rail.min .foot .me .btn{display:none}

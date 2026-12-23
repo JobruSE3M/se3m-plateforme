@@ -14,9 +14,11 @@ def rep(a, b, n=1):
     s = s.replace(a, b)
 
 # ---------- écran de chargement (remplacé par le premier affichage du rapport) ----------
-rep('<div class="page" id="page"></div>', '<div class="page" id="page"><div class="pload" role="status"><b>Chargement du rapport…</b><i style="width:45%"></i><i style="width:70%"></i><div><i></i><i></i></div></div></div>')
+rep('<div class="page" id="page"></div>', '<div class="page" id="page"><div class="pload" role="status"><div class="pspin"></div><b style="text-align:center">Chargement du rapport…</b><i style="width:45%"></i><i style="width:70%"></i><div><i></i><i></i></div></div></div>')
 rep('.note{font-size:11px;color:var(--mut);text-align:center}', """.note{font-size:11px;color:var(--mut);text-align:center}
 .pload{position:absolute;inset:0;padding:5%;display:flex;flex-direction:column;gap:3%;color:#525b67;font-size:14px}.pload b{font-weight:600}.pload i{display:block;height:5%;border-radius:6px;background:linear-gradient(90deg,#e6eaee 25%,#f5f7f9 50%,#e6eaee 75%) 0 0/200% 100%;animation:pload 1.4s linear infinite}.pload div{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:3%}.pload div i{height:100%}
+.pload .pspin{flex:none;display:block;box-sizing:border-box;width:52px;height:52px;margin:0 auto;border-radius:50%;border:6px solid #cdd3da;border-top-color:#8aa30f;animation:pspin .8s linear infinite}
+@keyframes pspin{to{transform:rotate(360deg)}}
 @keyframes pload{from{background-position:200% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.pload i{animation:none}}""")
 
