@@ -405,12 +405,14 @@ function blockHTML(b){const ed=st.mode!=='preview';let inner='';if(b.src&&b.mode
 /* couleur rattachée à un client (libellé), partagée par tous les graphiques du rapport */
 function clientColor(n){return R&&R.couleurs?R.couleurs[n]:undefined}
 function legendOpt(b,def){const p=b.legendPos;if(!p)return def;if(p==='none')return{...def,show:false};const pos={top:{top:0,left:'center'},bottom:{bottom:0,left:'center'},left:{left:0,top:'middle',orient:'vertical'},right:{right:0,top:'middle',orient:'vertical'}}[p];return{...def,show:true,left:undefined,right:undefined,top:undefined,bottom:undefined,...pos}}
-function chartOptBase(b){const lbl=b.labels!==false,fs=Math.max(8,$('#page').clientWidth/115);
+/* barres larges (pages Bilan) : textes à l'échelle de la page, même sur téléphone, pour ne pas se chevaucher */
+const fsOf=b=>Math.max(b.wide?3:8,$('#page').clientWidth/115);
+function chartOptBase(b){const lbl=b.labels!==false,fs=fsOf(b);
  if(b.kind==='pie'){let d=b.data.slice().sort((a,c)=>c[1]-a[1]);if(b.topN&&d.length>b.topN){const rest=d.slice(b.topN).reduce((s,x)=>s+x[1],0);d=d.slice(0,b.topN).concat([['Autres',rest]])}
   const fm={'':'{b}\n{d}%',pct:'{d}%',val:'{c}',name:'{b}',nameval:'{b}\n{c}',all:'{b}\n{c} ({d}%)'}[b.pieLabel||''];
   return{animation:false,color:b.palette||COLS,tooltip:{trigger:'item'},legend:legendOpt(b,{show:b.legend===true,type:'scroll',orient:'vertical',right:0,top:'middle',textStyle:{fontSize:fs*.9},itemWidth:fs,itemHeight:fs*.7}),series:[{type:'pie',radius:b.donut===false?['0%','62%']:['38%','64%'],center:[(b.legend===true||b.legendPos==='left'||b.legendPos==='right')?'36%':'50%',b.legendPos==='top'||b.legendPos==='bottom'?'58%':'54%'],data:d.map(([name,value])=>({name,value,itemStyle:{...(clientColor(name)?{color:clientColor(name)}:{}),borderColor:'#fff',borderWidth:1}})),label:{show:lbl,formatter:fm,color:b.labelColor||undefined,fontSize:b.labelSize||fs*.85,overflow:'truncate',width:fs*9},labelLine:{show:lbl,length:fs*.4,length2:fs*.4},itemStyle:{borderColor:'#fff',borderWidth:1}}]}}
  const two=b.series.some(s=>s.axis);const many=b.x.length>8;
- return{animation:false,color:COLS,tooltip:{trigger:'axis'},legend:legendOpt(b,{show:b.legend!==false&&b.series.length>1,top:0,textStyle:{fontSize:fs*.9}}),grid:{left:fs*Math.max(3.2,1+.5*fmtFr(Math.max(0,...b.series.filter(s=>!s.axis).flatMap(s=>s.data||[]))).replace(/,.*/,'').length),right:two?fs*3.2:fs*1.2,top:b.series.length>1?fs*2.6:fs*1.6,bottom:many?fs*7:fs*2.2},
+ return{animation:false,color:COLS,tooltip:{trigger:'axis'},legend:legendOpt(b,{show:b.legend!==false&&b.series.length>1,top:0,...(b.wide?{itemWidth:fs*1.6,itemHeight:fs*.9}:{}),textStyle:{fontSize:fs*.9}}),grid:{left:fs*Math.max(3.2,1+.5*fmtFr(Math.max(0,...b.series.filter(s=>!s.axis).flatMap(s=>s.data||[]))).replace(/,.*/,'').length),right:two?fs*3.2:fs*1.2,top:b.series.length>1?fs*(b.wide?3.8:2.6):fs*1.6,bottom:many?fs*7:fs*2.2},
   xAxis:{type:'category',data:b.x,axisLabel:{fontSize:fs*.8,rotate:many?40:0,interval:0,formatter:v=>v.length>18?v.slice(0,17)+'…':v}},
   yAxis:[{type:'value',axisLabel:{fontSize:fs*.8,formatter:v=>fmtFr(v)},splitLine:{lineStyle:{color:'#eef0f3'}}},{type:'value',show:two,axisLabel:{fontSize:fs*.8},splitLine:{show:false}}],
   series:b.series.map((s,i)=>({name:s.name,type:s.type||b.stype||'bar',yAxisIndex:s.axis||0,data:s.data.map((v,j)=>{const c=i===0&&!s.axis?clientColor(b.x[j]):undefined;return c?{value:v,itemStyle:{color:c}}:v}),smooth:false,symbolSize:fs*.5,barMaxWidth:fs*(b.wide?14:4),itemStyle:{color:s.color||(i?'#f59e0b':(b.color||'#2e6fe8')),borderRadius:(s.type||b.stype||'bar')==='bar'?[3,3,0,0]:0},label:{show:lbl,position:b.labelPos||'top',fontSize:b.labelSize||fs*.78,color:b.labelColor||'#1c2430',formatter:p=>{const v=+p.value;return (Math.round(v*10)/10).toLocaleString('fr-FR')+(b.unit?' '+b.unit:(s.axis?' h':''))}}}))}}
@@ -426,7 +428,7 @@ const TPLK='studio-tpl-perso-v1';
 const tplName=t=>String(t||'Page').replace(new RegExp('\\s*[-–]\\s*'+PER[st.per][1]+'$','i'),'').replace(/^\d+(\.\d+)*\.?\s+/,'').trim()||'Page';
 const tplBase=()=>{const T={pages:clone(SEED)};SPEC(T);return T.pages.map(p=>({n:tplName(tok(p.title)),src:'Modèle SE3M',page:p}))};
 const tplPerso=()=>{try{return JSON.parse(localStorage.getItem(TPLK))||[]}catch(e){return[]}};
-const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
+const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),{n:'Bilan énergétique : élec, eau, chaud / froid',src:'Modèle SE3M',page:pageBilan3()},...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
 const MENUS={
 tpl:()=>{const L=tplAll();return`<h2>Modèles de page</h2><div class="hint">Un modèle = une page toute faite (mise en page + visuels branchés sur les sources). Il est inséré après la page ${st.page+1}.</div>
  <button class="btn pri" data-act="tpladd">＋ Enregistrer la page ${st.page+1} comme modèle</button>
@@ -477,7 +479,7 @@ data:b=>{let h=F('Titre','title',b.title);
  return h},
 view:b=>{if(b.type==='chart'){if(b.kind==='pie')return C('Donut (trou au centre)','donut',b.donut!==false)+C('Étiquettes de données','labels',b.labels!==false)+S("Contenu de l'étiquette",'pieLabel',b.pieLabel||'',[['','Nom + %'],['pct','% seul'],['val','Valeur seule'],['name','Nom seul'],['nameval','Nom + valeur'],['all','Nom + valeur (%)']])+C('Légende','legend',b.legend===true)+legendPosUI(b)+labelsUI(b)+clientsUI(b);
   return S('Forme de la 1re série','stype',b.stype||'bar',[['bar','Barres'],['line','Courbe']])+C('Étiquettes de données','labels',b.labels!==false)+C('Légende','legend',b.legend!==false)+legendPosUI(b)+labelsUI(b)+clientsUI(b)+S('Tri des catégories','sort','',[['','Comme la source'],['desc','Valeur décroissante'],['alpha','Alphabétique']])+F('Titre axe Y','ytitle',b.ytitle||'')}
- if(b.type==='kpi')return F('Sous-titre','sub',b.sub||'')+Q('Alignement','align',b.align||'',[['','Gauche'],['center','Centre'],['right','Droite']])+F('Seuil rouge (valeur inférieure à…)','rule',b.rule||'','number');
+ if(b.type==='kpi')return F('Sous-titre','sub',b.sub||'')+Q('Alignement','align',b.align||'',[['','Gauche'],['center','Centre'],['right','Droite']])+P('Taille du chiffre (px, vide = normale)','vs',b.vs,'number','min="10" max="90"')+F('Seuil rouge (valeur inférieure à…)','rule',b.rule||'','number');
  if(b.type==='table')return S('Format des dates','df','',[['','15/01/2026'],['m','janv. 2026']])+S('Format des nombres','nf','',[['','1 234'],['e','1 234 €']]);
  if(b.type==='text')return F('Taille du texte (px)','size',b.size||14,'number','min="8"')+S('Alignement','align',b.align||'left',[['left','Gauche'],['center','Centre'],['right','Droite']])+C('Titre (gras)','head',!!b.head)+C('Encadré','card',!!b.card);
  return '<div class="hint">Pas de réglage d\'affichage pour ce bloc.</div>'},
@@ -640,7 +642,7 @@ $('#page').addEventListener('click',e=>{if(st.mode==='preview'&&e.target.isConne
 
 /* ---------- graphiques ---------- */
 const dim=(v,o=.25)=>({value:v,itemStyle:{opacity:o}});
-function chartOpt(b){const fs=Math.max(8,$('#page').clientWidth/115),h=hlOn(),source=h&&h.from===b.id;
+function chartOpt(b){const fs=fsOf(b),h=hlOn(),source=h&&h.from===b.id;
  if(b.kind==='gauge'){const col=LIVE.ruleColor(b.rules,b.gval)||b.color||'#2e6fe8';
   return{animation:false,series:[{type:'gauge',min:b.min??0,max:b.max??100,progress:{show:true,width:fs*1.3,itemStyle:{color:col}},axisLine:{lineStyle:{width:fs*1.3}},axisLabel:{fontSize:fs*.7,distance:fs*1.6},axisTick:{show:false},splitLine:{show:false},pointer:{show:false},detail:{fontSize:fs*1.8,offsetCenter:[0,'10%'],color:col,formatter:v=>fmtFr(v)+(b.unit?' '+b.unit:'')},data:[{value:b.gval}]}]}}
  if(b.kind==='pie'){const data=b.hl?b.data.map(([k])=>[k,b.hl[k]]).filter(x=>x[1]):b.data;
@@ -668,7 +670,8 @@ function chartOpt(b){const fs=Math.max(8,$('#page').clientWidth/115),h=hlOn(),so
 /* évolution : pour une conso, une hausse est mauvaise (rouge) ; pour les autres listes, neutre sauf choix */
 function evoColor(b){const m=b.evoCol||(b.src===CONSO?'bad':'none');return b.evo&&m!=='none'?((b.evo>0)===(m==='bad')?'#c0101e':'#15803d'):null}
 function kpiHTML(b){const v=numOf(b.value),c=LIVE.ruleColor(b.rules,v)||evoColor(b)||(b.rule&&v<b.rule?'#c0101e':b.color||'#1c2430');
- return`<div class="kl">${esc(tok(b.title))}</div><div class="big" style="color:${c}">${esc(b.value)}</div>${b.sub?`<div class="kl">${esc(b.sub)}</div>`:''}${b.note?`<div class="kl" style="color:#b45309">${esc(b.note)}</div>`:''}${b.selected&&st.hl?`<div class="kl">▸ Sélection : ${esc(st.hl.label)}</div>`:''}`}
+ const z=b.vs?'font-size:.85cqw;':'',note=b.vs?String(b.note||'').replace(/^(Total partiel|Comparaison partielle) : (.*?)( une des deux années)?$/,'Partiel : $2'):b.note;
+ return`<div class="kl" style="${z}">${esc(tok(b.title))}</div><div class="big" style="color:${c}${b.vs?`;font-size:${b.vs/12.8}cqw`:''}">${esc(b.value)}</div>${b.sub?`<div class="kl" style="${z}">${esc(b.sub)}</div>`:''}${note?`<div class="kl" title="${esc(b.note)}" style="${z}color:#b45309">${esc(note)}</div>`:''}${b.selected&&st.hl?`<div class="kl">▸ Sélection : ${esc(st.hl.label)}</div>`:''}`}
 function manualHTML(b){const ed=st.mode==='build',head=b.header!==false;
  return`<div class="tw"><table class="tb man">${b.cells.map((r,i)=>`<tr>${r.map((v,j)=>{const tag=head&&!i?'th':'td';return`<${tag} data-cell="${i},${j}"${ed?' contenteditable="true"':''}>${esc(tok(v))}</${tag}>`}).join('')}</tr>`).join('')}</table></div>`}
 function tableHTML(b){if(b.mode==='manual')return manualHTML(b);
@@ -724,7 +727,8 @@ function consoInit(b){
 function consoPickUI(b){LIVE.needConso();const o=LIVE.consoChoices(b),on=new Set((b.meters||[]).map(esc));
  return`${batUI(b,o)}${chercheUI()}<label class="f">Énergie<select data-p="energy">${o.energies.map(([a,t])=>`<option value="${a}"${a===esc(b.energy||'')?' selected':''}>${t}</option>`).join('')}</select></label>
  <div><div class="k">Compteurs${on.size?' ('+on.size+' coché'+(on.size>1?'s':'')+')':' : total '+(b.bat?'du bâtiment':'du site')}</div><div class="hint" style="margin:4px 0">Rien de coché : ${b.bat?'tout le bâtiment':'tout le site'}, sans compter deux fois les sous-compteurs.</div>${compteursUI(o,on)}${on.size?'<button class="btn" data-act="meternone" style="margin-top:4px">Tout décocher</button>':''}</div>
- ${page().blocks.some(x=>x!==b&&x.src===CONSO)?'<button class="btn" data-act="consopage" title="Même bâtiment, même énergie, mêmes compteurs">Appliquer aux autres blocs de la page</button>':''}`}
+ ${page().blocks.some(x=>x!==b&&x.src===CONSO)?`<button class="btn" data-act="consopage" title="${multiE(b)?'Même bâtiment partout ; mêmes compteurs pour la même énergie':'Même bâtiment, même énergie, mêmes compteurs'}">${multiE(b)?'Appliquer le bâtiment à toute la page':'Appliquer aux autres blocs de la page'}</button>`:''}`}
+const multiE=b=>new Set(page().blocks.filter(x=>x!==b&&x.src===CONSO).map(x=>x.energy||'')).size>1;
 /* bâtiment, recherche et liste des compteurs (blocs branchés sur Consommations et bloc Conso) */
 let chercheC='';
 const batUI=(b,o)=>o.bats.length>1||b.bat?`<label class="f">Bâtiment<select data-p="bat"><option value="">Tous les bâtiments</option>${o.bats.map(x=>`<option value="${x}"${x===esc(b.bat||'')?' selected':''}>${x}</option>`).join('')}</select></label>`:'';
@@ -754,6 +758,14 @@ function pageBilan([e,l]){const c=ENC[e]||'#2E6FE8',v={agg:'sum',col:'Conso'},k=
  return{title:'Bilan consommation – '+l,blocks:[{...H('Bilan consommation – '+l,0,0,1280,80),align:'center',size:34,bgOn:true,bg:teinte(c,.45)},
   k({t:100,title:l+' : année n'}),k({t:250,title:l+' : année n-1',show:'n1'}),k({t:400,title:'Évolution',show:'evo',bg:'#ffffff'}),
   {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Unité',wide:true,l:420,t:100,w:820,h:440,title:'Évolution de la consommation ({{cumul}})',series:[{name:'Année n-1',cmp:'1',...v,color:teinte(c,.5)},{name:'Année n',...v,color:c}]},COM(40,560,1200,130)]}}
+/* page « Bilan énergétique » : élec, eau et chaud / froid sur une feuille, mêmes visuels que la page Bilan */
+function pageBilan3(){const v={agg:'sum',col:'Conso'};
+ const zone=(e,titre,nom,l,t,w,kw,cw)=>{const c=ENC[e],k=(i,x)=>({type:'kpi',src:CONSO,energy:e,range:'cumul',...v,l,t:t+40+i*90,w:kw,h:88,align:'center',vs:22,bgOn:true,bg:teinte(c,.12),...x});
+  return[{...H(titre,l,t,w,36),align:'center',size:20,bgOn:true,bg:teinte(c,.45)},k(0,{title:nom+' : année n'}),k(1,{title:nom+' : année n-1',show:'n1'}),k(2,{title:'Évolution',show:'evo',bg:'#ffffff'}),
+   {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Unité',wide:true,l:l+kw+4,t:t+40,w:cw,h:268,title:nom+' : évolution de la consommation',series:[{name:'Année n-1',cmp:'1',...v,color:teinte(c,.5)},{name:'Année n',...v,color:c}]}]};
+ return{title:'Bilan énergétique',blocks:[{...H('Bilan énergétique ({{cumul}})',20,2,1240,44),align:'center',size:26},
+  ...zone('ELECTRICITE','Bilan consommation électricité','Électricité',20,50,616,200,412),...zone('EAU FROIDE','Bilan consommation en eau','Eau froide',644,50,616,200,412),
+  ...zone('CHALEUR/FROID','Bilan consommation chaud / froid','Chaud / froid',20,384,1240,200,616),COM(844,424,416,268)]}}
 function modelesOf(n){if(n===CONSO)return LIVE.consoEnergies(st.per).map(pageConso);
  const re=LISTES.find(x=>x[0]===n)[1];
  return tplBase().map(x=>x.page).filter(p=>re.test(p.title)).map(p=>{const h=p.blocks.find(b=>b.type==='text'&&b.head);p.title=sansNum(p.title);if(h)h.html=sansNum(h.html);
@@ -819,7 +831,7 @@ const PLUS={
  lvldel:(b,t)=>{snap();R.levels.splice(+t.dataset.i,1);redo2()},
  filedel:()=>{if(R.pages.some(p=>p.blocks.some(x=>x.src===st.src)))return toast('Des blocs utilisent ce fichier : change leur source d\'abord');snap();delete R.files[st.src];SRCS.splice(SRCS.findIndex(x=>x[0]===st.src),1);st.src='GS_Devis';redo2('Fichier retiré du rapport')},
  meternone:b=>{snap();b.meters=[];redo2()},
- consopage:b=>{snap();const L=page().blocks.filter(x=>x!==b&&x.src===CONSO);L.forEach(x=>{x.bat=b.bat;x.energy=b.energy;x.meters=[...(b.meters||[])]});redo2(L.length+' bloc'+(L.length>1?'s réglés':' réglé')+' comme celui-ci (pense aux titres)')},
+ consopage:b=>{snap();const L=page().blocks.filter(x=>x!==b&&x.src===CONSO),multi=multiE(b);L.forEach(x=>{const autre=multi&&(x.energy||'')!==(b.energy||'');if(!autre)x.meters=[...(b.meters||[])];else if((x.bat||'')!==(b.bat||''))x.meters=[];x.bat=b.bat;if(!multi)x.energy=b.energy});redo2(multi?'Bâtiment appliqué à toute la page, chaque bloc garde son énergie':L.length+' bloc'+(L.length>1?'s réglés':' réglé')+' comme celui-ci (pense aux titres)')},
  listeadd:(b,t)=>ajouterPages(t.dataset.n),
  envoi:()=>goHost('#/data/gmao'),histo:()=>goHost('#/data/import'),
  logout:()=>{const x=LIVE.HOST&&window.parent.document.getElementById('logout');if(x)x.click();else toast('Déconnexion : depuis le menu du compte')},
