@@ -429,10 +429,27 @@ const tplName=t=>String(t||'Page').replace(new RegExp('\\s*[-–]\\s*'+PER[st.pe
 const tplBase=()=>{const T={pages:clone(SEED)};SPEC(T);return T.pages.map(p=>({n:tplName(tok(p.title)),src:'Modèle SE3M',page:p}))};
 const tplPerso=()=>{try{return JSON.parse(localStorage.getItem(TPLK))||[]}catch(e){return[]}};
 const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),{n:'Bilan énergétique : élec, eau, chaud / froid',src:'Modèle SE3M',page:pageBilan3()},...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
+/* catégories du menu Modèles : [catégorie, sous-catégorie, noms concernés] ; la première ligne qui correspond gagne */
+const TPLCAT=[['Consommations','Bilans N / N-1',/bilan/i],['Consommations','Par mois et par compteur',/ : conso$/i],
+ ['Devis','Validés',/devis validés/i],['Devis','En attente',/devis en attente/i],['Devis','Tous',/devis/i],
+ ['Sous-traitance','Interventions',/interventions de sous-traitance/i],['Sous-traitance','Planning',/sous-traitance/i],
+ ['Préventif','Suivi mensuel',/préventif/i],
+ ['DI (correctif)','Suivi mensuel',/suivi mensuel/i],['DI (correctif)','Suivi annuel',/suivi annuel/i],['DI (correctif)','Non clôturées',/non clôturées/i],
+ ['Événements','Faits marquants',/faits marquants/i],['Événements','Astreinte',/astreinte/i],
+ ['Présentation','Site et équipe',/préambule|organisation|planning de présence/i],['Présentation','Début du rapport',/./]];
+const TPLORD=['Mes modèles','Présentation','Événements','Devis','DI (correctif)','Préventif','Sous-traitance','Consommations'];
+const tplCat=t=>t.perso!==undefined?['Mes modèles','']:TPLCAT.find(c=>c[2].test(t.n)).slice(0,2);
+const tplOuvert=new Set(['Mes modèles']);
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.tplcat;if(k)tplOuvert[e.target.open?'add':'delete'](k)},true);
+function tplGroupes(L,carte){const G=new Map(TPLORD.map(c=>[c,new Map()]));
+ L.forEach((t,i)=>{const[c,x]=tplCat(t),m=G.get(c);m.set(x,(m.get(x)||'')+carte(t,i));m.n=(m.n||0)+1});
+ const det=(k,nom,n,h,cls)=>`<details class="${cls}" data-tplcat="${esc(k)}"${tplOuvert.has(k)?' open':''}><summary><span>${esc(nom)}</span><small>${n}</small></summary>${h}</details>`;
+ const nb=h=>h.split('class="tplc"').length-1;
+ return[...G].filter(([,m])=>m.size).map(([c,m])=>det(c,c,m.n,m.size===1?`<div class="tplg">${[...m.values()][0]}</div>`:[...m].map(([x,h])=>det(c+' › '+x,x,nb(h),`<div class="tplg">${h}</div>`,'tcat sub')).join(''),'tcat')).join('')}
 const MENUS={
 tpl:()=>{const L=tplAll();return`<h2>Modèles de page</h2><div class="hint">Un modèle = une page toute faite (mise en page + visuels branchés sur les sources). Il est inséré après la page ${st.page+1}.</div>
  <button class="btn pri" data-act="tpladd">＋ Enregistrer la page ${st.page+1} comme modèle</button>
- <div class="tplg">${L.map((t,i)=>`<div class="tplc"><span class="pth">${thumb(t.page)}</span><div class="tpm"><b title="${esc(t.n)}">${esc(t.n)}</b><small>${t.perso!==undefined?'Mon modèle':t.src} · ${t.page.blocks.length} blocs</small></div><div class="row"><button class="btn" data-act="tplins" data-i="${i}">Insérer</button>${t.perso!==undefined?`<button class="btn" data-act="tpldel" data-i="${t.perso}" aria-label="Supprimer le modèle">✕</button>`:''}</div></div>`).join('')}</div>`},
+ ${tplGroupes(L,(t,i)=>`<div class="tplc"><span class="pth">${thumb(t.page)}</span><div class="tpm"><b title="${esc(t.n)}">${esc(t.n)}</b><small>${t.perso!==undefined?'Mon modèle':t.src} · ${t.page.blocks.length} blocs</small></div><div class="row"><button class="btn" data-act="tplins" data-i="${i}">Insérer</button>${t.perso!==undefined?`<button class="btn" data-act="tpldel" data-i="${t.perso}" aria-label="Supprimer le modèle">✕</button>`:''}</div></div>`)}`},
 pages:()=>`<h2>Plan du rapport (${R.pages.length} pages)</h2><div class="plist">${R.pages.map((p,i)=>`<div class="prow${i===st.page?' on':''}" data-page="${i}" draggable="true"><span class="pn">${i+1}</span><span class="pt">${esc(tok(p.title))}</span><small title="Nombre de blocs">${p.blocks.length}</small>${i===st.page?`<span class="pact"><button data-act="pup" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-act="pdown" aria-label="Descendre" ${i<R.pages.length-1?'':'disabled'}>↓</button><button data-act="padd" aria-label="Insérer une page après">＋</button><button data-act="pdup" aria-label="Dupliquer la page">⧉</button><button data-act="pdel" aria-label="Supprimer la page" ${R.pages.length>1?'':'disabled'}>✕</button></span>`:''}</div>`).join('')}</div>
  <div class="row"><button class="btn" data-act="pfirst">＋ au début</button><button class="btn" data-act="plast">＋ à la fin</button></div><div class="hint">Glisser une page pour la déplacer.</div>`,
 insert:()=>`<h2>Insérer un bloc</h2><div class="hint">Le bloc arrive sur la page ${st.page+1}.</div><div><div class="k">Visualiser</div><div class="grid3">${tile('chart','Graphique',TI.chart)}${tile('kpi','KPI',TI.kpi)}${tile('table','Tableau',TI.table)}</div></div>
@@ -519,7 +536,7 @@ function act(a,t){const b=cur(),p=page();
  case'del':if(!b)return;snap();p.blocks=p.blocks.filter(x=>x!==b);st.sel=null;render();toast('Bloc supprimé (Ctrl+Z pour annuler)');break;
  case'desel':st.sel=null;render();break;
  case'tplins':{const T=tplAll()[+t.dataset.i];if(!T)return;snap();const np=clone(T.page);np.blocks.forEach(x=>x.id=uid());R.pages.splice(st.page+1,0,np);st.page++;st.sel=null;render();toast('Page « '+T.n+' » insérée');break}
- case'tpladd':{const L=tplPerso(),pg=page();L.unshift({n:tplName(tok(pg.title)),src:'Mon modèle',page:clone(pg)});try{localStorage.setItem(TPLK,JSON.stringify(L))}catch(e){return toast('Mémoire du navigateur pleine')}render();toast('Modèle enregistré : '+tplName(tok(pg.title)));break}
+ case'tpladd':{const L=tplPerso(),pg=page();L.unshift({n:tplName(tok(pg.title)),src:'Mon modèle',page:clone(pg)});try{localStorage.setItem(TPLK,JSON.stringify(L))}catch(e){return toast('Mémoire du navigateur pleine')}tplOuvert.add('Mes modèles');render();toast('Modèle enregistré : '+tplName(tok(pg.title)));break}
  case'tpldel':{const L=tplPerso();L.splice(+t.dataset.i,1);localStorage.setItem(TPLK,JSON.stringify(L));render();toast('Modèle supprimé');break}
  case'pprev':goPage(st.page-1);break;
  case'pnext':goPage(st.page+1);break;
@@ -969,6 +986,7 @@ body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),
 .tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}.pb .syno{flex:1;min-height:0;height:100%;overflow:hidden}.pb .syno svg{display:block}.pb .conso{overflow:auto}.pb .conso .tb{font-size:.8em}body.preview .ch{cursor:pointer}
 .cpts{max-height:340px;overflow:auto}.cpts [hidden]{display:none!important}
 .quit{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(10,14,18,.55)}.quitb{max-width:440px;background:light-dark(#fff,#1e262e);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:14px}.quitb b{font-size:15px}.quitb p{margin:8px 0 14px}.quitb .row{flex-wrap:wrap;gap:8px}
+.tcat{flex:none;padding-top:0;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;overflow:hidden}.tcat>summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer;list-style:none}.tcat>summary::-webkit-details-marker{display:none}.tcat>summary::before{content:'▸';flex:none;color:var(--mut)}.tcat[open]>summary::before{content:'▾'}.tcat>summary span{flex:1;min-width:0}.tcat>summary small{color:var(--mut);font-weight:400}.tcat>.tplg{padding:0 6px 6px}.tcat.sub{margin:0 6px 6px;background:var(--chip)}.tcat.sub>summary{font-weight:600;font-size:12.5px}
 </style>
 
 </body>
