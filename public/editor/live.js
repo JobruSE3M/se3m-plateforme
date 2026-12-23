@@ -365,8 +365,25 @@
   /* ---------- configs ---------- */
   const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
   /* ouverture : le rapport demandé (cfg) ; nouveau rapport : copie du rapport « from » s'il est demandé (modèle du site), sinon null → modèle de base */
-  async function loadCfg() { if (SNAP) return SNAP.R; const n = q.get('cfg') || (q.get('new') && q.get('from')); if (!n) return null; try { return await API('configs/' + encodeURIComponent(n)); } catch (e) { return null; } }
-  const saveCfg = (R) => API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
+  /* un rapport qui n'a pas pu être lu ne doit jamais être remplacé par le modèle de base : l'ouverture échoue et saveCfg refuse d'écrire */
+  let cfgRead = false, nameOk = !!q.get('cfg');
+  async function loadCfg() { if (SNAP) return SNAP.R; const n = q.get('cfg') || (q.get('new') && q.get('from')); if (!n) { cfgRead = true; return null; }
+    let R;
+    try { R = await API('configs/' + encodeURIComponent(n)); }
+    catch (e) { throw e.message === 'inconnu' ? new Error('« ' + n + ' » n\'existe plus dans SharePoint (supprimé ou renommé).') : e; }
+    if (!R) throw new Error('« ' + n + ' » est vide dans SharePoint.');
+    cfgRead = true;
+    return R;
+  }
+  async function saveCfg(R) {
+    if (!cfgRead) throw new Error('le rapport n\'a pas été lu');
+    if (!nameOk) { /* nouveau rapport : premier enregistrement seulement si le nom est libre */
+      const tpl = cfgName.startsWith('tpl§');
+      if ((await API(tpl ? 'tpls' : 'configs')).includes(tpl ? cfgName.slice(4) : cfgName)) throw new Error('ce nom existe déjà, ouvre-le depuis Rapports');
+      nameOk = true;
+    }
+    return API('configs/' + encodeURIComponent(cfgName), { method: 'PUT', body: JSON.stringify(strip(R)) });
+  }
   const deleteCfg = () => API('configs/' + encodeURIComponent(cfgName), { method: 'DELETE' });
   const configs = () => API('configs').catch(() => []);
   const comments = (per) => API(`comments?rapport=${encodeURIComponent(cfgName)}&periode=${encodeURIComponent(PER[per][1])}`).catch(() => ({}));

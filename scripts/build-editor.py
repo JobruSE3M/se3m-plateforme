@@ -101,7 +101,7 @@ rep("if(d.per){st.per=d.per;$$('.pop').forEach(p=>p.classList.remove('open'));re
 # démarrage : config SharePoint + données réelles
 rep("""st.rs=/[?&]rs=1/.test(location.search)||localStorage.getItem('se3m-big-role')==='"rs"';
 if(st.rs){""", """st.rs=/[?&]rs=1/.test(location.search)||!!(LIVE.HOST&&LIVE.HOST.role==='rs');
-boot().catch(e=>{const p=$('#page');p.innerHTML='<div class="pload" role="alert"><b>Rapport illisible</b><span></span></div>';p.querySelector('span').textContent=e.message+' Recharge la page pour réessayer.';$('#note').textContent=''});
+boot().catch(e=>{const p=$('#page');p.innerHTML='<div class="pload" role="alert"><b>Rapport illisible</b><span></span><span>Rien n\\'a été modifié. L\\'enregistrement est bloqué.</span><button class="btn" style="align-self:flex-start">Réessayer</button></div>';p.querySelector('span').textContent=/failed to fetch|networkerror|load failed/i.test(e.message)?'Connexion à SharePoint impossible.':e.message;p.querySelector('button').onclick=()=>location.reload();document.querySelectorAll('[data-act=save]').forEach(b=>{b.disabled=true;b.style.opacity=.45});$('#saveState').textContent='Non lu';$('#saveState').classList.add('mod');$('#note').textContent=''});
 async function boot(){
  $('#perLbl').textContent=PER[st.per][0]+' · '+PER[st.per][2];
  const [sp,cfg]=await Promise.all([LIVE.status(),LIVE.loadCfg(),LIVE.load(),LIVE.configs().then(c=>CFGS=c)]);
