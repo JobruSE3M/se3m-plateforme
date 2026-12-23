@@ -6,7 +6,7 @@
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, periodOf, addMonths, chartConso, linkedOf, ENERGY_COLOR } from '../core/meters.js';
-import { buildTree, balance, series, proposeTree, withLinks, layTree, hangTree } from '../core/synoptic.js';
+import { buildTree, balance, series, proposeTree, ownIds, withLinks, layTree, hangTree } from '../core/synoptic.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
@@ -35,7 +35,7 @@ export async function synoptic(ctx) {
   const mine = new Map([...dirty].map((p) => [p, (links && links.get(p)) || []]));
   initLinks();
   mine.forEach((ks, p) => { if (ks.length) links.set(p, ks); else links.delete(p); });
-  const hasOwn = (id) => st.readings.some((r) => r.meterId === id);
+  const own = ownIds(st.readings, st.generalConsumptions), hasOwn = (id) => own.has(id);
 
   /* ---------- édition des liens ---------- */
   const parentOf = (id) => { for (const [p, ks] of links) if (ks.includes(id)) return p; return null; };
@@ -110,8 +110,8 @@ export async function synoptic(ctx) {
         : `<div class="sy-list">${flat.map((n) => `<div style="margin-left:${n.depth * 16}px" class="sy-li${n.depth ? ' sub' : ''}">${nodeHtml(n)}</div>`).join('')}</div>`;
 
     const propHtml = props == null ? '' : props.length ? `<div class="card sy-props"><h3 style="margin-top:0">${ic('spark')} ${props.length} proposition${props.length > 1 ? 's' : ''}</h3>
-        ${props.map((p, i) => { const nm = (id) => esc((st.meters.find((m) => m.id === id) || {}).name || id); return `<div class="sy-prop"><div><b>${nm(p.parent)}</b> ≈ ${p.kids.map(nm).join(' + ')}<br><small class="muted">écart moyen ${String(p.err).replace('.', ',')} % sur ${p.months} mois</small></div><span class="sp"></span>${can ? `<button class="btn ghost" data-px="${i}">Ignorer</button><button class="btn pri" data-pa="${i}">${ic('check')}Appliquer</button>` : ''}</div>`; }).join('')}</div>`
-      : `<div class="card sy-props"><b>${ic('spark')} Aucune somme cohérente trouvée</b><p class="muted" style="margin:4px 0 0;font-size:12.5px">Il faut au moins 6 mois de relevés en commun, une même unité, et un écart moyen ≤ 6 %. Rattache les compteurs à la main.</p></div>`;
+        ${props.map((p, i) => { const nm = (id) => esc((st.meters.find((m) => m.id === id) || {}).name || id); return `<div class="sy-prop"><div><b>${nm(p.parent)}</b> ${p.partial ? 'comprend' : '≈'} ${p.kids.map(nm).join(' + ')}<br><small class="${p.partial ? 'sy-bt under' : 'muted'}">${p.partial ? `À vérifier : ${p.share} % du général expliqué, le reste n'est pas sous-compté (${p.months} mois)` : `écart moyen ${String(p.err).replace('.', ',')} % sur ${p.months} mois`}</small></div><span class="sp"></span>${can ? `<button class="btn ghost" data-px="${i}">Ignorer</button><button class="btn pri" data-pa="${i}">${ic('check')}Appliquer</button>` : ''}</div>`; }).join('')}</div>`
+      : `<div class="card sy-props"><b>${ic('spark')} Aucune somme cohérente trouvée</b><p class="muted" style="margin:4px 0 0;font-size:12.5px">Il faut au moins 6 mois de relevés en commun, une même unité, et un général dont la conso suit celle de ses sous-compteurs. Rattache les autres compteurs à la main.</p></div>`;
 
     el.innerHTML = `<div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
       <b style="font-size:15px">Synoptique · ${esc(ENERGY_LABEL[energy] || energy)}</b>
@@ -143,7 +143,9 @@ export async function synoptic(ctx) {
     el.querySelector('#yProp').onclick = () => {
       const X = energyIndex({ meters: st.meters, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
       const { S } = series(X, ms, period, 24);
-      props = proposeTree(ms, S).filter((p) => !p.kids.every((k) => parentOf(k) === p.parent));
+      props = proposeTree(ms, S).filter((p) => !p.kids.every((k) => parentOf(k) === p.parent))
+        // une somme partielle ne défait jamais un lien déjà en place
+        .filter((p) => !p.partial || p.kids.every((k) => [null, p.parent].includes(parentOf(k))));
       draw();
     };
     el.querySelectorAll('[data-pa]').forEach((b) => (b.onclick = () => { const p = props[+b.dataset.pa]; p.kids.forEach((k) => attach(k, p.parent)); props = props.filter((x) => x !== p); if (!props.length) props = null; flash = p.parent; draw(); }));

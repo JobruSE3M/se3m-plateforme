@@ -86,6 +86,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-18 : l'envoi GMAO ne remplace jamais une saisie manuelle (colonne TempsSaisi) (4dccc99).
 
 ## Application, téléphone et performances
+- 2026-12-23 : synoptique, « Proposer l'arbre » refait : petits sous-compteurs, plus de 8 sous-compteurs, compteurs sans lien de taille voisine, sauts d'index, historiques de longueurs différentes et généraux à conso saisie sont pris en compte. Nouvelles propositions « À vérifier » quand une part du général n'est pas sous-comptée. Un général à conso saisie n'est plus affiché « Calculé » quand on lui rattache des compteurs.
 - 2026-12-23 : synoptique de haut en bas (écran et bloc des rapports) : le général en haut, ses sous-compteurs dessous ; quand ils sont nombreux, ils se rangent en colonnes selon la place.
 - 2026-12-23 : bloc Synoptique des rapports : le dessin s'adapte à la taille du bloc pour garder le texte le plus grand possible ; nouveau bloc en pleine page ; message dans les réglages si le texte est trop petit.
 - 2026-12-23 : synoptique : traits d'équerre fins à coins arrondis ; disposition compacte pour les grands arbres (chaque sous-général a ses compteurs juste dessous), sans défilement de côté à l'écran.

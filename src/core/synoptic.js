@@ -1,7 +1,7 @@
 /* Synoptique (lot 4e) : arbre des compteurs d'une énergie, bilan par nœud, et proposition automatique
    de l'arbre en rapprochant la conso d'un compteur de la somme de celles d'autres compteurs.
    Rien n'est écrit ici ; la vue enregistre LinkedMeters / IsGeneral / IsCalculated après validation humaine. */
-import { chartConso, meterConso, lastPeriods } from './meters.js';
+import { chartConso, meterConso, lastPeriods, nextPeriod } from './meters.js';
 
 /* Arbre à partir d'une table parent -> enfants (links: Map id -> [ids]) */
 export function buildTree(meters, links) {
@@ -19,9 +19,17 @@ export function buildTree(meters, links) {
 /* Compteurs vus avec les liens donnés : un parent sans relevé propre est calculé (Σ) */
 export const withLinks = (meters, links, hasOwn) => meters.map((m) => { const k = links.get(m.id) || []; return { ...m, isGeneral: k.length > 0 || m.isGeneral, linkedMeters: k, isCalculated: k.length ? !hasOwn(m.id) : m.isCalculated }; });
 
+/* Conso propre d'un compteur : celle saisie pour un général, sinon celle de ses index (jamais une somme de sous-compteurs) */
+export function ownConso(X, m, period) {
+  const g = m.isGeneral ? X.G.get(m.id + '|' + nextPeriod(period)) : null;
+  return g && !isNaN(g.consumptionValue) ? g.consumptionValue : meterConso(X, m, period);
+}
+/* Compteurs qui ont une conso propre (index ou conso saisie) : eux seuls ne sont pas « calculés » quand ils ont des sous-compteurs */
+export const ownIds = (readings, generalConsumptions) => new Set([...(readings || []), ...(generalConsumptions || [])].map((r) => r.meterId));
+
 /* Bilan d'un nœud sur un mois : conso propre (relevée) vs somme des enfants */
 export function balance(X, m, kids, period, readOnlyOwn) {
-  const own = readOnlyOwn ? meterConso(X, m, period) : chartConso(X, m, period);
+  const own = readOnlyOwn ? ownConso(X, m, period) : chartConso(X, m, period);
   const vals = kids.map((k) => chartConso(X, k, period));
   const known = vals.filter((v) => v != null);
   const sum = known.length ? known.reduce((a, b) => a + b, 0) : null;
@@ -31,11 +39,11 @@ export function balance(X, m, kids, period, readOnlyOwn) {
   return { own, sum, gap: Math.round(gap * 100) / 100, pct, state };
 }
 
-/* Séries de conso relevées (n derniers mois) par compteur */
+/* Séries de conso relevées (n derniers mois) par compteur. Un général sans index : sa conso saisie. */
 export function series(X, meters, end, n = 12) {
   const P = lastPeriods(end, n);
   const out = new Map();
-  meters.forEach((m) => out.set(m.id, P.map((p) => meterConso(X, m, p))));
+  meters.forEach((m) => out.set(m.id, P.map((p) => ownConso(X, m, p))));
   return { P, S: out };
 }
 
@@ -50,40 +58,137 @@ export function fitError(parent, kids) {
   return n >= 3 && den > 0 ? { err: num / den, months: n } : null;
 }
 
-/* Proposition d'arbre : pour chaque compteur parent possible (du plus petit au plus gros),
-   cherche le groupe d'autres compteurs dont la somme colle le mieux à sa conso (≤ tol).
-   Recherche gloutonne + échanges, puis on retire les enfants déjà pris. */
-export function proposeTree(meters, S, { tol = 0.06, maxKids = 8, minMonths = 6 } = {}) {
-  const tot = (id) => (S.get(id) || []).reduce((a, v) => a + (v > 0 ? v : 0), 0);
-  const usable = meters.filter((m) => tot(m.id) > 0);
-  const order = [...usable].sort((a, b) => tot(a.id) - tot(b.id));
-  const taken = new Set();
-  const props = [];
-  order.forEach((p) => {
-    const ps = S.get(p.id);
-    const cand = usable.filter((c) => c.id !== p.id && !taken.has(c.id) && (c.unit || '') === (p.unit || '') && tot(c.id) < tot(p.id) * 1.02 && !props.some((x) => x.parent === c.id && x.kids.includes(p.id)));
-    if (cand.length < 1) return;
-    let set = [], best = null;
-    const err = (ids) => { const f = fitError(ps, ids.map((id) => S.get(id))); return f ? f.err : Infinity; };
-    // glouton : on ajoute le compteur qui réduit le plus l'erreur
-    for (let step = 0; step < maxKids; step++) {
-      let pick = null, e0 = set.length ? err(set) : Infinity;
-      cand.forEach((c) => { if (set.includes(c.id)) return; const e = err([...set, c.id]); if (e < e0 - 1e-9) { e0 = e; pick = c.id; } });
-      if (!pick) break;
-      set.push(pick); best = e0;
+/* Mois aberrants retirés (NaN) : conso négative, ou un ou deux mois isolés à plus de 5 fois la médiane (saut d'index).
+   Au-delà de deux mois, c'est une saison (arrosage, chauffage) : on garde. */
+function clean(s) {
+  const pos = s.filter((v) => v > 0).sort((a, b) => a - b), med = pos.length >= 3 ? pos[pos.length >> 1] : Infinity;
+  const high = pos.filter((v) => v > 5 * med).length;
+  return s.map((v) => (v == null || v < 0 || (high <= 2 && v > 5 * med) ? NaN : v));
+}
+
+/* Colle entre la conso p d'un général et une somme s, sur les mois connus des deux :
+   err = écart relatif moyen ; share = part expliquée ; slope et disp = p suit-il les variations de s, même s'il en manque une part ;
+   miss = part des variations de p que s n'explique pas. */
+function fit(p, s) {
+  let n = 0, P = 0, Q = 0, PP = 0, QQ = 0, PQ = 0, gap = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = s[i]; if (!(a > 0) || !(b >= 0)) continue;
+    n++; P += a; Q += b; PP += a * a; QQ += b * b; PQ += a * b; gap += Math.abs(a - b);
+  }
+  if (n < 3 || !P) return null;
+  const vp = PP / n - (P / n) ** 2, vq = QQ / n - (Q / n) ** 2, c = PQ / n - (P * Q) / n / n;
+  const slope = vq > 1e-12 ? Math.min(2, Math.max(1, c / vq)) : 1;
+  const rest = Math.max(0, vp - 2 * slope * c + slope * slope * vq);
+  return { n, err: gap / P, share: Q / P, slope, disp: Math.sqrt(rest) / (P / n), miss: vp > 0 ? rest / vp : 1 };
+}
+
+/* Poids de chaque sous-compteur dans la conso du général (moindres carrés avec constante) et son incertitude.
+   Un vrai sous-compteur pèse environ 1 ; un compteur sans lien, environ 0. */
+function weights(p, kids) {
+  const rows = []; p.forEach((v, i) => { if (v > 0 && kids.every((k) => k[i] >= 0)) rows.push([1, ...kids.map((k) => k[i]), v]); });
+  const d = kids.length + 1, n = rows.length; if (n < d + 3) return null;
+  const scale = Array.from({ length: d }, (_, j) => Math.sqrt(rows.reduce((t, r) => t + r[j] ** 2, 0)) || 1);
+  const A = Array.from({ length: d }, (_, a) => [...Array.from({ length: d }, (_, b) => rows.reduce((t, r) => t + (r[a] / scale[a]) * (r[b] / scale[b]), 0)), ...Array.from({ length: d }, (_, b) => (a === b ? 1 : 0))]);
+  for (let c = 0; c < d; c++) {
+    let q = c; for (let r = c + 1; r < d; r++) if (Math.abs(A[r][c]) > Math.abs(A[q][c])) q = r;
+    if (Math.abs(A[q][c]) < 1e-10) return null;
+    [A[c], A[q]] = [A[q], A[c]];
+    const k = A[c][c]; A[c] = A[c].map((v) => v / k);
+    A.forEach((row, r) => { if (r !== c && row[c]) { const f = row[c]; A[r] = row.map((v, j) => v - f * A[c][j]); } });
+  }
+  const xy = scale.map((s, j) => rows.reduce((t, r) => t + (r[j] / s) * r[d], 0));
+  const beta = scale.map((s, a) => xy.reduce((t, v, b) => t + A[a][d + b] * v, 0) / s);
+  const s2 = rows.reduce((t, r) => t + (r[d] - beta.reduce((u, b, j) => u + b * r[j], 0)) ** 2, 0) / (n - d);
+  return kids.map((_, j) => ({ w: beta[j + 1], se: Math.sqrt(Math.max(0, s2 * A[j + 1][d + j + 1])) / scale[j + 1] }));
+}
+
+/* Groupes de compteurs candidats pour un général : on avance de front avec les meilleurs groupes (pas un seul),
+   puis on ajoute, retire ou échange un compteur tant que ça améliore. */
+function searchGroups(p, cand, score, maxKids, width = 10) {
+  const plus = (s, k) => s.map((v, i) => v + k[i]), key = (ids) => [...ids].sort((a, b) => a - b).join();
+  const total = (ids) => ids.reduce((s, i) => plus(s, cand[i]), p.map(() => 0));
+  const pool = [];
+  let beam = [{ ids: [], s: p.map(() => 0) }];
+  for (let k = 1; k <= Math.min(maxKids, cand.length) && beam.length; k++) {
+    const next = new Map();
+    beam.forEach((b) => cand.forEach((c, i) => {
+      if (b.ids.includes(i)) return;
+      const ids = [...b.ids, i], id = key(ids); if (next.has(id)) return;
+      const s = plus(b.s, c), e = score(s, k);
+      if (e < Infinity) next.set(id, { ids, s, e });
+    }));
+    beam = [...next.values()].sort((a, b) => a.e - b.e).slice(0, width);
+    pool.push(...beam.slice(0, 3));
+  }
+  const done = new Map();
+  pool.sort((a, b) => a.e - b.e).slice(0, 8).forEach((g) => {
+    let cur = g;
+    for (let turn = 0; turn < 20; turn++) {
+      let best = cur;
+      const tryIt = (ids) => { if (!ids.length || ids.length > maxKids) return; const e = score(total(ids), ids.length); if (e < best.e - 1e-9) best = { ids, e }; };
+      cand.forEach((_, i) => { if (!cur.ids.includes(i)) { tryIt([...cur.ids, i]); cur.ids.forEach((o) => tryIt([...cur.ids.filter((x) => x !== o), i])); } });
+      cur.ids.forEach((o) => tryIt(cur.ids.filter((x) => x !== o)));
+      if (best === cur) break;
+      cur = best;
     }
-    // échanges : retirer un enfant si ça améliore
-    let improved = true;
-    while (improved && set.length > 1) { improved = false; for (const id of set) { const e = err(set.filter((x) => x !== id)); if (e < best - 1e-9) { set = set.filter((x) => x !== id); best = e; improved = true; break; } } }
-    const f = set.length ? fitError(ps, set.map((id) => S.get(id))) : null;
-    // garde-fous anti « hasard » : assez de mois, pas plus d'enfants que de mois - 3, chaque enfant indispensable
-    const needed = set.every((id) => err(set.filter((x) => x !== id)) > Math.max(tol * 1.5, best * 2));
-    if (f && best <= tol && f.months >= Math.max(minMonths, set.length + 3) && needed && (set.length >= 2 || best <= tol / 4)) {
-      props.push({ parent: p.id, kids: set, err: Math.round(best * 1000) / 10, months: f ? f.months : 0, score: Math.max(0, Math.round(100 - best * 1000)) });
-      set.forEach((id) => taken.add(id));
-    }
+    done.set(key(cur.ids), cur.ids);
+    done.set(key(g.ids), g.ids);
   });
-  return props.sort((a, b) => a.err - b.err);
+  return [...done.values()];
+}
+
+/* Proposition d'arbre : pour chaque général possible (du plus petit au plus gros), le groupe d'autres compteurs dont la
+   somme colle à sa conso. Deux passages : d'abord les sommes complètes (écart ≤ tol), puis, avec les compteurs restants,
+   les sommes partielles (partial : une part du général n'est pas sous-comptée, à vérifier).
+   Un compteur n'est gardé que si la conso du général suit vraiment la sienne, ou si la somme tombe juste à 0,5 % près :
+   des compteurs réguliers donnent facilement une somme proche par hasard. */
+export function proposeTree(meters, S, { tol = 0.06, maxKids = 20, minMonths = 6, minShare = 0.5 } = {}) {
+  const C = new Map(meters.map((m) => [m.id, clean(S.get(m.id) || [])]));
+  const mean = (id) => { const v = C.get(id).filter((x) => x >= 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+  const order = meters.filter((m) => mean(m.id) > 0).sort((a, b) => mean(a.id) - mean(b.id));
+  const childOf = new Map(), props = [];
+  const under = (id, top) => { for (let x = childOf.get(id); x; x = childOf.get(x)) if (x === top) return true; return false; };
+
+  const judge = (p, ids, partial) => {
+    let set = [...ids];
+    while (set.length) {
+      const ks = set.map((id) => C.get(id)), f = fit(p, ks.reduce((s, k) => s.map((v, i) => v + k[i])));
+      if (!f || f.n < Math.max(partial ? 10 : minMonths, set.length + (partial ? 6 : 3))) return null;
+      const W = weights(p, ks);
+      const bad = set.map((id, i) => {
+        const w = W && W[i], off = w ? Math.abs(w.w - f.slope) : Infinity;
+        if (w && w.se <= (partial ? 0.15 : 0.2)) return off <= (partial ? 0.25 : 0.3) ? 0 : off;
+        return !partial && f.err <= 0.005 ? 0 : 1 + (w ? w.se : 1);
+      });
+      const worst = Math.max(...bad);
+      if (!worst) {
+        if (f.err > 0.005 && (f.miss * f.n) / (f.n - set.length - 1) > 0.2) return null;
+        const ok = partial ? set.length >= 2 && f.err > tol && f.share >= minShare && f.share <= 1 && f.disp <= 0.08 : f.err <= tol && (set.length >= 2 || f.err <= tol / 4);
+        return ok ? { set, f } : null;
+      }
+      set = set.filter((_, i) => i !== bad.indexOf(worst));
+    }
+    return null;
+  };
+
+  [false, true].forEach((partial) => order.forEach((m) => {
+    if (props.some((x) => x.parent === m.id)) return;
+    const p = C.get(m.id);
+    const cand = order.filter((c) => {
+      if (c.id === m.id || childOf.has(c.id) || under(m.id, c.id) || (c.unit || '') !== (m.unit || '')) return false;
+      const f = fit(p, C.get(c.id)); if (!f || f.n < minMonths || f.share > 1.02) return false;
+      return C.get(c.id).filter((v, i) => p[i] > 0 && v > p[i] * 1.06).length <= f.n * 0.1;
+    });
+    if (!cand.length) return;
+    const ks = cand.map((c) => C.get(c.id));
+    const by = (k) => (s, n) => { const f = fit(p, s); return f && f.n >= Math.max(minMonths, n + 3) && f.share <= 1 + tol ? f[k] : Infinity; };
+    const groups = [...searchGroups(p, ks, by('disp'), maxKids), ...(partial ? [] : searchGroups(p, ks, by('err'), maxKids))];
+    const best = groups.map((g) => judge(p, g.map((i) => cand[i].id), partial)).filter(Boolean).sort((a, b) => a.f.disp - b.f.disp || a.f.err - b.f.err)[0];
+    if (!best) return;
+    props.push({ parent: m.id, kids: best.set, err: Math.round(best.f.err * 1000) / 10, months: best.f.n, partial, share: Math.round(best.f.share * 100) });
+    best.set.forEach((id) => childOf.set(id, m.id));
+  }));
+  return props.sort((a, b) => a.partial - b.partial || a.err - b.err);
 }
 
 /* Trait d'équerre à coins arrondis passant par ces points */

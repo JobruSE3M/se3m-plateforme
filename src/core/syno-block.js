@@ -1,7 +1,7 @@
 /* Bloc « Synoptique » de l'éditeur de rapport : dessin SVG de l'arbre des compteurs (lecture seule).
    Mêmes calculs que Gestion de site › Synoptique. Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
 import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, batsOf, inBat, energyIndex, chartConso, linkedOf, isCalculated } from './meters.js';
-import { buildTree, balance, withLinks, layTree, hangTree } from './synoptic.js';
+import { buildTree, ownIds, balance, withLinks, layTree, hangTree } from './synoptic.js';
 import { consoHtml, consoChoices, consoRows } from './conso-block.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -40,7 +40,7 @@ export function synoSvg(data, { site, energy, bat, root, period, w = 880, h = 38
   const en = energy || (picked && picked.energyType) || ENERGY_TYPES.find((e) => all.some((m) => m.energyType === e && links.has(m.id)));
   const ms = all.filter((m) => m.energyType === en && inBat(m, bat));
   const readings = data.readings || [], gc = data.generalConsumptions || [];
-  const hasOwn = (id) => readings.some((r) => r.meterId === id);
+  const own = ownIds(readings, gc), hasOwn = (id) => own.has(id);
   const view = withLinks(ms, links, hasOwn);
   const X = energyIndex({ meters: view, readings, generalConsumptions: gc });
   let { roots } = buildTree(view, links);
