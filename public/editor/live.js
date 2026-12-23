@@ -76,7 +76,7 @@
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
   /* Consommations : pas une liste lue telle quelle, mais calculée par la plateforme (compteurs + relevés), à la demande */
   const CONSO = 'Consommations';
-  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', Conso: num(f.conso), Alerte: f.alerte || '' }) };
+  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', Conso: num(f.conso), Alerte: f.alerte || '' }) };
   const LABEL = { GS_Devis: 'Devis', GS_Entries: 'Événements', GS_Gmao_Corr: 'DI (correctif)', GS_Gmao_Prev: 'Préventif' };
   const srcName = (n) => LABEL[n] || n;
   const DATA = { [CONSO]: [] }, ERR = {};
@@ -153,7 +153,7 @@
   }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
-  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && c === 'id')) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && c === 'id')); }
+  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && /^(id|totalBat)$/.test(c))) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && /^(id|totalBat)$/.test(c))); }
   function get(r, c) {
     if (c in r) return r[c];
     let m = /^(.*) \(niv\. (\d)\)$/.exec(c); if (m) { const v = String(r[m[1]] ?? '').split(/\s*,\s*/)[+m[2] - 1]; return v ? v.toUpperCase() : '∅'; }
@@ -168,10 +168,10 @@
     return (r) => { const x = hn(show(get(r, c.trim()))); const ok = op.includes('~') ? re.test(x) : alts.includes(x); return op.startsWith('!') ? !ok : ok; };
   }
   /* Consommations : une seule énergie à la fois (unités différentes) ; compteurs cochés, sinon ceux « Dans le total » */
-  const consoEnergy = (b) => (b.energy ? EN[b.energy] || b.energy : (DATA[CONSO][0] || {})['Énergie']);
+  const consoEnergy = (b) => (b.energy ? EN[b.energy] || b.energy : (DATA[CONSO].find((r) => !b.bat || r['Bâtiment'] === b.bat) || {})['Énergie']);
   function consoPick(b) {
     const e = consoEnergy(b), ids = new Set(b.meters || []);
-    return (r) => r['Énergie'] === e && !r.Alerte && (ids.size ? ids.has(r.id) : r['Dans le total'] === 'Oui');
+    return (r) => r['Énergie'] === e && !r.Alerte && (ids.size ? ids.has(r.id) : b.bat ? r['Bâtiment'] === b.bat && r.totalBat === 'Oui' : r['Dans le total'] === 'Oui');
   }
   /* compteurs suivis les 12 mois d'avant mais sans conso un mois de la période : le total affiché est partiel */
   function consoMissing(b, per, shift = 0) {
@@ -436,8 +436,15 @@
     return HOST.synoptic.conso(consoArgs(b, per));
   }
   function consoChoices(b) {
-    const o = synoOk ? HOST.synoptic.meters(site, b.energy || '') : { energies: [], meters: [] };
-    return { energies: [['', 'Automatique'], ...o.energies.map((e) => [e, EN[e] || e])].map(([v, t]) => [esc(v), esc(t)]), meters: o.meters.map((m) => [esc(m.id), esc(m.name)]) };
+    const batOf = (m) => (String(m.name).includes(' – ') && String(m.name).split(' – ')[0].trim()) || 'Sans bâtiment', inBat = (m) => !b.bat || batOf(m) === b.bat;
+    let o = synoOk ? HOST.synoptic.meters(site, b.energy || '') : { energies: [], meters: [] };
+    const bats = [...new Set(o.energies.flatMap((e) => HOST.synoptic.meters(site, e).meters.map(batOf)))].sort((x, y) => (x === 'Sans bâtiment') - (y === 'Sans bâtiment') || x.localeCompare(y, 'fr'));
+    if (b.bat) {
+      const energies = o.energies.filter((e) => e === b.energy || HOST.synoptic.meters(site, e).meters.some(inBat));
+      o = { energies, meters: (b.energy || !energies[0] ? o : HOST.synoptic.meters(site, energies[0])).meters.filter(inBat) };
+      if (!bats.includes(b.bat)) bats.push(b.bat);
+    }
+    return { bats: bats.map(esc), energies: [['', 'Automatique'], ...o.energies.map((e) => [e, EN[e] || e])].map(([v, t]) => [esc(v), esc(t)]), meters: o.meters.map((m) => [esc(m.id), esc(m.name)]) };
   }
   function synoSnap(R) {
     const out = {};

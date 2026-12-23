@@ -82,4 +82,14 @@ describe('blocs branchés sur les consommations', () => {
     L = await open(e); const b = kpi({ show: 'evo' }), n = kpi({ show: 'n1' }); L.fill(b, 'prev', []); L.fill(n, 'prev', []);
     expect([b.value, n.value]).toEqual(['—', '—']);
   });
+  it('filtre bâtiment : total du bâtiment sans double compte, même sous un général du site ; les bâtiments font le total', async () => {
+    const d = base();
+    d.meters = [meter('g', 'Général site', { isGeneral: true, isCalculated: false, linkedMeters: ['a', 'b'] }), meter('a', 'Tour – Général', { isGeneral: true, isCalculated: false, linkedMeters: ['s'] }), meter('s', 'Tour – Cuisine'), meter('b', 'Annexe – Eau')];
+    d.readings = [...flat('g', 17), ...flat('a', 10), ...flat('s', 5), ...flat('b', 7)];
+    const L = await open(d), val = (o) => { const k = kpi(o); L.fill(k, 'prev', []); return k.value; };
+    expect([val({}), val({ bat: 'Tour' }), val({ bat: 'Annexe' }), val({ bat: 'Tour', energy: undefined }), val({ bat: 'Tour', meters: ['s'] }), val({ bat: 'Absent' })])
+      .toEqual(['17 m³', '10 m³', '7 m³', '10 m³', '5 m³', '—']);
+    expect(L.colsOf('Consommations')).toContain('Bâtiment');
+    expect(L.colsOf('Consommations')).not.toContain('totalBat');
+  });
 });

@@ -1,7 +1,7 @@
 /* Bloc « Consommations » de l'éditeur de rapport : les compteurs cochés sur 12 mois, comparés à N-1 (lecture seule).
    Un graphique ou deux lignes par compteur, jamais de somme entre compteurs (un général compterait deux fois ses
    sous-compteurs). Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
-import { ENERGY_TYPES, ENERGY_COLOR, ENERGY_LABEL, energyIndex, chartConso, linkedOf, lastPeriods, addMonths, prevPeriod, periodOf, anomalies, splitConfirmed } from './meters.js';
+import { ENERGY_TYPES, ENERGY_COLOR, ENERGY_LABEL, energyIndex, chartConso, linkedOf, lastPeriods, addMonths, prevPeriod, periodOf, anomalies, splitConfirmed, ancestorsOf, batOf } from './meters.js';
 import { withLinks } from './synoptic.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -91,9 +91,12 @@ export function consoRows(data, site, now = new Date()) {
   const X = energyIndex({ meters: ms, readings, generalConsumptions: gc });
   const { bad } = splitConfirmed(X, anomalies(X, ms, lastPeriods(periodOf(now), 36)));
   const linked = new Set(ms.flatMap(linkedOf));
+  // filtre bâtiment : tête du bâtiment = aucun général du même bâtiment au-dessus (le général du site, lui, est ailleurs)
+  const headOfBat = new Map(ms.map((m) => { const up = ancestorsOf(ms, m.id); return [m.id, !ms.some((g) => up.has(g.id) && batOf(g) === batOf(m))]; }));
   const periods = []; for (let q = prevPeriod(seen[0]); q <= seen[seen.length - 1]; q = addMonths(q, 1)) periods.push(q);
   return ENERGY_TYPES.flatMap((e) => ms.filter((m) => m.energyType === e).sort((a, b) => a.name.localeCompare(b.name, 'fr')).flatMap((m) => periods.map((q) => ({
     id: m.id, mois: q, compteur: m.name, energie: ENERGY_LABEL[e] || e, unite: m.unit, type: m.isGeneral ? 'Général' : linked.has(m.id) ? 'Sous-compteur' : 'Compteur',
     total: linked.has(m.id) ? 'Non' : 'Oui', conso: chartConso(X, m, q), alerte: bad.has(m.id + '|' + q) ? 'Incohérente' : '',
+    batiment: batOf(m) || 'Sans bâtiment', totalBat: headOfBat.get(m.id) ? 'Oui' : 'Non',
   })).filter((r) => r.conso != null)));
 }

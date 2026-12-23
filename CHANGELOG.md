@@ -52,6 +52,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-14 : la barre d'onglets du Suivi sur téléphone garde sa position (21a6651).
 
 ## Éditeur de rapports et export présentation
+- 2026-12-23 : blocs Consommations, filtre par bâtiment, recherche de compteur, « Tout décocher » et « Appliquer aux autres blocs de la page ».
 - 2026-12-23 : KPI, valeur N-1 ou évolution N / N-1 en % (hausse de conso en rouge), fond de couleur et alignement ; graphiques, barres larges et milliers à la française ; menu Modèles, une page Bilan N / N-1 par énergie.
 - 2026-12-23 : menu Modèles, nom complet de chaque modèle au-dessus de son aperçu.
 - 2026-12-23 : menu Modèles, une page Consommations toute faite par énergie (mois, cumul, courbe comparée à N-1, détail par compteur, commentaire).
