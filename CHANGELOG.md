@@ -82,6 +82,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 ## Application, téléphone et performances
 - 2026-12-23 : synoptique de haut en bas (écran et bloc des rapports) : le général en haut, ses sous-compteurs dessous ; quand ils sont nombreux, ils se rangent en colonnes selon la place.
 - 2026-12-23 : bloc Synoptique des rapports : le dessin s'adapte à la taille du bloc pour garder le texte le plus grand possible ; nouveau bloc en pleine page ; message dans les réglages si le texte est trop petit.
+- 2026-12-23 : synoptique : traits d'équerre fins à coins arrondis ; disposition compacte pour les grands arbres (chaque sous-général a ses compteurs juste dessous), sans défilement de côté à l'écran.
 - 2026-12-23 : synoptique : nom complet des compteurs, sur plusieurs lignes, à l'écran et dans le bloc Synoptique des rapports ; la hauteur des cartes suit le nom.
 - 2026-12-23 : fiche compteur : recherche dans la liste des sous-compteurs (dès 6 compteurs) et nombre de cochés affiché ; une case cochée masquée par la recherche reste cochée (7018964).
 - 2026-12-11 : application installable sur iPhone et Android : manifeste, icônes SE3M, theme-color (f7e3cf0).

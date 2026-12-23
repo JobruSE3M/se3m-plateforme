@@ -6,7 +6,7 @@
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
 import { ENERGY_TYPES, ENERGY_LABEL, batsOf, inBat, NO_BAT, energyIndex, periodOf, addMonths, chartConso, linkedOf, ENERGY_COLOR } from '../core/meters.js';
-import { buildTree, balance, series, proposeTree, withLinks, layTree } from '../core/synoptic.js';
+import { buildTree, balance, series, proposeTree, withLinks, layTree, hangTree } from '../core/synoptic.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
@@ -91,7 +91,11 @@ export async function synoptic(ctx) {
       const board = cv.parentElement, room = (board.clientWidth || 1000) - 50;
       const box = new Map([...cv.querySelectorAll('.sy-abs')].map((d) => [d.firstElementChild.dataset.id, d]));
       const hs = new Map([...box].map(([id, d]) => [id, d.offsetHeight || 90]));
-      const { at, links: lk, width, height } = layTree(T.roots, { W, heightOf: (id) => hs.get(id), cols: Math.min(4, Math.max(1, Math.floor(room / (W + 38)))), maxW: room });
+      const heightOf = (id) => hs.get(id);
+      let lay = layTree(T.roots, { W, heightOf, cols: Math.min(4, Math.max(1, Math.floor(room / (W + 38)))), maxW: room });
+      // trop large pour l'écran : disposition compacte, la moins haute qui tient en largeur
+      for (let maxH = 200; lay.width > room && maxH <= 6000; maxH += 100) { const t = hangTree(T.roots, { W, heightOf, maxH, maxW: room, rowGap: 44, stackGap: 12, rootGap: 40 }); if (t.width <= room || maxH === 6000) lay = t; }
+      const { at, links: lk, width, height } = lay;
       box.forEach((d, id) => { d.style.left = at.get(id).x + 'px'; d.style.top = at.get(id).y + 'px'; });
       cv.style.width = width + 'px'; cv.style.height = height + 'px';
       cv.querySelector('svg').innerHTML = lk.map((l) => `<path class="sy-link${propIds.has(l.from + '>' + l.to) ? ' prop' : ''}" d="${l.d}"/>`).join('');

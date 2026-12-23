@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { proposeTree, fitError, buildTree, balance, layTree } from '../src/core/synoptic.js';
+import { proposeTree, fitError, buildTree, balance, layTree, hangTree } from '../src/core/synoptic.js';
 import { energyIndex } from '../src/core/meters.js';
 
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -39,8 +39,8 @@ describe('synoptique (4e)', () => {
 describe('disposition de haut en bas', () => {
   const N = (id, kids = []) => ({ m: { id }, kids });
   const H = (id) => 80 + (id.length % 3) * 30;
-  const check = (roots, o = {}) => {
-    const r = layTree(roots, { W: 200, heightOf: H, ...o }), b = [...r.at].map(([id, p]) => ({ id, ...p, h: H(id) }));
+  const check = (roots, o = {}, lay = layTree) => {
+    const r = lay(roots, { W: 200, heightOf: H, ...o }), b = [...r.at].map(([id, p]) => ({ id, ...p, h: H(id) }));
     b.forEach((p, i) => { expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x + 200).toBeLessThanOrEqual(r.width); expect(p.y + p.h).toBeLessThanOrEqual(r.height);
       b.slice(i + 1).forEach((q) => expect(p.x + 200 <= q.x || q.x + 200 <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, p.id + ' / ' + q.id).toBe(true)); });
     r.links.forEach((l) => expect(r.at.get(l.to).y).toBeGreaterThanOrEqual(r.at.get(l.from).y + H(l.from)));
@@ -53,6 +53,10 @@ describe('disposition de haut en bas', () => {
   it('beaucoup de sous-compteurs : 4 colonnes, aucun oublié, aucune carte recouverte', () => {
     const { at, links, width } = check([N('g', [N('sub', [N('s1'), N('s22')]), ...Array.from({ length: 19 }, (_, i) => N('k' + '0'.repeat(i % 3) + i))])]);
     expect(at.size).toBe(23); expect(links).toHaveLength(22); expect(width).toBeLessThan(1500);
+  });
+  it('disposition compacte : trois niveaux sans carte recouverte, même un peu serrée', () => {
+    const tree = () => [N('g', [N('a', [N('a1'), N('a22', [N('a3')])]), N('b'), N('c', [N('c1')])]), N('hh', [N('d'), N('e', [N('e1'), N('e2')])]), N('seul')];
+    for (const maxH of [100, 300, 600, 2000]) for (const maxW of [0, 700, Infinity]) { const { at, links } = check(tree(), { maxH, maxW }, hangTree); expect(at.size).toBe(14); expect(links).toHaveLength(11); }
   });
   it('plusieurs arbres : passage à la ligne au-delà de la largeur', () => {
     const { at } = check([N('g', [N('a'), N('b')]), N('hh', [N('c'), N('d')])], { maxW: 600 });

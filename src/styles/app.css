@@ -405,10 +405,9 @@ td.locc{padding:4px 8px}.locin{width:100%;min-width:140px;min-height:32px;border
 .sy-board{overflow:auto;min-height:320px;background:radial-gradient(circle at 1px 1px,var(--line) 1px,transparent 0) 0 0/22px 22px,var(--surf)}
 .sy-canvas{position:relative;margin:6px}
 .sy-canvas svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
-.sy-link{fill:none;stroke:var(--ec);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:6 8;animation:syflow 1.4s linear infinite;opacity:.85}
+.sy-link{fill:none;stroke:color-mix(in srgb,var(--ec) 60%,var(--surf));stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .sy-link.prop{stroke:var(--lime,#bacd00);stroke-width:3}
-@keyframes syflow{to{stroke-dashoffset:-28}}
-@media (prefers-reduced-motion:reduce){.sy-link{animation:none}.sy-node.pop{animation:none}}
+@media (prefers-reduced-motion:reduce){.sy-node.pop{animation:none}}
 .sy-abs{position:absolute}
 .sy-node{background:var(--surf);border:1px solid var(--line);border-left:4px solid var(--ec);border-radius:12px;padding:9px 12px;box-shadow:var(--sh);cursor:grab;transition:transform var(--t),box-shadow var(--t),border-color var(--t);min-height:64px}
 .sy-node:hover{transform:translateY(-2px);box-shadow:var(--sh2)}

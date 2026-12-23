@@ -86,6 +86,18 @@ export function proposeTree(meters, S, { tol = 0.06, maxKids = 8, minMonths = 6 
   return props.sort((a, b) => a.err - b.err);
 }
 
+/* Trait d'équerre à coins arrondis passant par ces points */
+export function elbow(pts, r = 8) {
+  const P = pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.5);
+  const f = (v) => Math.round(v * 10) / 10;
+  let d = `M${f(P[0][0])},${f(P[0][1])}`;
+  for (let i = 1; i < P.length - 1; i++) {
+    const [a, b, z] = [P[i - 1], P[i], P[i + 1]], la = Math.hypot(b[0] - a[0], b[1] - a[1]), lz = Math.hypot(z[0] - b[0], z[1] - b[1]), k = Math.min(r, la / 2, lz / 2);
+    d += ` L${f(b[0] + (a[0] - b[0]) * k / la)},${f(b[1] + (a[1] - b[1]) * k / la)} Q${f(b[0])},${f(b[1])} ${f(b[0] + (z[0] - b[0]) * k / lz)},${f(b[1] + (z[1] - b[1]) * k / lz)}`;
+  }
+  return d + ` L${f(P[P.length - 1][0])},${f(P[P.length - 1][1])}`;
+}
+
 /* Disposition de haut en bas : le général en haut, ses sous-compteurs dessous, cartes de hauteurs différentes.
    Plus de « cols » sous-compteurs sans enfant : ils s'empilent en « cols » colonnes sous leur parent, le dessin reste lisible.
    Les arbres se suivent de gauche à droite et passent à la ligne au-delà de maxW.
@@ -126,9 +138,9 @@ export function layTree(roots, { W, heightOf, cols = 4, gap = 20, rowGap = 44, s
     at.set(n.m.id, { x: mid - W / 2, y });
     const y1 = y + h(n), my = (y1 + next) / 2;
     us.forEach((u, i) => {
-      if (u.n) { links.push({ from: n.m.id, to: u.n.m.id, d: `M${mid},${y1} C${mid},${my} ${mids[i]},${my} ${mids[i]},${next}` }); return; }
+      if (u.n) { links.push({ from: n.m.id, to: u.n.m.id, d: elbow([[mid, y1], [mid, my], [mids[i], my], [mids[i], next]]) }); return; }
       const cx = at.get(u.stack[0].m.id).x, tx = cx - IN + 4;
-      u.stack.forEach((k) => { const ky = at.get(k.m.id).y + h(k) / 2; links.push({ from: n.m.id, to: k.m.id, d: `M${mid},${y1} C${mid},${my} ${tx},${my} ${tx},${next} L${tx},${ky} L${cx},${ky}` }); });
+      u.stack.forEach((k) => { const ky = at.get(k.m.id).y + h(k) / 2; links.push({ from: n.m.id, to: k.m.id, d: elbow([[mid, y1], [mid, my], [tx, my], [tx, ky], [cx, ky]]) }); });
     });
     return mid;
   };
@@ -140,6 +152,50 @@ export function layTree(roots, { W, heightOf, cols = 4, gap = 20, rowGap = 44, s
     const tall = []; const walk = (k, l) => { tall[l] = Math.max(tall[l] || 0, h(k)); k.kids.forEach((q) => walk(q, l + 1)); }; walk(n, 0);
     const rowY = [y]; tall.forEach((t, l) => { rowY[l + 1] = rowY[l] + t + rowGap; });
     put(n, x, y, rowY, 0);
+    width = Math.max(width, x + w);
+    x += w + rootGap;
+  });
+  return { at, links, width, height: bottom };
+}
+
+/* Disposition compacte, pour les grands arbres : le général en haut, dessous des colonnes d'au plus maxH de haut ;
+   dans une colonne, chaque sous-général a ses propres compteurs juste sous lui, en retrait. Même résultat que layTree. */
+export function hangTree(roots, { W, heightOf, maxH, gap = 16, rowGap = 30, stackGap = 8, rootGap = 24, maxW = Infinity }) {
+  const at = new Map(), links = [], IN = 22;
+  const h = (n) => heightOf(n.m.id);
+  const tall = (n) => n.kids.reduce((t, k) => t + stackGap + tall(k), h(n));
+  const deep = (n) => n.kids.reduce((t, k) => Math.max(t, 1 + deep(k)), 0);
+  const hang = (n, x, y) => {
+    at.set(n.m.id, { x, y });
+    let cy = y + h(n) + stackGap;
+    n.kids.forEach((k) => {
+      const ky = cy + h(k) / 2;
+      links.push({ from: n.m.id, to: k.m.id, d: elbow([[x + 10, y + h(n)], [x + 10, ky], [x + IN, ky]]) });
+      cy = hang(k, x + IN, cy);
+    });
+    return cy;
+  };
+  let x = 0, y = 0, width = 0, bottom = 0;
+  roots.forEach((n) => {
+    const colsOf = []; let used = Infinity;
+    n.kids.forEach((k) => { const t = tall(k); if (used + stackGap + t > maxH) { colsOf.push([]); used = -stackGap; } colsOf[colsOf.length - 1].push(k); used += stackGap + t; });
+    const wide = colsOf.map((l) => IN + W + IN * Math.max(...l.map(deep)));
+    const w = Math.max(W, wide.reduce((t, v) => t + v + gap, -gap));
+    if (x && x + w > maxW) { x = 0; y = bottom + rootGap; }
+    const rx = x + (w - W) / 2, mid = rx + W / 2, y1 = y + h(n), next = y1 + rowGap, my = (y1 + next) / 2;
+    at.set(n.m.id, { x: rx, y });
+    bottom = Math.max(bottom, y1);
+    let cx = x;
+    colsOf.forEach((l, i) => {
+      let cy = next; const tx = cx + 4;
+      l.forEach((k) => {
+        const ky = cy + h(k) / 2;
+        links.push({ from: n.m.id, to: k.m.id, d: elbow([[mid, y1], [mid, my], [tx, my], [tx, ky], [cx + IN, ky]]) });
+        cy = hang(k, cx + IN, cy);
+      });
+      bottom = Math.max(bottom, cy - stackGap);
+      cx += wide[i] + gap;
+    });
     width = Math.max(width, x + w);
     x += w + rootGap;
   });
