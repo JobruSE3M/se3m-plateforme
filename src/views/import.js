@@ -13,6 +13,7 @@ const sel = (opts, val, attrs = '') => `<select ${attrs}>${opts.map((o) => { con
 
 export async function importHist(ctx) {
   const { store, st, el, setSp, isCurrent, toast } = ctx;
+  el.innerHTML = '<div class="card"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
   setSp('load');
   await store.load('entries');
   setSp('ok');

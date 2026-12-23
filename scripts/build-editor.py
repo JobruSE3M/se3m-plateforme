@@ -13,6 +13,13 @@ def rep(a, b, n=1):
         sys.exit(f'Remplacement introuvable ({c} au lieu de {n}) : {a[:90]!r}')
     s = s.replace(a, b)
 
+# ---------- écran de chargement (remplacé par le premier affichage du rapport) ----------
+rep('<div class="page" id="page"></div>', '<div class="page" id="page"><div class="pload" role="status"><b>Chargement du rapport…</b><i style="width:45%"></i><i style="width:70%"></i><div><i></i><i></i></div></div></div>')
+rep('.note{font-size:11px;color:var(--mut);text-align:center}', """.note{font-size:11px;color:var(--mut);text-align:center}
+.pload{position:absolute;inset:0;padding:5%;display:flex;flex-direction:column;gap:3%;color:#525b67;font-size:14px}.pload b{font-weight:600}.pload i{display:block;height:5%;border-radius:6px;background:linear-gradient(90deg,#e6eaee 25%,#f5f7f9 50%,#e6eaee 75%) 0 0/200% 100%;animation:pload 1.4s linear infinite}.pload div{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:3%}.pload div i{height:100%}
+@keyframes pload{from{background-position:200% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.pload i{animation:none}}""")
+
 # ---------- en-tête ----------
 rep('<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>',
     '<script src="../studio/vendor/echarts.min.js"></script><script src="../studio/config.js"></script><script src="../studio/webapi.js"></script><script src="live.js"></script>')
@@ -94,7 +101,7 @@ rep("if(d.per){st.per=d.per;$$('.pop').forEach(p=>p.classList.remove('open'));re
 # démarrage : config SharePoint + données réelles
 rep("""st.rs=/[?&]rs=1/.test(location.search)||localStorage.getItem('se3m-big-role')==='"rs"';
 if(st.rs){""", """st.rs=/[?&]rs=1/.test(location.search)||!!(LIVE.HOST&&LIVE.HOST.role==='rs');
-boot();
+boot().catch(e=>{const p=$('#page');p.innerHTML='<div class="pload" role="alert"><b>Rapport illisible</b><span></span></div>';p.querySelector('span').textContent=e.message+' Recharge la page pour réessayer.';$('#note').textContent=''});
 async function boot(){
  $('#perLbl').textContent=PER[st.per][0]+' · '+PER[st.per][2];
  const [sp,cfg]=await Promise.all([LIVE.status(),LIVE.loadCfg(),LIVE.load(),LIVE.configs().then(c=>CFGS=c)]);
@@ -171,6 +178,6 @@ rep("data-toast=\"Envoi GMAO : menu Données › Envoi GMAO de la plateforme\"",
 rep("data-toast=\"Déconnexion : depuis la plateforme (menu du compte)\"", "data-act=\"logout\"")
 rep("</style>\n\n</body>", ".tb.man th,.tb.man td{min-width:40px;white-space:pre-wrap}.tb.man [contenteditable]:focus{outline:2px solid var(--blue)}body.preview .ch{cursor:pointer}\n</style>\n\n</body>")
 PLUS = (pathlib.Path(__file__).resolve().parent / 'editor-plus.js').read_text(encoding='utf-8')
-rep("\nboot();\n", "\n" + PLUS + "\nboot();\n")
+rep("\nboot().catch(", "\n" + PLUS + "\nboot().catch(")
 OUT.write_text(s, encoding='utf-8')
 print('OK', OUT, len(s))

@@ -117,6 +117,9 @@ body.preview .blk.sel{border:1px solid #e3e7ec}body.preview .float{display:none!
 .pact{display:none;gap:2px}.prow.on .pact{display:flex}.pact span{border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:11px}
 .plist{max-height:520px;overflow:auto}
 .note{font-size:11px;color:var(--mut);text-align:center}
+.pload{position:absolute;inset:0;padding:5%;display:flex;flex-direction:column;gap:3%;color:#525b67;font-size:14px}.pload b{font-weight:600}.pload i{display:block;height:5%;border-radius:6px;background:linear-gradient(90deg,#e6eaee 25%,#f5f7f9 50%,#e6eaee 75%) 0 0/200% 100%;animation:pload 1.4s linear infinite}.pload div{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:3%}.pload div i{height:100%}
+@keyframes pload{from{background-position:200% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.pload i{animation:none}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:900px){.menu,.insp{width:100%}.rail{width:100%;flex-direction:row;overflow-x:auto}.rail .sp{display:none}.rail button{min-width:62px}}
 
@@ -227,7 +230,7 @@ addEventListener('DOMContentLoaded',()=>{ap();document.getElementById('inspT').o
  <aside class="menu g" id="menu"></aside>
  <main>
   <div class="pbar"><div class="ptitle" id="ptitle"></div><button class="btn pnav" data-act="pprev" aria-label="Page précédente">‹</button><button class="btn pnav" data-act="pnext" aria-label="Page suivante">›</button><button class="btn" id="stripT">Masquer les aperçus</button><button class="btn" id="menuT" data-fold="1">⟨ Menu</button><button class="btn" id="inspT" title="Replier / déplier le volet de réglages">Réglages ⟩</button></div>
-  <div class="page" id="page"></div>
+  <div class="page" id="page"><div class="pload" role="status"><b>Chargement du rapport…</b><i style="width:45%"></i><i style="width:70%"></i><div><i></i><i></i></div></div></div>
   <div id="dview" hidden></div>
   <div class="pstrip g" id="pstrip"></div>
   <div class="note" id="note">Chargement des données SharePoint…</div>
@@ -806,7 +809,7 @@ function presentInit(){
  document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();goPage(st.page+1)}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();goPage(st.page-1)}});
 }
 presentInit();
-boot();
+boot().catch(e=>{const p=$('#page');p.innerHTML='<div class="pload" role="alert"><b>Rapport illisible</b><span></span></div>';p.querySelector('span').textContent=e.message+' Recharge la page pour réessayer.';$('#note').textContent=''});
 async function boot(){
  $('#perLbl').textContent=PER[st.per][0]+' · '+PER[st.per][2];
  const [sp,cfg]=await Promise.all([LIVE.status(),LIVE.loadCfg(),LIVE.load(),LIVE.configs().then(c=>CFGS=c)]);

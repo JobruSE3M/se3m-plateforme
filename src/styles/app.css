@@ -326,7 +326,9 @@ svg.mini{width:72px;height:22px;display:block}svg.mini rect{fill:var(--line2)}sv
 .msg.warn{background:var(--warn-bg);color:var(--warn)}
 .msg.inf{background:var(--info-bg);color:var(--info)}
 .banner{background:var(--warn-bg);color:var(--warn);font-size:12.5px;font-weight:500;padding:6px 20px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
-.sk{background:linear-gradient(90deg,var(--surf2),var(--hover),var(--surf2));border-radius:6px;height:14px;margin:8px 0}
+.sk{background:linear-gradient(90deg,var(--surf2) 25%,var(--sk-hi) 50%,var(--surf2) 75%) 0 0/200% 100%;border-radius:6px;height:14px;margin:8px 0;animation:sk 1.4s linear infinite;--sk-hi:color-mix(in srgb,var(--surf2) 45%,var(--surf))}
+:root[data-theme=dark] .sk{--sk-hi:var(--line)}
+@keyframes sk{from{background-position:200% 0}to{background-position:0 0}}
 .pill .d.off{background:var(--faint)}.pill .d.err{background:var(--danger)}.pill .d.load{background:var(--warn)}
 .rail .foot .me .btn{margin-left:auto}
 .rail.min .foot .me .btn{display:none}
