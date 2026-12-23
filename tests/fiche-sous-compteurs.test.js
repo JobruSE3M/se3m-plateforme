@@ -52,6 +52,14 @@ describe('Fiche compteur : sous-compteurs', () => {
     expect([kids('g2').sort(), kids('g1'), writes]).toEqual([['a', 'c'], ['b'], ['PATCH', 'PATCH']]);
     expect(document.querySelector('#drawer').textContent).toContain('N a retiré de N g1');
   });
+  it('la recherche filtre la liste sans perdre les cases cochées masquées', async () => {
+    open('g2'); const s = D('#k_lnq'); const vis = () => [...document.querySelectorAll('#drawer [data-ln]')].filter((i) => i.closest('label').style.display !== 'none').map((i) => i.dataset.ln);
+    expect(D('#k_lnn').textContent).toBe('1 coché');
+    s.value = 'D n'; s.dispatchEvent(new Event('input')); expect(vis()).toEqual(['d']);
+    box('d').click(); expect(D('#k_lnn').textContent).toBe('2 cochés');
+    s.value = 'zzz'; s.dispatchEvent(new Event('input')); expect(vis()).toEqual([]); expect(D('#k_ln0').style.display).toBe('');
+    await save(); expect(kids('g2').sort()).toEqual(['c', 'd']);
+  });
   it('décocher retire le lien', async () => {
     open('g1'); box('b').checked = false; await save();
     expect(kids('g1')).toEqual(['a']);

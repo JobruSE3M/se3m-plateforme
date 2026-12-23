@@ -122,8 +122,9 @@ export async function metersData(ctx) {
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="k_gen"${base.isGeneral ? ' checked' : ''}${can ? '' : ' disabled'}> Compteur général</label>
       <div id="k_genbox" style="${base.isGeneral ? '' : 'display:none;'}margin:4px 0 8px 24px">
         <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="k_calc"${base.isGeneral && base.isCalculated !== false ? ' checked' : ''}${can ? '' : ' disabled'}> Calculé = somme des sous-compteurs (pas de relevé)</label>
-        <small class="muted">Sous-compteurs (${ENERGY_LABEL[base.energyType] || base.energyType}) :</small>
-        <div style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px">${peers.length ? peers.map((o) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-ln="${esc(o.id)}"${linked.has(o.id) ? ' checked' : ''}${can ? '' : ' disabled'}> <span>${esc(o.name)}${o.isGeneral ? ' <span class="tag okk">Général</span>' : ''}${takenTxt(o.id)}</span></label>`).join('') : '<span class="muted" style="font-size:12.5px">Aucun autre compteur de cette énergie.</span>'}</div>
+        <small class="muted">Sous-compteurs (${ENERGY_LABEL[base.energyType] || base.energyType}) : <span id="k_lnn"></span></small>
+        ${peers.length > 5 ? '<input id="k_lnq" class="hsearch" type="search" placeholder="Rechercher un sous-compteur" aria-label="Rechercher un sous-compteur" autocomplete="off" style="width:100%;margin-top:4px">' : ''}
+        <div style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px">${peers.length ? peers.map((o) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-ln="${esc(o.id)}"${linked.has(o.id) ? ' checked' : ''}${can ? '' : ' disabled'}> <span>${esc(o.name)}${o.isGeneral ? ' <span class="tag okk">Général</span>' : ''}${takenTxt(o.id)}</span></label>`).join('') : '<span class="muted" style="font-size:12.5px">Aucun autre compteur de cette énergie.</span>'}<span id="k_ln0" class="muted" style="font-size:12.5px;display:none">Aucun compteur pour cette recherche.</span></div>
         ${can && peers.some((o) => !linked.has(o.id) && takenBy(o.id).length) ? '<small class="muted">Cocher un compteur déjà rattaché le déplace sous ce général.</small>' : ''}
       </div>
       ${can ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin:12px 0 4px"><button class="btn pri" id="kSave">${ic('check')}${isNew ? 'Créer le compteur' : 'Enregistrer la fiche'}</button></div>` : `<p class="muted" style="font-size:12px">${esc(isAdmin ? w.why : 'Modification réservée aux administrateurs.')}</p>`}
@@ -135,6 +136,17 @@ export async function metersData(ctx) {
     const D = document.querySelector('#drawer');
     const g = D.querySelector('#k_gen');
     if (g) g.onchange = () => { D.querySelector('#k_genbox').style.display = g.checked ? '' : 'none'; };
+    // Recherche : les lignes sont seulement masquées, une case cochée le reste et part à l'enregistrement
+    const lns = [...D.querySelectorAll('[data-ln]')], lnq = D.querySelector('#k_lnq');
+    const countLn = () => { const n = lns.filter((i) => i.checked).length; D.querySelector('#k_lnn').textContent = n ? `${n} coché${n > 1 ? 's' : ''}` : ''; };
+    lns.forEach((i) => i.addEventListener('change', countLn));
+    countLn();
+    if (lnq) lnq.oninput = () => {
+      const words = hn(lnq.value).split(' ').filter(Boolean);
+      let n = 0;
+      lns.forEach((i) => { const t = hn(st.meters.find((o) => o.id === i.dataset.ln)?.name), ok = words.every((k) => t.includes(k)); i.closest('label').style.display = ok ? 'flex' : 'none'; if (ok) n++; });
+      D.querySelector('#k_ln0').style.display = n ? 'none' : '';
+    };
     const en = D.querySelector('#k_en');
     if (en && isNew) en.onchange = () => { D.querySelector('#k_un').value = DEFAULT_UNIT[en.value] || 'kWh'; };
     const sv = D.querySelector('#kSave');
