@@ -428,7 +428,7 @@ const TPLK='studio-tpl-perso-v1';
 const tplName=t=>String(t||'Page').replace(new RegExp('\\s*[-–]\\s*'+PER[st.per][1]+'$','i'),'').replace(/^\d+(\.\d+)*\.?\s+/,'').trim()||'Page';
 const tplBase=()=>{const T={pages:clone(SEED)};SPEC(T);return T.pages.map(p=>({n:tplName(tok(p.title)),src:'Modèle SE3M',page:p}))};
 const tplPerso=()=>{try{return JSON.parse(localStorage.getItem(TPLK))||[]}catch(e){return[]}};
-const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),{n:'Bilan énergétique : élec, eau, chaud / froid',src:'Modèle SE3M',page:pageBilan3()},...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
+const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),{n:'Bilan énergétique : élec, eau, chaud / froid',src:'Modèle SE3M',page:pageBilan3()},{n:'Bilan énergétique : élec, eau, chaud et froid séparés',src:'Modèle SE3M',page:pageBilan3(true)},...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
 /* catégories du menu Modèles : [catégorie, sous-catégorie, noms concernés] ; la première ligne qui correspond gagne */
 const TPLCAT=[['Consommations','Bilans N / N-1',/bilan/i],['Consommations','Par mois et par compteur',/ : conso$/i],
  ['Devis','Validés',/devis validés/i],['Devis','En attente',/devis en attente/i],['Devis','Tous',/devis/i],
@@ -769,20 +769,21 @@ function pageConso([e,l]){const k=(o)=>({type:'kpi',src:CONSO,energy:e,agg:'sum'
   {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Mois (mois)',l:40,t:220,w:740,h:330,legendPos:'bottom',title:l+' : conso par mois, comparée à N-1',series:[{name:'Année en cours',...v},{name:'N-1',n1:true,...v,color:'#c9cfd6'}]},
   {type:'chart',kind:'bar',src:CONSO,energy:e,xcol:'Compteur',l:790,t:80,w:450,h:470,title:l+' : par compteur, {{mois}}',series:[{name:'Conso',...v}]},COM(40,560,1200,130)]}}
 /* page « Bilan » : cumul N, N-1, évolution et graphique, à la couleur de l'énergie */
-const ENC={ELECTRICITE:'#E3B505',GAZ:'#E67E22','CHALEUR/FROID':'#C0392B','EAU FROIDE':'#2E6FE8',ECS:'#4AA3D8','EAU INCENDIE':'#B03A2E','FIOUL/GNR':'#6B5B4B'};
+const ENC={ELECTRICITE:'#E3B505',GAZ:'#E67E22','CHALEUR/FROID':'#C0392B','EAU FROIDE':'#2E6FE8',ECS:'#4AA3D8','EAU INCENDIE':'#B03A2E','FIOUL/GNR':'#6B5B4B',CHAUD:'#C0392B',FROID:'#17A2A2'};
 const teinte=(c,k)=>'#'+[1,3,5].map(i=>Math.round(255-(255-parseInt(c.slice(i,i+2),16))*k).toString(16).padStart(2,'0')).join('');
 function pageBilan([e,l]){const c=ENC[e]||'#2E6FE8',v={agg:'sum',col:'Conso'},k=o=>({type:'kpi',src:CONSO,energy:e,range:'cumul',...v,l:40,w:360,h:140,align:'center',bgOn:true,bg:teinte(c,.12),...o});
  return{title:'Bilan consommation – '+l,blocks:[{...H('Bilan consommation – '+l,0,0,1280,80),align:'center',size:34,bgOn:true,bg:teinte(c,.45)},
   k({t:100,title:l+' : année n'}),k({t:250,title:l+' : année n-1',show:'n1'}),k({t:400,title:'Évolution',show:'evo',bg:'#ffffff'}),
   {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Unité',wide:true,l:420,t:100,w:820,h:440,title:'Évolution de la consommation ({{cumul}})',series:[{name:'Année n-1',cmp:'1',...v,color:teinte(c,.5)},{name:'Année n',...v,color:c}]},COM(40,560,1200,130)]}}
 /* page « Bilan énergétique » : élec, eau et chaud / froid sur une feuille, mêmes visuels que la page Bilan */
-function pageBilan3(){const v={agg:'sum',col:'Conso'};
+function pageBilan3(sep){const v={agg:'sum',col:'Conso'};
  const zone=(e,titre,nom,l,t,w,kw,cw)=>{const c=ENC[e],k=(i,x)=>({type:'kpi',src:CONSO,energy:e,range:'cumul',...v,l,t:t+40+i*90,w:kw,h:88,align:'center',vs:22,bgOn:true,bg:teinte(c,.12),...x});
   return[{...H(titre,l,t,w,36),align:'center',size:20,bgOn:true,bg:teinte(c,.45)},k(0,{title:nom+' : année n'}),k(1,{title:nom+' : année n-1',show:'n1'}),k(2,{title:'Évolution',show:'evo',bg:'#ffffff'}),
    {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Unité',wide:true,l:l+kw+4,t:t+40,w:cw,h:268,title:nom+' : évolution de la consommation',series:[{name:'Année n-1',cmp:'1',...v,color:teinte(c,.5)},{name:'Année n',...v,color:c}]}]};
  return{title:'Bilan énergétique',blocks:[{...H('Bilan énergétique ({{cumul}})',20,2,1240,44),align:'center',size:26},
   ...zone('ELECTRICITE','Bilan consommation électricité','Électricité',20,50,616,200,412),...zone('EAU FROIDE','Bilan consommation en eau','Eau froide',644,50,616,200,412),
-  ...zone('CHALEUR/FROID','Bilan consommation chaud / froid','Chaud / froid',20,384,1240,200,616),COM(844,424,416,268)]}}
+  ...(sep?[...zone('CHAUD','Bilan consommation chaud','Chaud',20,384,616,200,412),...zone('FROID','Bilan consommation froid','Froid',644,384,616,200,412)]
+   :[...zone('CHALEUR/FROID','Bilan consommation chaud / froid','Chaud / froid',20,384,1240,200,616),COM(844,424,416,268)])]}}
 function modelesOf(n){if(n===CONSO)return LIVE.consoEnergies(st.per).map(pageConso);
  const re=LISTES.find(x=>x[0]===n)[1];
  return tplBase().map(x=>x.page).filter(p=>re.test(p.title)).map(p=>{const h=p.blocks.find(b=>b.type==='text'&&b.head);p.title=sansNum(p.title);if(h)h.html=sansNum(h.html);

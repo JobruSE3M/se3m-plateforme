@@ -3,7 +3,7 @@
    consos de généraux enregistrées (GS_GeneralConsumptions), avec les mêmes règles de calcul que GSite,
    mais rangés au mois consommé (relevé du 1/11 = conso d'octobre) alors que GSite les range au mois du relevé. */
 import { esc, nf } from '../ui/dom.js';
-import { ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, missingMeters, anomalies, splitConfirmed, closingReading, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
+import { CF, FLUIDES, isEnergy, energiesOf, ENERGY_TYPES, ENERGY_LABEL, ENERGY_COLOR, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, energyTotal, missingMeters, anomalies, splitConfirmed, closingReading, lastPeriods, addMonths, periodOf, chartConso, coverage, linkedOf } from '../core/meters.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ML = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -66,11 +66,11 @@ export async function conso(ctx) {
     if (bat !== 'all' && bat !== NO_BAT && !bats.includes(bat)) bat = 'all';
     const mine = siteM.filter((m) => inBat(m, bat));
     const X = energyIndex({ meters: mine, readings: st.readings, generalConsumptions: st.generalConsumptions || [] });
-    const ens = ENERGY_TYPES.filter((e) => mine.some((m) => m.energyType === e)).concat([...new Set(mine.map((m) => m.energyType))].filter((e) => !ENERGY_TYPES.includes(e)));
+    const ens = energiesOf(mine).concat([...new Set(mine.map((m) => m.energyType))].filter((e) => !ENERGY_TYPES.includes(e)));
     if (!ens.length && bat !== 'all') { bat = 'all'; return draw(); }
     if (!ens.length) { el.innerHTML = `<div class="card empty"><b>Aucun compteur sur ${esc(st.site)}</b>Ajoute les compteurs (Données › Compteurs) ou importe un historique.</div>`; return; }
     if (!ens.includes(energy)) { energy = ens[0]; end = null; }
-    const list = mine.filter((m) => m.energyType === energy);
+    const list = mine.filter((m) => isEnergy(m, energy));
     const unit = (list[0] && list[0].unit) || DEFAULT_UNIT[energy] || '';
     const { bad: AN, ok: OK } = splitConfirmed(X, anomalies(X, list, lastPeriods(periodOf(new Date()), 36)));
     const canOk = store.canWrite(st.site, 'reading').ok;
@@ -95,6 +95,9 @@ export async function conso(ctx) {
     const cc = (m, p) => (AN.has(m.id + '|' + p) ? null : chartConso(X, m, p));
     const rows = list.map((m) => { const n = cc(m, end), n1 = cc(m, addMonths(end, -12)); return { m, n, n1, d: delta(n, n1), bad: AN.get(m.id + '|' + end) }; })
       .sort((a, b) => (b.m.isGeneral - a.m.isGeneral) || ((b.n || 0) - (a.n || 0)));
+    // Chaud / froid : un graphe par fluide, sous le graphe de l'ensemble
+    const fl = energy === CF ? Object.keys(FLUIDES).filter((e) => ens.includes(e)).map((e) => ({ e, S: series(X, st.site, e, end, AN), part: missingMeters(X, st.site, e, end, AN).length })) : [];
+    const sansFl = fl.length ? list.filter((m) => !m.fluide).length : 0;
     const fmt = (v) => (v == null ? '—' : `${nf(v)} ${esc(unit)}`);
 
     el.innerHTML = `
@@ -117,12 +120,14 @@ export async function conso(ctx) {
       <h3 style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">12 derniers mois <span class="muted" style="font-weight:400;font-size:12px;display:flex;gap:12px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${ENERGY_COLOR[energy] || 'var(--pri)'};margin-right:5px"></i>N</span><span><i style="display:inline-block;width:16px;border-top:2px dashed var(--muted);vertical-align:middle;margin-right:5px"></i>N-1</span></span></h3>
       <div id="cChart">${S.some((s) => s.n != null || s.n1 != null) ? '' : '<div class="empty">Pas encore de relevés sur la période.</div>'}</div>
     </div>
+    ${fl.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px">${fl.map((f) => { const v = f.S[f.S.length - 1].n; return `<div class="card" style="min-width:0"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><i style="width:10px;height:10px;border-radius:2px;background:${ENERGY_COLOR[f.e]}"></i>${ENERGY_LABEL[f.e]} <span class="muted" style="font-weight:400;font-size:12px">${ML[mo(end)]} : ${fmt(v)}${v != null && f.part ? ' (partiel)' : ''}</span></h3><div data-fl="${f.e}">${f.S.some((s) => s.n != null || s.n1 != null) ? '' : '<div class="empty">Pas encore de relevés sur la période.</div>'}</div></div>`; }).join('')}</div>${sansFl ? `<p class="muted" style="margin:8px 2px 0;font-size:12.5px">${sansFl} compteur${sansFl > 1 ? 's' : ''} sans choix Chaud ou Froid : compté${sansFl > 1 ? 's' : ''} seulement dans l'ensemble. À préciser dans Données › Compteurs.</p>` : ''}` : ''}
     <div class="card" style="margin-top:14px;padding:0;overflow:auto">
       <table><thead><tr><th>Compteur</th><th class="num">${MC[mo(end)]} ${end.slice(0, 4)}</th><th class="num">${MC[mo(end)]} ${Number(end.slice(0, 4)) - 1}</th><th class="num">Écart</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><td>${r.m.isGeneral ? '<b>' + esc(r.m.name) + '</b>' : esc(r.m.name)}</td><td class="num">${r.bad ? `<span class="urg" title="Conso incohérente écartée">${nf(r.bad.c)} ?</span>` : fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td><td class="num">${varTag(r.d)}</td></tr>`).join('')}</tbody></table>
     </div>`;
     const box = el.querySelector('#cChart');
     if (box && !box.innerHTML) box.innerHTML = chart(S, unit, box.clientWidth || 720, ENERGY_COLOR[energy] || 'var(--pri)');
+    fl.forEach((f) => { const d = el.querySelector(`[data-fl="${f.e}"]`); if (d && !d.innerHTML) d.innerHTML = chart(f.S, unit, d.clientWidth || 480, ENERGY_COLOR[f.e]); });
     el.querySelectorAll('[data-en]').forEach((b) => (b.onclick = () => { energy = b.dataset.en; end = null; draw(); }));
     if (el.querySelector('#cB')) el.querySelector('#cB').onchange = (e) => { bat = e.target.value; end = null; draw(); };
     const setOk = async (b, key, undo) => {

@@ -1,7 +1,7 @@
 /* Bloc « Consommations » de l'éditeur de rapport : les compteurs cochés sur 12 mois, comparés à N-1 (lecture seule).
    Un graphique ou deux lignes par compteur, jamais de somme entre compteurs (un général compterait deux fois ses
    sous-compteurs). Couleurs en dur : le fichier exporté n'a pas les variables CSS. */
-import { ENERGY_TYPES, ENERGY_COLOR, ENERGY_LABEL, energyIndex, chartConso, linkedOf, lastPeriods, addMonths, prevPeriod, periodOf, anomalies, splitConfirmed, ancestorsOf, batOf } from './meters.js';
+import { CF, FLUIDES, isEnergy, energiesOf, fluideHeads, ENERGY_TYPES, ENERGY_COLOR, ENERGY_LABEL, energyIndex, chartConso, linkedOf, lastPeriods, addMonths, prevPeriod, periodOf, anomalies, splitConfirmed, ancestorsOf, batOf } from './meters.js';
 import { withLinks } from './synoptic.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -12,9 +12,9 @@ const msg = (t) => `<div class="hint">${t}</div>`;
 
 export function consoChoices(data, site, energy) {
   const ms = (data.meters || []).filter((m) => m.clientId === site);
-  const energies = ENERGY_TYPES.filter((e) => ms.some((m) => m.energyType === e));
+  const energies = energiesOf(ms);
   const en = energy || energies[0];
-  const meters = ms.filter((m) => m.energyType === en).map((m) => ({ id: m.id, name: m.name }))
+  const meters = ms.filter((m) => isEnergy(m, en)).map((m) => ({ id: m.id, name: m.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   return { energies, meters };
 }
@@ -70,7 +70,7 @@ export function consoHtml(data, { site, energy, meters, view, period }) {
   const readings = data.readings || [];
   const own = new Set(readings.map((r) => r.meterId));
   const links = new Map(all.map((m) => [m.id, linkedOf(m)]).filter(([, k]) => k.length));
-  const list = withLinks(all.filter((m) => m.energyType === en), links, (id) => own.has(id));
+  const list = withLinks(all.filter((m) => m.energyType === (FLUIDES[en] ? CF : en)), links, (id) => own.has(id));
   const picked = new Set(meters || []);
   const chosen = list.filter((m) => picked.has(m.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   if (!chosen.length) return msg('Coche les compteurs à afficher dans les réglages du bloc.');
@@ -93,10 +93,14 @@ export function consoRows(data, site, now = new Date()) {
   const linked = new Set(ms.flatMap(linkedOf));
   // filtre bâtiment : tête du bâtiment = aucun général du même bâtiment au-dessus (le général du site, lui, est ailleurs)
   const headOfBat = new Map(ms.map((m) => { const up = ancestorsOf(ms, m.id); return [m.id, !ms.some((g) => up.has(g.id) && batOf(g) === batOf(m))]; }));
+  // têtes de Chaud et de Froid, pour le site et par bâtiment
+  const flSite = new Set(), flBat = new Set();
+  Object.keys(FLUIDES).forEach((e) => { const l = ms.filter((m) => isEnergy(m, e)); fluideHeads(ms, l).forEach((m) => flSite.add(m.id)); new Set(l.map(batOf)).forEach((b) => fluideHeads(ms, l.filter((m) => batOf(m) === b)).forEach((m) => flBat.add(m.id))); });
   const periods = []; for (let q = prevPeriod(seen[0]); q <= seen[seen.length - 1]; q = addMonths(q, 1)) periods.push(q);
   return ENERGY_TYPES.flatMap((e) => ms.filter((m) => m.energyType === e).sort((a, b) => a.name.localeCompare(b.name, 'fr')).flatMap((m) => periods.map((q) => ({
     id: m.id, mois: q, compteur: m.name, energie: ENERGY_LABEL[e] || e, unite: m.unit, type: m.isGeneral ? 'Général' : linked.has(m.id) ? 'Sous-compteur' : 'Compteur',
     total: linked.has(m.id) ? 'Non' : 'Oui', conso: chartConso(X, m, q), alerte: bad.has(m.id + '|' + q) ? 'Incohérente' : '',
     batiment: batOf(m) || 'Sans bâtiment', totalBat: headOfBat.get(m.id) ? 'Oui' : 'Non',
+    ...(m.energyType === CF && m.fluide ? { fluide: m.fluide, totalFluide: flSite.has(m.id) ? 'Oui' : 'Non', totalFluideBat: flBat.has(m.id) ? 'Oui' : 'Non' } : {}),
   })).filter((r) => r.conso != null)));
 }

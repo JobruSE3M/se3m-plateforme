@@ -441,11 +441,19 @@ export function createStore(graph, email, writes = WRITES) {
     // la liste a pu être relue pendant l'écriture : on met à jour la ligne actuelle
     [reading, (st.readings || []).find((r) => r.spId === reading.spId)].forEach((r) => { if (r) r.consoOk = conso; });
   }
+  /* Le choix Chaud / Froid a sa colonne : absente, rien n'est écrit */
+  let fluideOk = false;
+  async function needFluide() {
+    const name = LISTS.meters.name;
+    if (!fluideOk) fluideOk = (await graph.columns(name)).some((c) => c.name === 'Fluide');
+    if (!fluideOk) throw new WriteError(`Ajoute la colonne « Fluide » (une ligne de texte) à la liste ${name} avant de choisir Chaud ou Froid. Rien n'a été enregistré.`);
+  }
   /* Fiche compteur (4d) : création ou mise à jour d'UNE ligne GS_Meters (champs modifiés seulement). Pas de suppression. */
   async function saveMeter(m, patch) {
     guard(m.clientId);
     const next = { ...m, ...patch };
-    const all = meterToSP(next);
+    const all = meterToSP(next), before = m.spId ? meterToSP(m) : {};
+    if ((all.Fluide || '') !== (before.Fluide || '')) await needFluide();
     if (!m.spId) {
       const taken = new Set((st.meters || []).map((x) => x.id));
       if (!next.id || taken.has(next.id)) throw new WriteError('Identifiant de compteur déjà utilisé.');
@@ -454,7 +462,8 @@ export function createStore(graph, email, writes = WRITES) {
       st.meters = [...(st.meters || []), saved];
       return saved;
     }
-    const before = meterToSP(m), fields = {};
+    const fields = {};
+    if (before.Fluide && !all.Fluide) fields.Fluide = null;
     Object.keys(all).forEach((k) => { if (k !== 'Title' && JSON.stringify(all[k]) !== JSON.stringify(before[k])) fields[k] = all[k]; });
     if ((m.linkedMeters || []).length && !(next.linkedMeters || []).length) fields.LinkedMeters = '[]';
     if (Object.keys(fields).length) await graph.updateItem(LISTS.meters.name, m.spId, fields);

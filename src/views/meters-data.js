@@ -2,8 +2,8 @@
    décroissant), historique des index avec correction et ajout. Écritures ligne par ligne, jamais de suppression. */
 import { esc, nf } from '../ui/dom.js';
 import { ic } from '../ui/icons.js';
-import { ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, indexOf, chartConso, linkedOf, parentsOf, ancestorsOf, lastPeriods, periodOf, prevPeriod, checkIndex } from '../core/meters.js';
-import { meterIdFor, hn } from '../core/meter-import.js';
+import { CF, ENERGY_TYPES, ENERGY_LABEL, DEFAULT_UNIT, batsOf, inBat, NO_BAT, energyIndex, indexOf, chartConso, linkedOf, parentsOf, ancestorsOf, lastPeriods, periodOf, prevPeriod, checkIndex } from '../core/meters.js';
+import { meterIdFor, hn, guessFluide } from '../core/meter-import.js';
 
 const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ml = (p) => `${MC[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
@@ -11,6 +11,7 @@ const UNITS = ['kWh', 'MWh', 'kVArh', 'm³', 'Litres', 'h'];
 let bat = 'all', energy = 'all', q = '';
 const F = { input: 'min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surf);color:var(--ink);font:inherit;width:100%' };
 const sel = (opts, val, attrs = '') => `<select ${attrs}>${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+const enTxt = (m) => `${ENERGY_LABEL[m.energyType] || m.energyType}${m.energyType === CF && m.fluide ? ` · ${m.fluide}` : ''}`;
 const num = (s) => { const t = String(s == null ? '' : s).replace(/[\s  ]/g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
 
 export async function metersData(ctx) {
@@ -35,6 +36,7 @@ export async function metersData(ctx) {
     const list = siteM.filter((m) => inBat(m, bat) && (energy === 'all' || m.energyType === energy) && (!ql || hn(m.name).includes(ql)))
       .sort((a, b) => (a.energyType || '').localeCompare(b.energyType || '') || (b.isGeneral - a.isGeneral) || a.name.localeCompare(b.name, 'fr'));
     const w = store.canWrite(st.site);
+    const cf = siteM.filter((m) => m.energyType === CF), cfn = cf.filter((m) => !m.fluide).length;
     el.innerHTML = `<div class="card" style="padding:0">
       <div class="filters" style="padding:14px 14px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <div style="display:flex;gap:6px;overflow:auto;max-width:100%">${[['all', 'Toutes'], ...ens.map((e) => [e, ENERGY_LABEL[e] || e])].map(([k, l]) => `<button class="btn${k === energy ? ' pri' : ' ghost'}" data-en="${esc(k)}" style="min-height:32px;padding:0 10px;white-space:nowrap">${esc(l)} <b>${k === 'all' ? siteM.length : siteM.filter((m) => m.energyType === k).length}</b></button>`).join('')}</div>
@@ -42,6 +44,7 @@ export async function metersData(ctx) {
           <input id="kq" class="hsearch" type="search" placeholder="Rechercher un compteur" value="${esc(q)}" style="flex:1 1 220px;max-width:420px">
           ${bats.length ? sel([['all', 'Tous les bâtiments'], ...bats, [NO_BAT, 'Sans bâtiment']], bat, 'id="kb" class="pill" style="min-height:34px"') : ''}
           <span class="sp"></span>
+          ${isAdmin && cf.length && (cfn || energy === CF) ? `<button class="btn" id="kFlu"${w.ok ? '' : ` disabled title="${esc(w.why)}"`}>Chaud ou froid${cfn ? ` (${cfn} à préciser)` : ''}</button>` : ''}
           ${isAdmin && list.length ? `<button class="btn" id="kMove" title="Changer le site des ${list.length} compteurs affichés">${ic('send')}Déplacer (${list.length})</button>` : ''}
           ${isAdmin ? `<button class="btn pri" id="kAdd"${w.ok ? '' : ` disabled title="${esc(w.why)}"`}>${ic('plus')}Compteur</button>` : ''}
         </div>
@@ -49,12 +52,12 @@ export async function metersData(ctx) {
       <p class="muted" style="margin:0 14px 8px;font-size:12.5px">${list.length} compteur${list.length > 1 ? 's' : ''} · ${esc(st.site)}</p>
       ${list.length ? `<div class="htab" style="overflow:auto"><table><thead><tr><th>Compteur</th><th>Énergie</th><th>Unité</th><th>Rôle</th><th class="num">Dernier index</th><th class="num">Dernière conso</th><th class="num">Relevés</th></tr></thead><tbody>
       ${list.map((m) => { const lp = lastOf(x, m); const n = st.readings.filter((r) => r.meterId === m.id).length; const c = lp ? chartConso(x, m, prevPeriod(lp)) : null; return `<tr class="ck" data-k="${esc(m.id)}">
-        <td>${m.isGeneral ? `<b>${esc(m.name)}</b>` : esc(m.name)}</td><td>${esc(ENERGY_LABEL[m.energyType] || m.energyType)}</td><td>${esc(m.unit)}</td>
+        <td>${m.isGeneral ? `<b>${esc(m.name)}</b>` : esc(m.name)}</td><td>${esc(enTxt(m))}</td><td>${esc(m.unit)}</td>
         <td>${m.isGeneral ? `<span class="tag okk">Général${linkedOf(m).length ? ` · ${linkedOf(m).length} sous-cpt` : ''}</span>` : ''}${m.isDecreasing ? ' <span class="tag neu">Décroissant</span>' : ''}</td>
         <td class="num">${lp ? `${nf(indexOf(x, m.id, lp) ?? '')} <span class="muted">${ml(lp)}</span>` : '<span class="muted">—</span>'}</td>
         <td class="num">${c == null ? '<span class="muted">—</span>' : `${nf(c)} <span class="muted">${ml(prevPeriod(lp))}</span>`}</td><td class="num">${n}</td></tr>`; }).join('')}
       </tbody></table></div>
-      <div class="hcards">${list.map((m) => { const lp = lastOf(x, m); return `<div class="hcard ck" data-k="${esc(m.id)}"><div><span class="tag ${m.isGeneral ? 'okk' : 'neu'}">${esc(ENERGY_LABEL[m.energyType] || m.energyType)}${m.isGeneral ? ' · général' : ''}</span><span class="sp"></span><small class="muted">${lp ? ml(lp) : ''}</small></div><b>${esc(m.name)}</b><small class="muted">${lp ? `${nf(indexOf(x, m.id, lp) ?? '')} ${esc(m.unit)}` : 'aucun relevé'}</small></div>`; }).join('')}</div>` : `<div class="empty">${ic('zap', 26)}<b>Aucun compteur</b>${siteM.length ? 'Rien pour ce filtre.' : 'Importe un historique (Données › Import compteurs) ou ajoute un compteur.'}</div>`}
+      <div class="hcards">${list.map((m) => { const lp = lastOf(x, m); return `<div class="hcard ck" data-k="${esc(m.id)}"><div><span class="tag ${m.isGeneral ? 'okk' : 'neu'}">${esc(enTxt(m))}${m.isGeneral ? ' · général' : ''}</span><span class="sp"></span><small class="muted">${lp ? ml(lp) : ''}</small></div><b>${esc(m.name)}</b><small class="muted">${lp ? `${nf(indexOf(x, m.id, lp) ?? '')} ${esc(m.unit)}` : 'aucun relevé'}</small></div>`; }).join('')}</div>` : `<div class="empty">${ic('zap', 26)}<b>Aucun compteur</b>${siteM.length ? 'Rien pour ce filtre.' : 'Importe un historique (Données › Import compteurs) ou ajoute un compteur.'}</div>`}
     </div>`;
     el.querySelectorAll('[data-en]').forEach((b) => (b.onclick = () => { energy = b.dataset.en; draw(); }));
     const kq = el.querySelector('#kq');
@@ -62,7 +65,28 @@ export async function metersData(ctx) {
     if (el.querySelector('#kb')) el.querySelector('#kb').onchange = (e) => { bat = e.target.value; draw(); };
     if (el.querySelector('#kAdd')) el.querySelector('#kAdd').onclick = () => card(null);
     el.querySelectorAll('[data-k]').forEach((r) => (r.onclick = () => card(st.meters.find((m) => m.id === r.dataset.k))));
+    if (el.querySelector('#kFlu')) el.querySelector('#kFlu').onclick = () => fluideCard();
     if (el.querySelector('#kMove')) el.querySelector('#kMove').onclick = () => moveCard(list);
+  }
+
+  /* Chaud ou froid : tous les compteurs CHALEUR/FROID du site, choix proposé d'après le nom, rien d'écrit sans « Enregistrer » */
+  function fluideCard(msg = '', keep = new Map()) {
+    const list = st.meters.filter((m) => m.clientId === st.site && m.energyType === CF).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const val = (m) => (keep.has(m.id) ? keep.get(m.id) : m.fluide || guessFluide(m.name));
+    openDrawer(`<h2 style="margin:0 0 4px">Chaud ou froid</h2><p class="muted" style="margin:0 0 14px">${esc(st.site)}. « Proposé » vient du nom du compteur : vérifie avant d'enregistrer.</p>
+      ${msg ? `<p class="${/^Erreur/.test(msg) ? 'ferr' : 'muted'}" style="font-size:12.5px">${esc(msg)}</p>` : ''}
+      ${list.map((m) => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere">${esc(m.name)}${!m.fluide && guessFluide(m.name) ? ` <small class="muted">· proposé : ${guessFluide(m.name)}</small>` : ''}</span>${sel([['', 'Non précisé'], 'Chaud', 'Froid'], val(m), `data-fl="${esc(m.id)}" class="pill" style="min-height:36px" aria-label="Chaud ou froid : ${esc(m.name)}"`)}</div>`).join('')}
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn pri" id="kFluGo">${ic('check')}Enregistrer</button></div>`);
+    const D = document.querySelector('#drawer');
+    D.querySelector('#kFluGo').onclick = async () => {
+      const pick = new Map([...D.querySelectorAll('[data-fl]')].map((s) => [s.dataset.fl, s.value]));
+      const todo = list.filter((m) => (m.fluide || '') !== pick.get(m.id));
+      if (!todo.length) return fluideCard('Aucun changement à enregistrer.', pick);
+      const b = D.querySelector('#kFluGo'); b.disabled = true; b.textContent = 'Enregistrement…'; setSp('load');
+      let n = 0;
+      try { for (const m of todo) { await store.saveMeter(m, { fluide: pick.get(m.id) }); n++; } setSp('ok'); toast(`${n} compteur(s) enregistré(s)`); if (isCurrent()) { draw(); fluideCard(`${n} compteur(s) enregistré(s).`); } }
+      catch (e) { setSp('err'); if (isCurrent()) { draw(); fluideCard(`Erreur : ${n ? `${n} enregistré(s), puis ` : ''}${e.message}`, pick); } }
+    };
   }
 
   /* Déplacer les compteurs filtrés vers un autre site (ClientId) */
@@ -118,6 +142,7 @@ export async function metersData(ctx) {
       <div class="f"><label for="k_name"><span class="req">*</span>Nom</label><input id="k_name" value="${esc(base.name)}" ${can ? '' : 'disabled'}></div>
       <div style="display:flex;gap:10px"><div class="f" style="flex:2"><label for="k_en">Énergie</label>${sel(ENERGY_TYPES.map((e) => [e, ENERGY_LABEL[e] || e]), base.energyType, `id="k_en"${can ? '' : ' disabled'}`)}</div>
         <div class="f" style="flex:1"><label for="k_un">Unité</label>${sel(UNITS.includes(base.unit) ? UNITS : [base.unit, ...UNITS], base.unit, `id="k_un"${can ? '' : ' disabled'}`)}</div></div>
+      <div class="f" id="k_flbox" style="${base.energyType === CF ? '' : 'display:none'}"><label for="k_fl">Chaud ou froid</label>${sel([['', 'Non précisé'], 'Chaud', 'Froid'], base.fluide || '', `id="k_fl"${can ? '' : ' disabled'}`)}${can && !base.fluide && guessFluide(base.name) ? `<small class="muted">D'après le nom : ${guessFluide(base.name)}</small>` : ''}</div>
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="k_dec"${base.isDecreasing ? ' checked' : ''}${can ? '' : ' disabled'}> Index décroissant (cuve, jauge…)</label>
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="k_gen"${base.isGeneral ? ' checked' : ''}${can ? '' : ' disabled'}> Compteur général</label>
       <div id="k_genbox" style="${base.isGeneral ? '' : 'display:none;'}margin:4px 0 8px 24px">
@@ -148,7 +173,7 @@ export async function metersData(ctx) {
       D.querySelector('#k_ln0').style.display = n ? 'none' : '';
     };
     const en = D.querySelector('#k_en');
-    if (en && isNew) en.onchange = () => { D.querySelector('#k_un').value = DEFAULT_UNIT[en.value] || 'kWh'; };
+    if (en) en.onchange = () => { if (isNew) D.querySelector('#k_un').value = DEFAULT_UNIT[en.value] || 'kWh'; D.querySelector('#k_flbox').style.display = en.value === CF ? '' : 'none'; };
     const sv = D.querySelector('#kSave');
     if (sv) sv.onclick = async () => {
       const name = D.querySelector('#k_name').value.trim();
@@ -161,7 +186,8 @@ export async function metersData(ctx) {
       const kids = g.checked ? [...linkedOf(base).filter((id) => !shown.has(id) || checked.includes(id)), ...checked.filter((id) => !linked.has(id))] : [];
       const moved = kids.filter((id) => !linked.has(id));
       const patch = { name, energyType: D.querySelector('#k_en').value, unit: D.querySelector('#k_un').value, isDecreasing: D.querySelector('#k_dec').checked, isGeneral: g.checked,
-        isCalculated: g.checked && D.querySelector('#k_calc').checked, linkedMeters: kids };
+        isCalculated: g.checked && D.querySelector('#k_calc').checked, linkedMeters: kids,
+        fluide: D.querySelector('#k_en').value === CF ? D.querySelector('#k_fl').value : '' };
       if (isNew) patch.id = meterIdFor(base.clientId, name, new Set(st.meters.map((o) => o.id)));
       sv.disabled = true; setSp('load');
       try { const saved = await store.saveMeter(base, patch);

@@ -52,6 +52,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-14 : la barre d'onglets du Suivi sur téléphone garde sa position (21a6651).
 
 ## Éditeur de rapports et export présentation
+- 2026-12-23 : compteurs Chaud / froid : choix Chaud ou Froid par compteur (proposé d'après le nom, colonne « Fluide » à ajouter dans GS_Meters), graphes séparés dans Consommations, énergies Chaud et Froid et page Bilan énergétique à quatre zones dans les rapports. Les totaux « Chaud / froid » ne changent pas.
 - 2026-12-23 : menu Modèles rangé par catégories et sous-catégories repliables, avec le nombre de modèles ; « Mes modèles » en premier.
 - 2026-12-23 : menu Modèles, page « Bilan énergétique » avec élec, eau et chaud / froid sur une seule feuille ; bâtiment appliqué à toute la page sans changer les énergies ; taille du chiffre des KPI réglable.
 - 2026-12-23 : enregistrement automatique des rapports (3 s après la dernière modification), message avant de quitter si le rapport n’est pas enregistré, refus d’écraser en automatique une version modifiée ailleurs, enregistrement plus léger.

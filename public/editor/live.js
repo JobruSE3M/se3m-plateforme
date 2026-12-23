@@ -76,7 +76,7 @@
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
   /* Consommations : pas une liste lue telle quelle, mais calculée par la plateforme (compteurs + relevés), à la demande */
   const CONSO = 'Consommations';
-  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', Conso: num(f.conso), Alerte: f.alerte || '' }) };
+  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', fluide: f.fluide || '', totalFluide: f.totalFluide || '', totalFluideBat: f.totalFluideBat || '', Conso: num(f.conso), Alerte: f.alerte || '' }) };
   const LABEL = { GS_Devis: 'Devis', GS_Entries: 'Événements', GS_Gmao_Corr: 'DI (correctif)', GS_Gmao_Prev: 'Préventif' };
   const srcName = (n) => LABEL[n] || n;
   const DATA = { [CONSO]: [] }, ERR = {};
@@ -153,7 +153,8 @@
   }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
-  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && /^(id|totalBat)$/.test(c))) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && /^(id|totalBat)$/.test(c))); }
+  const CACHE = /^(id|totalBat|fluide|totalFluide|totalFluideBat)$/; // colonnes de calcul, pas proposées
+  function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && CACHE.test(c))) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && CACHE.test(c))); }
   function get(r, c) {
     if (c in r) return r[c];
     let m = /^(.*) \(niv\. (\d)\)$/.exec(c); if (m) { const v = String(r[m[1]] ?? '').split(/\s*,\s*/)[+m[2] - 1]; return v ? v.toUpperCase() : '∅'; }
@@ -168,10 +169,12 @@
     return (r) => { const x = hn(show(get(r, c.trim()))); const ok = op.includes('~') ? re.test(x) : alts.includes(x); return op.startsWith('!') ? !ok : ok; };
   }
   /* Consommations : une seule énergie à la fois (unités différentes) ; compteurs cochés, sinon ceux « Dans le total » */
-  const consoEnergy = (b) => (b.energy ? EN[b.energy] || b.energy : (DATA[CONSO].find((r) => !b.bat || r['Bâtiment'] === b.bat) || {})['Énergie']);
+  /* CHAUD et FROID : parties de « Chaud / froid », selon le choix fait sur chaque compteur */
+  const FLUIDE = { CHAUD: 'Chaud', FROID: 'Froid' };
+  const consoEnergy = (b) => (FLUIDE[b.energy] ? EN['CHALEUR/FROID'] : b.energy ? EN[b.energy] || b.energy : (DATA[CONSO].find((r) => !b.bat || r['Bâtiment'] === b.bat) || {})['Énergie']);
   function consoPick(b) {
-    const e = consoEnergy(b), ids = new Set(b.meters || []);
-    return (r) => r['Énergie'] === e && !r.Alerte && (ids.size ? ids.has(r.id) : b.bat ? r['Bâtiment'] === b.bat && r.totalBat === 'Oui' : r['Dans le total'] === 'Oui');
+    const e = consoEnergy(b), ids = new Set(b.meters || []), fl = FLUIDE[b.energy];
+    return (r) => r['Énergie'] === e && !r.Alerte && (!fl || r.fluide === fl) && (ids.size ? ids.has(r.id) : fl ? (b.bat ? r['Bâtiment'] === b.bat && r.totalFluideBat === 'Oui' : r.totalFluide === 'Oui') : b.bat ? r['Bâtiment'] === b.bat && r.totalBat === 'Oui' : r['Dans le total'] === 'Oui');
   }
   /* compteurs suivis les 12 mois d'avant mais sans conso un mois de la période : le total affiché est partiel */
   function consoMissing(b, per, shift = 0) {
@@ -412,7 +415,7 @@
   // noms trop petits pour être lus une fois le rapport imprimé
   const synoSmall = (b, per) => { const m = /data-txt="([\d.]+)"/.exec(syno(b, per)); return !!m && Number(m[1]) < 10; };
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const EN = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR' };
+  const EN = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', CHAUD: 'Chaud', FROID: 'Froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR' };
   /* listes du panneau : [libellé, clé, valeur, options], tout échappé */
   function synoFields(b) {
     const o = synoOk ? HOST.synoptic.options(site) : { energies: [], bats: [], roots: [] };

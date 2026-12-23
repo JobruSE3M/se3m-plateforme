@@ -1,6 +1,7 @@
 /* Compteurs (lot 4) : même modèle et mêmes calculs que GSite (src/modules/api.js, energy-calc.js),
    pour que les deux outils restent compatibles.
-   GS_Meters : Title (id), ClientId (= nom du site), Name, EnergyType, Unit, IsGeneral, IsDecreasing, IsCalculated, LinkedMeters (JSON)
+   GS_Meters : Title (id), ClientId (= nom du site), Name, EnergyType, Unit, IsGeneral, IsDecreasing, IsCalculated, LinkedMeters (JSON),
+     Fluide (texte, « Chaud » ou « Froid », facultatif : colonne ajoutée par SE3M, ignorée par GSite)
    GS_Readings : Title, MeterId, Period (1er du mois), IndexValue, UserId, ConsoValidee (nombre, conso confirmée à la main) — un index par compteur et par mois
    GS_GeneralConsumptions : Title, MeterId, ClientId, Period, ConsumptionValue
    Enregistrement : index et consos de généraux sont rangés au mois du RELEVÉ (comme GSite).
@@ -8,9 +9,16 @@
    Dans toutes les fonctions de conso ci-dessous, `period` est donc le mois consommé ; le relevé qui le ferme est le mois suivant. */
 export const ENERGY_TYPES = ['ELECTRICITE', 'GAZ', 'CHALEUR/FROID', 'EAU FROIDE', 'EAU INCENDIE', 'ECS', 'FIOUL/GNR'];
 /* Couleur par fluide (demande Joe 10/12) : élec jaune, eau froide / ECS bleu */
-export const ENERGY_COLOR = { ELECTRICITE: '#E3B505', GAZ: '#E67E22', 'CHALEUR/FROID': '#C0392B', 'EAU FROIDE': '#2E6FE8', ECS: '#4AA3D8', 'EAU INCENDIE': '#B03A2E', 'FIOUL/GNR': '#6B5B4B' };
-export const ENERGY_LABEL = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR' };
-export const DEFAULT_UNIT = { ELECTRICITE: 'kWh', GAZ: 'm³', 'CHALEUR/FROID': 'MWh', 'EAU FROIDE': 'm³', 'EAU INCENDIE': 'm³', ECS: 'm³', 'FIOUL/GNR': 'Litres' };
+export const ENERGY_COLOR = { ELECTRICITE: '#E3B505', GAZ: '#E67E22', 'CHALEUR/FROID': '#C0392B', 'EAU FROIDE': '#2E6FE8', ECS: '#4AA3D8', 'EAU INCENDIE': '#B03A2E', 'FIOUL/GNR': '#6B5B4B', CHAUD: '#C0392B', FROID: '#17A2A2' };
+export const ENERGY_LABEL = { ELECTRICITE: 'Électricité', GAZ: 'Gaz', 'CHALEUR/FROID': 'Chaud / froid', 'EAU FROIDE': 'Eau froide', 'EAU INCENDIE': 'Eau incendie', ECS: 'ECS', 'FIOUL/GNR': 'Fioul / GNR', CHAUD: 'Chaud', FROID: 'Froid' };
+export const DEFAULT_UNIT = { ELECTRICITE: 'kWh', GAZ: 'm³', 'CHALEUR/FROID': 'MWh', 'EAU FROIDE': 'm³', 'EAU INCENDIE': 'm³', ECS: 'm³', 'FIOUL/GNR': 'Litres', CHAUD: 'MWh', FROID: 'MWh' };
+/* Chaud et Froid : deux parties de l'énergie CHALEUR/FROID, pour l'affichage seulement (EnergyType reste CHALEUR/FROID dans
+   SharePoint). Un compteur non précisé reste dans « Chaud / froid » et n'est dans aucune des deux. */
+export const CF = 'CHALEUR/FROID';
+export const FLUIDES = { CHAUD: 'Chaud', FROID: 'Froid' };
+export const isEnergy = (m, e) => (FLUIDES[e] ? m.energyType === CF && m.fluide === FLUIDES[e] : m.energyType === e);
+/* Énergies présentes, Chaud et Froid juste après « Chaud / froid » quand des compteurs sont précisés */
+export const energiesOf = (ms) => ENERGY_TYPES.flatMap((e) => (e === CF ? [e, ...Object.keys(FLUIDES)] : [e])).filter((e) => ms.some((m) => isEnergy(m, e)));
 
 const bool = (v) => v === true || v === 1 || /^(true|oui|yes|1)$/i.test(String(v ?? ''));
 const boolOpt = (v) => (v === undefined || v === null || v === '' ? null : bool(v));
@@ -33,11 +41,13 @@ export function meterFromSP(id, f) {
     spId: id, id: f.Title || '', clientId: f.ClientId || '', name: f.Name || '', energyType: f.EnergyType || 'ELECTRICITE',
     unit: f.Unit || 'kWh', isGeneral: bool(f.IsGeneral), isDecreasing: bool(f.IsDecreasing), isCalculated: boolOpt(f.IsCalculated),
     linkedMeters: Array.isArray(linked) ? linked : [],
+    fluide: Object.values(FLUIDES).includes(f.Fluide) ? f.Fluide : '',
   };
 }
 export function meterToSP(m) {
   const f = { Title: m.id, ClientId: m.clientId || '', Name: m.name || '', EnergyType: m.energyType || 'ELECTRICITE', Unit: m.unit || 'kWh', IsGeneral: !!m.isGeneral, IsDecreasing: !!m.isDecreasing, IsCalculated: !!m.isGeneral && m.isCalculated !== false };
   if (m.linkedMeters && m.linkedMeters.length) f.LinkedMeters = JSON.stringify(m.linkedMeters);
+  if (m.fluide && f.EnergyType === CF) f.Fluide = m.fluide; // rien sinon : la colonne peut ne pas exister
   return f;
 }
 export const readingFromSP = (id, f) => ({ spId: id, id: f.Title || '', meterId: f.MeterId || '', period: normPeriod(f.Period), indexValue: Number(f.IndexValue), userId: f.UserId || '', consoOk: f.ConsoValidee == null || f.ConsoValidee === '' ? null : Number(f.ConsoValidee) });
@@ -107,9 +117,16 @@ export function coverage(X, m, period) {
   if (g == null || s == null || g <= 0 || isCalculated(m)) return { general: g, sub: s, unknown: null, pct: null };
   return { general: g, sub: s, unknown: Math.round((g - s) * 100) / 100, pct: Math.round((100 * s) / g * 10) / 10 };
 }
+/* Compteurs d'un fluide sans autre compteur du même fluide au-dessus d'eux */
+export function fluideHeads(meters, list) {
+  const ids = new Set(list.map((m) => m.id));
+  return list.filter((m) => ![...ancestorsOf(meters, m.id)].some((id) => id !== m.id && ids.has(id)));
+}
 /* Compteurs de tête : généraux + compteurs rattachés à aucun général (les autres bâtiments comptent aussi) */
 function headMeters(X, site, energy) {
-  const list = X.meters.filter((m) => m.clientId === site && m.energyType === energy);
+  const list = X.meters.filter((m) => m.clientId === site && isEnergy(m, energy));
+  // Chaud ou Froid : tête = aucun compteur du même fluide au-dessus, même à travers un général non précisé
+  if (FLUIDES[energy]) return fluideHeads(X.meters, list);
   const linked = new Set(list.filter((m) => m.isGeneral).flatMap(linkedOf));
   return list.filter((m) => !linked.has(m.id));
 }
