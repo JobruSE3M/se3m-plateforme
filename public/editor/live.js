@@ -272,12 +272,16 @@
     if (evo) {
       const old = rowsFor(b, per, pageFilters, -1), n = byMonth(rows), o = byMonth(old);
       const N = keys.map((k) => n.get(k) ?? null), P = keys.map((k) => o.get(yearBack(k)) ?? null);
-      const both = keys.map((_, i) => i).filter((i) => N[i] != null && P[i] != null), add = (l) => both.reduce((t, i) => t + l[i], 0);
+      /* périmètres trop différents : plus de 10 % de la conso d'un des deux mois vient de compteurs absents l'autre année */
+      const part = (list, other, k, k2) => { const l = list.filter((r) => get(r, 'Mois (mois)') === k), ids = new Set(other.filter((r) => get(r, 'Mois (mois)') === k2).map((r) => r.id)), t = agg(l, 'sum', 'Conso'); return t > 0 && agg(l.filter((r) => !ids.has(r.id)), 'sum', 'Conso') / t > 0.1; };
+      const apart = keys.map((k, i) => N[i] != null && P[i] != null && (part(rows, old, k, yearBack(k)) || part(old, rows, yearBack(k), k)));
+      const both = keys.map((_, i) => i).filter((i) => N[i] != null && P[i] != null && !apart[i]), add = (l) => both.reduce((t, i) => t + l[i], 0);
       const miss = rows.length ? consoMissing(b, per) : 0, uneven = rows.length && old.length ? consoUneven(rows, old) : 0;
       if (miss) notes.push(`* Total partiel : ${miss} compteur${miss > 1 ? 's' : ''} sans relevé`);
       if (uneven) notes.push(`Comparaison partielle : ${uneven} compteur${uneven > 1 ? 's' : ''} sans relevé une des deux années`);
+      if (apart.includes(true)) notes.push('évolution non affichée quand les compteurs relevés ne sont pas les mêmes');
       b.outCols = ['Mois', 'N', 'N-1', 'Évolution'];
-      b.rows = keys.map((k, i) => [label(k), val(N[i]), val(P[i]), pct(N[i], P[i])]);
+      b.rows = keys.map((k, i) => [label(k), val(N[i]), val(P[i]), apart[i] ? '—' : pct(N[i], P[i])]);
       b.total = [totalName, sum(N, 1, !!miss), sum(P), both.length ? pct(add(N), add(P)) : '—'];
       if (b.dju && opts.dju && opts.dju.id) {
         const cols = [keys.map(djuOf), keys.map((k) => djuOf(yearBack(k)))];

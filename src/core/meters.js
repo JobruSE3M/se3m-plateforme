@@ -68,11 +68,14 @@ export const nextPeriod = (p) => addMonths(p, 1);
 export const lastPeriods = (end, n) => Array.from({ length: n }, (_, i) => addMonths(end, i - n + 1));
 
 /* ---------- index de calcul ---------- */
-export function energyIndex({ meters, readings, generalConsumptions = [] }) {
+export function energyIndex({ meters, readings, generalConsumptions: gc }) {
+  const generalConsumptions = gc || [];
   const R = new Map(), G = new Map(), byId = new Map(meters.map((m) => [m.id, m]));
   readings.forEach((r) => R.set(r.meterId + '|' + r.period, r));
   generalConsumptions.forEach((g) => G.set(g.meterId + '|' + g.period, g));
-  return { meters, readings, R, G, byId };
+  // compteurs avec une conso propre (index ou conso saisie) ; inconnu si les consos générales n'ont pas été données (ronde)
+  const own = gc ? new Set([...readings, ...gc].map((r) => r.meterId)) : null;
+  return { meters, readings, R, G, byId, own };
 }
 export const indexOf = (X, meterId, period) => { const r = X.R.get(meterId + '|' + period); return r && !isNaN(r.indexValue) ? r.indexValue : null; };
 export function calcConso(curr, prev, decreasing) {
@@ -95,26 +98,28 @@ export function isCalculated(m) {
   if (m.isCalculated === false) return false;
   return linkedOf(m).length > 0;
 }
+/* Calculé ici : coché « calculé », ou général avec des sous-compteurs mais sans aucun relevé (même règle que le synoptique) */
+const calcIn = (X, m) => isCalculated(m) || !!(X.own && linkedOf(m).length && !X.own.has(m.id));
 /* Un sous-compteur lui-même « calculé » n'a pas d'index : sa conso est la somme de ses propres sous-compteurs.
    `seen` arrête une boucle (deux généraux qui se contiennent) : le mois reste vide. */
 export function sumLinked(X, m, period, seen = []) {
   // Mois incomplet (un sous-compteur sans conso) = null : une somme partielle serait trompeuse
   const up = [...seen, m.id];
   let t = 0, n = 0, miss = false;
-  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = !isCalculated(s) ? meterConso(X, s, period) : up.includes(id) ? null : sumLinked(X, s, period, up); if (c == null) miss = true; else { t += c; n++; } });
+  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = !calcIn(X, s) ? meterConso(X, s, period) : up.includes(id) ? null : sumLinked(X, s, period, up); if (c == null) miss = true; else { t += c; n++; } });
   return n && !miss ? Math.round(t * 100) / 100 : null;
 }
 /* Conso « affichée » d'un compteur : conso générale stockée > calculée (Σ liés) > index */
 export function chartConso(X, m, period) {
   if (m.isGeneral) { const g = X.G.get(m.id + '|' + nextPeriod(period)); if (g && !isNaN(g.consumptionValue)) return Math.round(g.consumptionValue * 100) / 100; }
-  if (isCalculated(m)) return sumLinked(X, m, period);
+  if (calcIn(X, m)) return sumLinked(X, m, period);
   return meterConso(X, m, period);
 }
 /* Part non sous-comptée d'un général relevé : général − Σ liés */
 export function coverage(X, m, period) {
   const g = chartConso(X, m, period);
   const s = linkedOf(m).length ? sumLinked(X, m, period) : null;
-  if (g == null || s == null || g <= 0 || isCalculated(m)) return { general: g, sub: s, unknown: null, pct: null };
+  if (g == null || s == null || g <= 0 || calcIn(X, m)) return { general: g, sub: s, unknown: null, pct: null };
   return { general: g, sub: s, unknown: Math.round((g - s) * 100) / 100, pct: Math.round((100 * s) / g * 10) / 10 };
 }
 /* Compteurs d'un fluide sans autre compteur du même fluide au-dessus d'eux */

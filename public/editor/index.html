@@ -735,8 +735,11 @@ function consoInit(b){
  else if(b.type==='table'){b.cols=['Mois','Compteur','Conso','Unité'];b.df='m'}
  else if(b.kind==='pie'||b.kind==='gauge'){b.cat=b.cat||'Compteur';b.val='Conso';b.agg='sum'}
  else{b.xcol=b.xcol||'Mois (mois)';b.series=[{name:'Conso',agg:'sum',col:'Conso'}]}}
-function consoPickUI(b){LIVE.needConso();const o=LIVE.consoChoices(b),on=new Set((b.meters||[]).map(esc));
- return`${batUI(b,o)}${chercheUI()}<label class="f">Énergie<select data-p="energy">${o.energies.map(([a,t])=>`<option value="${a}"${a===esc(b.energy||'')?' selected':''}>${t}</option>`).join('')}</select></label>
+/* blocs de la page réglés sur un autre bâtiment ou, à énergie égale, sur d’autres compteurs : leurs chiffres ne se comparent pas */
+const cochesDe=x=>[...(x.meters||[])].sort().join();
+const reglesAPart=b=>page().blocks.filter(x=>x!==b&&x.src===CONSO&&((x.bat||'')!==(b.bat||'')||(x.energy||'')===(b.energy||'')&&![b,x].some(y=>y.sous||y.vue==='compteurs')&&cochesDe(x)!==cochesDe(b))).length;
+function consoPickUI(b){LIVE.needConso();const o=LIVE.consoChoices(b),on=new Set((b.meters||[]).map(esc)),part=reglesAPart(b);
+ return`${part?`<div class="card" role="status" style="border-color:#e08a00">${part>1?part+' blocs de la page ne sont pas réglés':'1 bloc de la page n’est pas réglé'} comme celui-ci (bâtiment ou compteurs) : les chiffres ne correspondent pas.<button class="btn" data-act="consopage" style="margin-top:6px">${multiE(b)?'Même bâtiment sur toute la page':'Régler toute la page comme ce bloc'}</button></div>`:''}${batUI(b,o)}${chercheUI()}<label class="f">Énergie<select data-p="energy">${o.energies.map(([a,t])=>`<option value="${a}"${a===esc(b.energy||'')?' selected':''}>${t}</option>`).join('')}</select></label>
  <div><div class="k">Compteurs${on.size?' ('+on.size+' coché'+(on.size>1?'s':'')+')':' : total '+(b.bat?'du bâtiment':'du site')}</div><div class="hint" style="margin:4px 0">Rien de coché : ${b.bat?'tout le bâtiment':'tout le site'}, sans compter deux fois les sous-compteurs.</div>${compteursUI(o,on)}${on.size?'<button class="btn" data-act="meternone" style="margin-top:4px">Tout décocher</button>':''}</div>
  ${page().blocks.some(x=>x!==b&&x.src===CONSO)?`<button class="btn" data-act="consopage" title="${multiE(b)?'Même bâtiment partout ; mêmes compteurs pour la même énergie':'Même bâtiment, même énergie, mêmes compteurs'}">${multiE(b)?'Appliquer le bâtiment à toute la page':'Appliquer aux autres blocs de la page'}</button>`:''}`}
 const multiE=b=>new Set(page().blocks.filter(x=>x!==b&&x.src===CONSO).map(x=>x.energy||'')).size>1;

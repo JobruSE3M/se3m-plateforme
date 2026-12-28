@@ -37,6 +37,13 @@ describe('mois / N / N-1 / évolution', () => {
     expect(t.total).toEqual(['Total (m³)', '125 *', '120', '+25,00 %']);
     expect(t.note).toContain('partiel');
   });
+  it('N-1 réduit à un petit compteur : pas d’évolution trompeuse', async () => {
+    const d = base(); d.meters.push(meter('p', 'Appoint')); d.readings = [...d.readings.filter((r) => r.meterId !== 'g' || r.period >= `${Y}-01-01`), ...readings('p', flat(1))];
+    const L = await open(d), t = T({ vue: 'evo' }); L.fill(t, 'prev', []);
+    expect(t.rows[0]).toEqual(['janvier', '26', '1', '—']);
+    expect(t.total[3]).toBe('—');
+    expect(t.note).toContain('évolution non affichée');
+  });
   it('pas de N-1 : tirets', async () => {
     const d = base(); d.readings = d.readings.filter((r) => r.period >= `${Y}-01-01`);
     const L = await open(d), t = T({ vue: 'evo' }); L.fill(t, 'prev', []);
