@@ -4,6 +4,7 @@ import { userFromSP, accessFromSP, modulesFromSP, stockFromSP, stockToSP, taskFr
 import { roleOf, sitesFor, parseModules, canWriteKind, canAssignTasks } from './roles.js';
 import { GMAO_TYPES, TIME_FIELD, TIME_MARK, diffRows, resolveColumns } from './gmao.js';
 import { meterFromSP, meterToSP, readingFromSP, readingToSP, readingId, gcFromSP, gcId, normPeriod } from './meters.js';
+import { stationFromText, stationToText } from './dju.js';
 
 export class WriteError extends Error {}
 
@@ -36,7 +37,7 @@ export function createStore(graph, email, writes = WRITES) {
   const parsers = {
     users: (it) => it.map((i) => userFromSP(i.id, i.fields)),
     access: (it) => { st.modules = modulesFromSP(it, parseModules); return accessFromSP(it); },
-    clients: clientsFromSP,
+    clients: (it) => { st.stations = Object.fromEntries(it.map((i) => [String(i.fields.Title || '').trim(), { spId: i.id, choix: stationFromText(i.fields.StationMeteo) }])); return clientsFromSP(it); },
     entries: (it) => it.map((i) => entryFromSP(i.id, i.fields))
       .sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || '')),
     planning: (it) => planningFromSP(it, () => ({ employees: [], cells: {} })),
@@ -471,6 +472,17 @@ export function createStore(graph, email, writes = WRITES) {
     return m;
   }
 
+  /* Station météo du site (GS_Clients.StationMeteo, colonne créée par Joe) : administrateur seulement */
+  async function saveStation(site, choix) {
+    if (st.realRole !== 'admin' || st.previewRs) throw new WriteError('seul un administrateur peut mémoriser la station du site.');
+    guard(site);
+    const row = (st.stations || {})[site], name = LISTS.clients.name;
+    if (!row) throw new WriteError(`site introuvable dans ${name}.`);
+    if (!(await graph.columns(name)).some((c) => c.name === 'StationMeteo')) throw new WriteError(`ajoute la colonne « StationMeteo » (une ligne de texte) à la liste ${name}.`);
+    await graph.updateItem(name, row.spId, { StationMeteo: stationToText(choix) });
+    row.choix = { ...choix };
+  }
+
   /* Déplacer des compteurs vers un autre site : PATCH ClientId seul, ligne par ligne (les relevés suivent par MeterId) */
   async function moveMeters(list, toSite, onProgress) {
     if (st.realRole !== 'admin' || st.previewRs) throw new WriteError('Réservé aux administrateurs.');
@@ -535,7 +547,7 @@ export function createStore(graph, email, writes = WRITES) {
   }
 
   return {
-    st, load, loadSite, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, confirmConso, upsertGeneralConsumption, checkProof,
+    st, saveStation, load, loadSite, boot, prefetch, refresh, canWrite, saveStock, adjustStock, deleteStock, saveTask, rsUpdate, raUpdate, deleteTask, createEntry, updateEntry, saveEntry, saveDevisTypes, savePlanning, canWriteGmao, gmaoPrepare, gmaoApply, saveGmaoTime, importEntries, fixLocalisations, importMeters, saveMeter, moveMeters, upsertReading, confirmConso, upsertGeneralConsumption, checkProof,
     get role() { return role(); },
     get rights() { return rights(); },
   };

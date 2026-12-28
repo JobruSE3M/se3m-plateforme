@@ -823,6 +823,38 @@ function consoUI(b){const o=LIVE.consoChoices(b),on=new Set(b.meters||[]);
  return`${batUI(b,o)}${chercheUI()}<label class="f">Énergie<select data-p="energy">${opt(o.energies,b.energy||'')}</select></label>${Q('Affichage','view',b.view||'courbe',[['courbe','Courbe 12 mois comparée à N-1'],['table','Tableau mois par mois']])}
  <div><div class="k">Compteurs (cocher pour afficher)</div>${compteursUI(o,new Set([...on].map(esc)))}</div>`}
 
+/* ---------- DJU Météo-France : station du site, valeurs gardées dans le rapport (R.dju) ---------- */
+let djuAsk='',djuList=null,djuErr='',djuBusy=false;
+const djuUsed=()=>R.pages.some(p=>p.blocks.some(b=>b.dju||(b.series||[]).some(s=>s.dju)));
+const djuHost=()=>!LIVE.snap&&LIVE.HOST&&LIVE.HOST.dju;
+/* mois à lire : absents ou incomplets, jamais ceux corrigés à la main */
+const djuManque=()=>LIVE.djuKeys(st.per).filter(k=>{const m=(R.dju.mois||{})[k];return!m||m.manque&&!m.main});
+const djuSig=()=>[R.dju.id,R.dju.base,...djuManque()].join('|');
+const enSaisie=()=>{const a=document.activeElement;return a&&(a.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))};
+function djuRedraw(n=0){if(n<600&&enSaisie())return void setTimeout(()=>djuRedraw(n+1),500);render()}
+async function djuAuto(){const H=djuHost();if(!H||!R||djuBusy||!djuUsed())return;
+ if(!R.dju){const s=H.site(LIVE.site);if(!s)return;R.dju={...s,mois:{}};LIVE.setOptions(R)}
+ const L=djuManque(),sig=djuSig();if(!L.length||sig===djuAsk)return;
+ djuAsk=sig;djuBusy=true;const D=R.dju;
+ try{const m=await H.mois(D,L[0],L[L.length-1]);djuErr='';
+  if(R.dju&&R.dju.id===D.id&&R.dju.base===D.base){R.dju.mois=R.dju.mois||{};L.forEach(k=>{if(m[k]&&!(R.dju.mois[k]||{}).main)R.dju.mois[k]=m[k]});djuAsk=djuSig()}}
+ catch(e){djuErr=e.name==='AbortError'||/fetch/i.test(e.message)?'Météo-France (data.gouv.fr) ne répond pas':e.message}
+ finally{djuBusy=false}
+ djuRedraw()}
+/* station ou base choisie : gardée dans le rapport, et pour le site si l'administrateur en a le droit */
+async function djuChoisir(c,garde){snap();const m=garde&&R.dju?Object.fromEntries(Object.entries(R.dju.mois||{}).filter(([,x])=>x.main)):{};R.dju={...c,mois:m};djuAsk='';render();
+ try{await djuHost().garder(LIVE.site,c);toast('Station mémorisée pour le site')}catch(e){toast('Station gardée dans ce rapport seulement : '+e.message)}}
+function djuUI(){if(!djuHost())return'';const D=R.dju,s=djuHost().site(LIVE.site),autre=D&&s&&(s.id!==D.id||s.base!==D.base);
+ const ligne=k=>{const m=(D.mois||{})[k]||{};return`<label class="f">${esc(LIVE.monthLbl(k))}${m.main?' · corrigé':m.manque?' · '+m.manque+' j manquants':''}<input type="number" step="0.1" min="0" data-djum="${k}" value="${m.v??''}" placeholder="—"></label>`};
+ return`<details data-dju${djuUsed()||D?' open':''}><summary>DJU (Météo-France)</summary>
+ <div class="hint" style="margin:6px 0">${D?`Station : <b>${esc(D.nom)}</b> · base ${D.base} °C`:'Aucune station choisie : tape le département du site.'}${djuBusy?'<br>Lecture en cours…':''}</div>${djuErr?`<div class="hint" style="color:var(--dng)">${esc(djuErr)}. Les dernières valeurs enregistrées sont gardées.</div>`:''}
+ ${autre?`<div class="card">Station du site : ${esc(s.nom)}, base ${s.base} °C.<button class="btn" data-act="djusite" style="margin-top:6px">Utiliser pour ce rapport</button></div>`:''}
+ <div class="row"><label class="f" style="flex:1">Département<input type="text" id="djuDep" maxlength="3" value="${esc(djuList?djuList.dep:D?D.dep:'')}" placeholder="ex. 75"></label><button class="btn" data-act="djudep" style="align-self:flex-end">Voir les stations</button></div>
+ ${djuList?`<label class="f">Station<select data-djust="1"><option value="">${djuList.l.length?'— choisir —':'Aucune station complète'}</option>${djuList.l.map(x=>`<option value="${esc(x.id)}"${D&&D.id===x.id?' selected':''}>${esc(x.nom)} (${x.alti} m)</option>`).join('')}</select></label>`:''}
+ ${D?`<label class="f">Base (°C)<input type="number" min="10" max="22" step="0.5" data-djubase="1" value="${D.base}"></label><button class="btn" data-act="djucalc">↻ Recalculer les DJU</button>
+ <details><summary>Corriger un mois à la main</summary><div class="hint">Vide = valeur Météo-France.</div>${LIVE.djuKeys(st.per).map(ligne).join('')}</details>`:''}</details>`}
+{const rep1=MENUS.report;MENUS.report=()=>rep1()+djuUI()}
+
 /* ---------- menus Données et Rapport ---------- */
 function formatsUI(){const f=(R.formats||{})[st.src]||{};return`<details><summary>Formats des colonnes (dans les tableaux)</summary>${LIVE.colsOf(st.src).map(c=>`<label class="f">${esc(c)}<select data-fmt="${esc(c)}">${[['','Automatique'],['num','Nombre'],['eur','Montant €'],['dur','Durée (heures)'],['pct','Pourcentage'],['date','Date jj/mm/aaaa'],['text','Texte']].map(([a,b])=>`<option value="${a}"${a===(f[c]||'')?' selected':''}>${b}</option>`).join('')}</select></label>`).join('')}</details>`}
 function levelsUI(){return`<details><summary>Niveaux d'une colonne</summary><div class="hint" style="margin:6px 0">Découpe « A, B, C » : le niveau 2 donne B.</div>${(R.levels||[]).map((l,i)=>l.src===st.src?`<div class="card row"><span style="flex:1">${esc(l.col)} (niv. ${l.n})</span><button class="btn ic" data-act="lvldel" data-i="${i}" aria-label="Retirer">✕</button></div>`:'').join('')}<div class="row" style="margin-top:6px"><select id="lvcol" style="flex:1">${LIVE.colsOf(st.src).map(c=>`<option${c==='Localisation'?' selected':''}>${esc(c)}</option>`).join('')}</select><input type="number" id="lvn" value="2" min="1" max="9" style="width:56px" aria-label="Niveau"><button class="btn" data-act="lvladd">Ajouter</button></div></details>`}
@@ -860,6 +892,9 @@ const PLUS={
  meternone:b=>{snap();b.meters=[];redo2()},
  consopage:b=>{snap();const L=page().blocks.filter(x=>x!==b&&x.src===CONSO),multi=multiE(b);L.forEach(x=>{const autre=multi&&(x.energy||'')!==(b.energy||'');if(!autre)x.meters=[...(b.meters||[])];else if((x.bat||'')!==(b.bat||''))x.meters=[];x.bat=b.bat;if(!multi)x.energy=b.energy});redo2(multi?'Bâtiment appliqué à toute la page, chaque bloc garde son énergie':L.length+' bloc'+(L.length>1?'s réglés':' réglé')+' comme celui-ci (pense aux titres)')},
  listeadd:(b,t)=>ajouterPages(t.dataset.n),
+ djudep:async()=>{const dep=$('#djuDep').value.trim();if(!dep)return toast('Tape le département');toast('Recherche des stations…');try{djuList={dep,l:await djuHost().stations(dep)};djuErr=''}catch(e){djuList=null;djuErr=/fetch|abort/i.test(e.name+e.message)?'Météo-France (data.gouv.fr) ne répond pas':e.message}render()},
+ djusite:()=>{snap();R.dju={...djuHost().site(LIVE.site),mois:{}};djuAsk='';render()},
+ djucalc:()=>{snap();R.dju.mois=Object.fromEntries(Object.entries(R.dju.mois||{}).filter(([,x])=>x.main));djuAsk='';render();toast('DJU relus chez Météo-France')},
  envoi:()=>goHost('#/data/gmao'),histo:()=>goHost('#/data/import'),
  logout:()=>{const x=LIVE.HOST&&window.parent.document.getElementById('logout');if(x)x.click();else toast('Déconnexion : depuis le menu du compte')},
  shrink:()=>shrinkImages(),
@@ -869,7 +904,7 @@ function moveCol(b,c,d){if(!b.cols.includes(c))return toast('Coche la colonne av
 {const act0=act;act=(a,t)=>{if(PLUS[a])return PLUS[a](cur(),t);return act0(a,t)}}
 {const mode0=setMode;setMode=m=>{st.hl=null;mode0(m)}}
 {const print0=printAll,html0=exportHTML;printAll=()=>{st.hl=null;print0()};exportHTML=()=>{st.hl=null;html0()}}
-{const render0=render;render=()=>{syncFiles();render0()}}
+{const render0=render;render=()=>{syncFiles();render0();djuAuto()}}
 {const coms0=loadComs;loadComs=()=>{syncFiles();return coms0()}}
 
 /* ---------- saisie des réglages ---------- */
@@ -888,6 +923,9 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,b=cur();if(!b
  if(!typingP)snap();else clearTimeout(typingP);typingP=setTimeout(()=>typingP=null,800);applyP(b,d.p,valueOf(t));dirty();repaint()});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,b=cur();
  if(d.liste){cocherListe(d.liste,t.checked);return}
+ if(d.djust){const x=djuList&&djuList.l.find(y=>y.id===t.value);if(x)djuChoisir({dep:djuList.dep,id:x.id,nom:x.nom,base:R.dju?R.dju.base:18});return}
+ if(d.djubase){const v=+t.value;if(!(v>=10&&v<=22)){render();return toast('Base entre 10 et 22 °C')}const{mois,...c}=R.dju;djuChoisir({...c,base:v},true);return}
+ if(d.djum){snap();const M=R.dju.mois=R.dju.mois||{};if(t.value==='')delete M[d.djum];else M[d.djum]={v:+t.value,main:true};djuAsk='';render();return}
  if(d.fmt!==undefined){snap();R.formats=R.formats||{};const f=R.formats[st.src]||(R.formats[st.src]={});if(t.value)f[d.fmt]=t.value;else delete f[d.fmt];render();return}
  if(d.ref){snap();if(t.checked){const n=new Date();R.refDate=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`}else delete R.refDate;syncFiles();loadComs().then(render);return}
  if(d.cum){snap();R.cumStart=+t.value;render();return}
@@ -959,7 +997,7 @@ async function boot(){
  const [sp,cfg]=await Promise.all([LIVE.status(),LIVE.loadCfg(),LIVE.load(),LIVE.configs().then(c=>CFGS=c)]);
  $('#spWho').textContent=sp.connected?`Connecté : ${sp.user} (${sp.role})`:'Non connecté';$('[data-pop=spPop] .dot').style.background=sp.connected?'':'var(--dng)';
  const applyLoc=()=>{if(LIVE.loc)R.pages.forEach(p=>p.blocks.forEach(b=>{if(b.src==='GS_Entries'||b.src==='GS_Gmao_Corr'||b.src==='GS_Gmao_Prev')b.where=(b.where||[]).concat('Localisation ~ '+LIVE.loc)}))};
- if(cfg&&Array.isArray(cfg.pages)&&cfg.pages.every(p=>Array.isArray(p.blocks)&&p.blocks.every(b=>'l' in b))){R=cfg;if(cfg.per&&PER[cfg.per])st.per=cfg.per;if(LIVE.isNew){[...R.pages,...Object.values(R.off||{}).flat().map(x=>x.page)].forEach(p=>p.blocks.forEach(b=>{b.id=uid()}));applyLoc();dirty()}}
+ if(cfg&&Array.isArray(cfg.pages)&&cfg.pages.every(p=>Array.isArray(p.blocks)&&p.blocks.every(b=>'l' in b))){R=cfg;if(cfg.per&&PER[cfg.per])st.per=cfg.per;if(LIVE.isNew){{const s=djuHost()&&djuHost().site(LIVE.site);if(s&&R.dju&&(s.id!==R.dju.id||s.base!==R.dju.base))R.dju={...s,mois:{}}}[...R.pages,...Object.values(R.off||{}).flat().map(x=>x.page)].forEach(p=>p.blocks.forEach(b=>{b.id=uid()}));applyLoc();dirty()}}
  else{if(LIVE.tpl==='RE'&&!cfg)seedRE();else seed();if(cfg&&!LIVE.isNew)toast('Ancienne config du studio : rapport repris du modèle SE3M. Enregistrer remplacera l\'ancienne.');
   applyLoc();
   if(LIVE.isNew)dirty()}

@@ -234,6 +234,8 @@
   /* DJU gardés dans le rapport (R.dju) : { id, nom, base, mois: { 'AAAA-MM': { v, manque, main } } } */
   const djuOf = (k) => { const m = opts.dju && opts.dju.mois && opts.dju.mois[k]; return m && m.v != null ? m : null; };
   const yearBack = (k) => `${+k.slice(0, 4) - 1}${k.slice(4)}`;
+  /* mois de DJU utiles au rapport : cumul et période, N et N-1 */
+  const djuKeys = (per) => { const n = [...monthsOf(per, 'cumul', []), ...(PER[per][3] ? monthsOf(per, '', []) : [])]; return [...new Set([...n, ...n.map(yearBack)])].sort(); };
   /* mois de la période, sans ceux à venir ; toutes les données : mois présents dans les lignes */
   function monthsOf(per, range, rows) {
     const [a, z] = rangeOf(per, range), keys = [];
@@ -559,5 +561,5 @@
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
     return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { srcName, energies: Object.entries(EN), needConso, consoEnergies, loadConso: loadSyno, conso, consoChoices, syno, synoSmall, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
+  window.LIVE = { snap: !!SNAP, djuKeys, monthLbl, srcName, energies: Object.entries(EN), needConso, consoEnergies, loadConso: loadSyno, conso, consoChoices, syno, synoSmall, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
 })();
