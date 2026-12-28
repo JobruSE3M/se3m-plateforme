@@ -1,0 +1,88 @@
+/* Tableaux du RE : mois / N / N-1 / évolution, et mois × compteurs (source Consommations). */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { consoRows } from '../src/core/conso-block.js';
+
+const src = readFileSync(new URL('../public/editor/live.js', import.meta.url), 'utf-8');
+const SITE = 'Site - 1';
+const meter = (id, name, o = {}) => ({ id, name, clientId: SITE, energyType: 'EAU FROIDE', unit: 'm³', isGeneral: false, linkedMeters: [], ...o });
+const now = new Date();
+const REF = `${now.getFullYear() - 1}-07-15`, Y = now.getFullYear() - 1; // période = juin, cumul = janvier à juin
+// index relevé le mois m = conso du mois précédent ajoutée ; vals = consos de janvier Y-1 à juin Y (18 mois)
+const readings = (id, vals) => { let t = 0; const at = (i) => { const d = new Date(Y - 1, i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }; return [{ meterId: id, period: at(0), indexValue: 0 }, ...vals.map((v, i) => { t += v; return { meterId: id, period: at(i + 1), indexValue: t }; })]; };
+const flat = (v, w = v) => Array.from({ length: 18 }, (_, i) => (i < 12 ? v : w));
+async function open(data) {
+  const window = { parent: { SE3M_HOST: { site: SITE, synoptic: { load: async () => {}, rows: (s) => consoRows(data, s) } } }, StudioAPI: async () => [], render() {} };
+  const document = { head: { insertAdjacentHTML() {} }, activeElement: null, addEventListener() {} };
+  new Function('window', 'location', 'document', 'addEventListener', src)(window, { search: '' }, document, () => {});
+  await window.LIVE.loadConso(); window.LIVE.setOptions({ refDate: REF });
+  return window.LIVE;
+}
+const base = () => ({ meters: [meter('g', 'Général', { isGeneral: true, isCalculated: false, linkedMeters: ['a', 'b'] }), meter('a', 'Eau – Cuisine'), meter('b', 'Eau – Cuisine')], readings: [...readings('g', flat(20, 25)), ...readings('a', flat(10)), ...readings('b', flat(7))], generalConsumptions: [] });
+const T = (o) => ({ id: 't', type: 'table', src: 'Consommations', energy: 'EAU FROIDE', range: 'cumul', cols: [], ...o });
+
+describe('mois / N / N-1 / évolution', () => {
+  it('une ligne par mois et le total', async () => {
+    const L = await open(base()), t = T({ vue: 'evo' }); L.fill(t, 'prev', []);
+    expect(t.outCols).toEqual(['Mois', 'N', 'N-1', 'Évolution']);
+    expect(t.rows).toHaveLength(6);
+    expect(t.rows[0]).toEqual(['janvier', '25', '20', '+25,00 %']);
+    expect(t.total).toEqual(['Total (m³)', '150', '120', '+25,00 %']);
+    expect(t.note).toBe('');
+  });
+  it('mois sans relevé : tiret, total partiel, évolution sur les mois communs', async () => {
+    const d = base(); d.readings = d.readings.filter((r) => !(r.meterId === 'g' && r.period === `${Y}-07-01`));
+    const L = await open(d), t = T({ vue: 'evo' }); L.fill(t, 'prev', []);
+    expect(t.rows[5]).toEqual(['juin', '—', '20', '—']);
+    expect(t.total).toEqual(['Total (m³)', '125 *', '120', '+25,00 %']);
+    expect(t.note).toContain('partiel');
+  });
+  it('pas de N-1 : tirets', async () => {
+    const d = base(); d.readings = d.readings.filter((r) => r.period >= `${Y}-01-01`);
+    const L = await open(d), t = T({ vue: 'evo' }); L.fill(t, 'prev', []);
+    expect(t.rows[0]).toEqual(['janvier', '25', '—', '—']);
+    expect(t.total).toEqual(['Total (m³)', '150', '—', '—']);
+  });
+});
+
+describe('mois × compteurs', () => {
+  it('rien de coché : tous les compteurs, même nom = deux colonnes, sans total entre compteurs', async () => {
+    const L = await open(base()), t = T({ vue: 'compteurs' }); L.fill(t, 'prev', []);
+    expect(t.outCols).toEqual(['Mois', 'Eau – Cuisine', 'Eau – Cuisine (2)', 'Général']);
+    expect(t.rows[0]).toEqual(['janvier', '10', '7', '25']);
+    expect(t.total).toEqual(['Total (m³)', '60', '42', '150']);
+  });
+  it('compteurs cochés : préfixe commun retiré des titres', async () => {
+    const L = await open(base()), t = T({ vue: 'compteurs', meters: ['a', 'b'] }); L.fill(t, 'prev', []);
+    expect(t.outCols.map((c) => t.heads[c] || c)).toEqual(['Mois', 'Cuisine', 'Cuisine (2)']);
+  });
+});
+
+describe('graphique et enregistrement', () => {
+  it('le cumul s’arrête au dernier mois relevé', async () => {
+    const d = base(); d.readings = d.readings.filter((r) => r.period < `${Y}-06-01`);
+    const L = await open(d), g = { id: 'g', type: 'chart', kind: 'bar', src: 'Consommations', energy: 'EAU FROIDE', range: 'cumul', xcol: 'Mois (mois)', series: [{ name: 'Cumul', agg: 'sum', col: 'Conso', cum: true, vide: true }] };
+    L.fill(g, 'prev', []);
+    expect(g.series[0].data).toEqual([25, 50, 75, 100, null, null]);
+  });
+  it('DJU : colonnes et séries depuis le rapport, mois absent = tiret', async () => {
+    const L = await open(base()), mois = { [`${Y}-01`]: { v: 401.6 }, [`${Y - 1}-01`]: { v: 380 }, [`${Y}-02`]: { v: 300, manque: 2 } };
+    L.setOptions({ refDate: REF, dju: { id: '1', nom: 'VILLE', base: 18, mois } });
+    const t = T({ vue: 'evo', dju: true }); L.fill(t, 'prev', []);
+    expect(t.outCols.slice(4)).toEqual(['DJU N', 'DJU N-1']);
+    expect([t.rows[0].slice(4), t.rows[1].slice(4)]).toEqual([['402', '380'], ['300 *', '—']]);
+    expect(t.total.slice(4)).toEqual(['702 *', '380 *']);
+    expect(t.note).toContain('DJU base 18 · Météo-France, station VILLE');
+    const g = { id: 'g', type: 'chart', kind: 'bar', src: 'Consommations', energy: 'EAU FROIDE', range: 'cumul', xcol: 'Mois (mois)', series: [{ name: 'N', agg: 'sum', col: 'Conso' }, { name: 'DJU N-1', dju: 'n1', type: 'line', axis: 1 }] };
+    L.fill(g, 'prev', []);
+    expect(g.series[1].data.slice(0, 2)).toEqual([380, null]);
+    L.setOptions({ refDate: REF }); const u = T({ vue: 'evo', dju: true }); L.fill(u, 'prev', []);
+    expect(u.outCols).toHaveLength(4);
+  });
+  it('rien de calculé dans le rapport enregistré', async () => {
+    const L = await open(base()), t = T({ vue: 'evo' }); L.fill(t, 'prev', []);
+    const s = L.strip({ pages: [{ blocks: [t] }] }).pages[0].blocks[0];
+    expect(s.vue).toBe('evo');
+    ['rows', 'outCols', 'total', 'heads', 'note'].forEach((k) => expect(k in s).toBe(false));
+  });
+});

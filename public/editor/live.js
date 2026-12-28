@@ -34,7 +34,7 @@
   const shortSite = String(site).replace(/\s*-\s*\d{3,6}\s*$/, '').trim();
   const code = (/(\d{3,6})\s*$/.exec(site) || [])[1] || '';
   const mEnd = (y, m) => new Date(y, m + 1, 0);
-  const PER = {}, opts = { formats: {}, cumStart: 0 };
+  const PER = {}, opts = { formats: {}, cumStart: 0, dju: null };
   let today = new Date();
   function computePer(ref) {
     today = ref;
@@ -50,6 +50,7 @@
   function setOptions(R) {
     opts.formats = (R && R.formats) || {};
     opts.cumStart = +((R && R.cumStart) || 0);
+    opts.dju = (R && R.dju) || null;
     computePer((R && R.refDate && pdate(R.refDate)) || new Date());
   }
   /* PER[k] = [libellé, nom, texte plage, début, fin] */
@@ -230,6 +231,70 @@
   const cumulate = (v) => { let t = 0; return v.map((x) => round2(t += x)); };
   const cmpRaw = (x, y) => (typeof x === 'number' && typeof y === 'number') || (isDate(x) && isDate(y)) ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'fr', { numeric: true });
 
+  /* DJU gardés dans le rapport (R.dju) : { id, nom, base, mois: { 'AAAA-MM': { v, manque, main } } } */
+  const djuOf = (k) => { const m = opts.dju && opts.dju.mois && opts.dju.mois[k]; return m && m.v != null ? m : null; };
+  const yearBack = (k) => `${+k.slice(0, 4) - 1}${k.slice(4)}`;
+  /* mois de la période, sans ceux à venir ; toutes les données : mois présents dans les lignes */
+  function monthsOf(per, range, rows) {
+    const [a, z] = rangeOf(per, range), keys = [];
+    if (!a) return [...groups(rows, 'Mois (mois)').keys()].filter((k) => k !== '∅').sort();
+    for (let d = new Date(a.getFullYear(), a.getMonth(), 1); d <= z && d <= today; d.setMonth(d.getMonth() + 1)) keys.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+    return keys;
+  }
+  /* Tableaux du RE. vue 'evo' : un mois par ligne, N, N-1, évolution (et DJU). vue 'compteurs' : une colonne par compteur,
+     jamais de total entre compteurs (un général compterait deux fois ses sous-compteurs). Mois sans relevé : tiret, jamais 0. */
+  function tableConso(b, per, pageFilters, mark) {
+    const evo = b.vue === 'evo', notes = [];
+    let rows, metersIn = [];
+    if (evo) rows = rowsFor(b, per, pageFilters);
+    else {
+      const e = consoEnergy(b), fl = FLUIDE[b.energy], ticked = new Set(b.meters || []);
+      const ids = new Set((DATA[CONSO] || []).filter((r) => r['Énergie'] === e && (!fl || r.fluide === fl) && (ticked.size ? ticked.has(r.id) : !b.bat || r['Bâtiment'] === b.bat)).map((r) => r.id));
+      rows = ids.size ? rowsFor({ ...b, meters: [...ids] }, per, pageFilters) : [];
+      metersIn = [...new Map(rows.map((r) => [r.id, r.Compteur]))];
+    }
+    const keys = monthsOf(per, b.range, rows), many = new Set(keys.map((k) => k.slice(0, 4))).size > 1;
+    const label = (k) => (many || b.df === 'm' ? monthLbl(k) : MOISL[+k.slice(5) - 1]);
+    const units = [...new Set(rows.map((r) => r['Unité']).filter(Boolean))], totalName = 'Total' + (units.length === 1 ? ` (${units[0]})` : '');
+    const byMonth = (list) => new Map([...groups(list, 'Mois (mois)')].map(([k, l]) => [k, agg(l, 'sum', 'Conso')]));
+    const val = (v, dec = 1) => (v == null ? '—' : fr(v, dec));
+    /* somme d'une colonne ; étoile si un mois manque */
+    const sum = (l, dec = 1, part = false) => { const ok = l.filter((v) => v != null); return ok.length ? fr(ok.reduce((t, v) => t + v, 0), dec) + (part || ok.length < l.length ? ' *' : '') : '—'; };
+    const pct = (n, p) => { if (n == null || !p) return '—'; const e = Math.round((n - p) / Math.abs(p) * 10000) / 100; return (e > 0 ? '+' : '') + e.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %'; };
+    b.heads = {};
+    if (evo) {
+      const old = rowsFor(b, per, pageFilters, -1), n = byMonth(rows), o = byMonth(old);
+      const N = keys.map((k) => n.get(k) ?? null), P = keys.map((k) => o.get(yearBack(k)) ?? null);
+      const both = keys.map((_, i) => i).filter((i) => N[i] != null && P[i] != null), add = (l) => both.reduce((t, i) => t + l[i], 0);
+      const miss = rows.length ? consoMissing(b, per) : 0, uneven = rows.length && old.length ? consoUneven(rows, old) : 0;
+      if (miss) notes.push(`* Total partiel : ${miss} compteur${miss > 1 ? 's' : ''} sans relevé`);
+      if (uneven) notes.push(`Comparaison partielle : ${uneven} compteur${uneven > 1 ? 's' : ''} sans relevé une des deux années`);
+      b.outCols = ['Mois', 'N', 'N-1', 'Évolution'];
+      b.rows = keys.map((k, i) => [label(k), val(N[i]), val(P[i]), pct(N[i], P[i])]);
+      b.total = [totalName, sum(N, 1, !!miss), sum(P), both.length ? pct(add(N), add(P)) : '—'];
+      if (b.dju && opts.dju && opts.dju.id) {
+        const cols = [keys.map(djuOf), keys.map((k) => djuOf(yearBack(k)))];
+        b.outCols.push('DJU N', 'DJU N-1');
+        b.rows.forEach((r, i) => cols.forEach((c) => r.push(c[i] ? fr(c[i].v, 0) + (c[i].manque ? ' *' : '') : '—')));
+        cols.forEach((c) => b.total.push(sum(c.map((m) => (m ? m.v : null)), 0, c.some((m) => m && m.manque))));
+        const days = cols.flat().reduce((t, m) => t + ((m && m.manque) || 0), 0), hand = cols.flat().some((m) => m && m.main);
+        notes.push(`DJU base ${opts.dju.base || 18} · Météo-France, station ${opts.dju.nom}` + (days ? ` (* ${days} jour${days > 1 ? 's' : ''} manquant${days > 1 ? 's' : ''})` : '') + (hand ? ', valeurs corrigées à la main' : ''));
+      }
+    } else {
+      const used = new Map(), col = metersIn.map(([, name]) => { const n = (used.get(name) || 0) + 1; used.set(name, n); return n > 1 ? `${name} (${n})` : name; });
+      let parts = col.map((c) => c.split(' – '));
+      while (parts.length > 1 && parts.every((p) => p.length > 1 && p[0] === parts[0][0])) parts = parts.map((p) => p.slice(1));
+      col.forEach((c, i) => { b.heads[c] = parts[i].join(' – '); });
+      const data = metersIn.map(([id]) => { const m = byMonth(rows.filter((r) => r.id === id)); return keys.map((k) => m.get(k) ?? null); });
+      b.outCols = ['Mois', ...col];
+      b.rows = keys.map((k, i) => [label(k), ...data.map((d) => val(d[i]))]);
+      b.total = [totalName, ...data.map((d) => sum(d))];
+      if (data.some((d) => d.includes(null) && d.some((v) => v != null))) notes.push('* total partiel : au moins un mois sans relevé');
+    }
+    b.note = notes.join(' · ');
+    if (mark) { const hit = new Set(rows.filter(mark).map((r) => get(r, 'Mois (mois)'))); b.marks = keys.map((k) => hit.has(k)); } else delete b.marks;
+  }
+
   function table(b, rows, mark) {
     const cols = b.cols && b.cols.length ? b.cols : (b.cols = colsOf(b.src));
     const formats = opts.formats[b.src] || {}, cell = (c, v) => (c === 'Nombre' ? String(v) : fmtCell(v, formats[c], b));
@@ -264,7 +329,8 @@
     if (SRC[b.src].calc) needConso();
     const rows = rowsFor(b, per, pageFilters);
     const mark = sel && sel.src === b.src && sel.from !== b.id ? sel.pred : null;
-    if (b.type === 'table') table(b, rows, mark);
+    if (b.type === 'table' && b.vue && b.src === CONSO) tableConso(b, per, pageFilters, mark);
+    else if (b.type === 'table') table(b, rows, mark);
     else if (b.type === 'chart' && b.kind === 'gauge') {
       b.gval = round2(agg(mark ? rows.filter(mark) : rows, b.agg || 'sum', b.val));
     } else if (b.type === 'chart' && b.kind === 'pie') {
@@ -282,6 +348,7 @@
       const g0 = groups(rows, xc);
       if (!byMonth) { keys = [...g0.keys()]; const s0 = series[0]; keys.sort(b.sort === 'alpha' ? (x, y) => x.localeCompare(y, 'fr') : (x, y) => agg(g0.get(y), s0.agg, s0.col) - agg(g0.get(x), s0.agg, s0.col)); }
       series.forEach((s) => {
+        if (s.dju) { s.data = keys.map((k) => { const m = byMonth && djuOf(s.dju === 'n1' ? yearBack(k) : k); return m ? m.v : null; }); delete s.hl; return; }
         const shift = s.n1 ? -1 : -(+s.cmp || 0);
         let base = rows;
         if (shift) base = rowsFor(b, per, pageFilters, shift);
@@ -289,7 +356,9 @@
           let g = groups(list, xc);
           if (shift && byMonth) g = new Map([...g].map(([k, v]) => { const [y, m] = k.split('-'); return [`${+y - shift}-${m}`, v]; }));
           const v = keys.map((k) => round2(agg(g.get(k) || [], s.agg, s.col)));
-          return s.cum ? cumulate(v) : v;
+          /* pages du RE (s.vide) : un mois sans relevé reste vide, le cumul s'arrête au dernier mois relevé */
+          const last = s.vide ? keys.reduce((l, k, i) => (g.has(k) ? i : l), -1) : keys.length;
+          return s.cum ? cumulate(v).map((x, i) => (i <= last ? x : null)) : s.vide ? v.map((x, i) => (g.has(keys[i]) ? x : null)) : v;
         };
         s.data = values(base);
         if (mark) s.hl = values(base.filter(mark)); else delete s.hl;
@@ -336,7 +405,7 @@
     const c = JSON.parse(JSON.stringify(R));
     // pages masquées (listes décochées) : gardées avec le rapport, nettoyées comme les autres
     const off = Object.values(c.off || {}).flat().map((x) => x.page);
-    [...c.pages, ...off].forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; delete b.note; delete b.evo; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
+    [...c.pages, ...off].forEach((p) => p.blocks.forEach((b) => { if (b.type === 'com') { delete b.html; delete b.ok; } if (b.mode === 'manual' || !b.src || !SRC[b.src]) return; delete b.rows; delete b.outCols; delete b.marks; if (b.type === 'table') { delete b.total; delete b.heads; delete b.note; } delete b.data; delete b.hl; delete b.x; delete b.keys; delete b.gval; delete b.selected; if (b.type === 'kpi') { delete b.value; delete b.note; delete b.evo; if (b.cmp) delete b.sub; } (b.series || []).forEach((s) => { delete s.data; delete s.hl; }); }));
     return c;
   }
 
