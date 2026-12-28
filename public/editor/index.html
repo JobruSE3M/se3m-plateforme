@@ -241,7 +241,7 @@ addEventListener('DOMContentLoaded',()=>{ap();document.getElementById('inspT').o
 </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
-<script src="../studio/vendor/echarts.min.js"></script><script src="../studio/config.js"></script><script src="../studio/webapi.js"></script><script src="live.js"></script>
+<script src="../studio/vendor/echarts.min.js"></script><script src="../studio/config.js"></script><script src="../studio/webapi.js"></script><script src="live.js"></script><script src="re.js"></script>
 <script>
 {
 const CAT12=["Plomberie","Climatisation chauffage","Electricité","Porte / Fenêtre / Store","Travaux - 300 h","Contrôle d'accès - Intrusion","Travaux","Evènementiel","Gestion de site","Courants faibles","Manutention","Appel d'astreinte"];
@@ -387,9 +387,12 @@ function planHTML(){const PLAN=LIVE.plan(st.per);const L=Object.fromEntries(PLAN
  return legendHTML(PLAN.leg)+`<div class="plt-t">${esc(PLAN.title)}</div><table class="plt"><colgroup><col style="width:17%">${'<col>'.repeat(PLAN.n)}</colgroup><tr><th>Employé</th>${Array.from({length:PLAN.n},(_,i)=>`<th>${days[new Date(PLAN.y,PLAN.m,i+1).getDay()]}<br>${i+1}</th>`).join('')}</tr>${PLAN.rows.map(r=>{const[n,c]=r.split('|');return`<tr><td class="nm">${esc(n)}</td>${c.split(',').map(v=>v?`<td style="background:${L[v][2]};color:${L[v][3]}">${v}</td>`:'<td></td>').join('')}</tr>`}).join('')}</table>`}
 function sstHTML(){const SST=LIVE.sst(st.per);const L=Object.fromEntries(SST.leg.map(x=>[x[0],x]));
  return legendHTML(SST.leg,1)+`<div class="plt-t">${esc(SST.title)}</div><table class="plt"><colgroup><col style="width:14%">${'<col>'.repeat(SST.nW)}</colgroup><tr><th rowspan="2">Sous-traitant</th>${SST.months.map(([m,n])=>`<th colspan="${n}">${m}</th>`).join('')}</tr><tr>${Array.from({length:SST.nW},(_,i)=>`<th class="wk">S${i+1}</th>`).join('')}</tr>${SST.rows.map(r=>{const[n,c]=r.split('|');const m={};c.split(',').forEach(x=>{const[i,v]=x.split(':');m[i]=v});return`<tr><td class="nm">${esc(n)}</td>${Array.from({length:SST.nW},(_,i)=>m[i]?`<td style="background:${L[m[i]][2]};color:${L[m[i]][3]}">${m[i]}</td>`:'<td></td>').join('')}</tr>`}).join('')}</table>`}
+/* images des pages du RE : clé « re:… », ou logo client déjà mis ailleurs dans le rapport */
+function reImg(b){if(b.img)return SE3M_RE.img[b.img]||b.img;if(b.title!=='Logo client')return'';const x=R.pages.flatMap(p=>p.blocks).find(y=>y.type==='image'&&y.title==='Logo client'&&y.img);return x?x.img:''}
 function blockHTML(b){const ed=st.mode!=='preview';let inner='';if(b.src&&b.mode!=='manual')fillBlock(b);
  const tt=b.title?`<div class="bt">${esc(tok(b.title))}</div>`:'';
  if(b.type==='text')inner=`<div class="tx" style="font-size:${(b.size||14)/12.8}cqw;text-align:${b.align||'left'};line-height:${b.lh||1.35};font-weight:${b.head?700:400};color:${b.color||'inherit'}">${tok(b.html)}</div>`;
+ else if(b.type==='image'&&b.re){const u=reImg(b);inner=u?`<div class="pic re"><img src="${esc(u)}" alt=""></div>`:ed?`<div class="pic"><span>${esc(b.title||'Image')}<br><small>Ctrl+V ou glisser une image</small></span></div>`:''}
  else if(b.type==='image')inner=`<div class="pic">${b.img?`<img src="${b.img}" alt="">`:`<span>${esc(b.title||'Image')}<br><small>Ctrl+V ou glisser une image</small></span>`}</div>`;
  else if(b.type==='kpi')inner=kpiHTML(b);
  else if(b.type==='table')inner=tt+tableHTML(b);
@@ -428,16 +431,17 @@ const TPLK='studio-tpl-perso-v1';
 const tplName=t=>String(t||'Page').replace(new RegExp('\\s*[-–]\\s*'+PER[st.per][1]+'$','i'),'').replace(/^\d+(\.\d+)*\.?\s+/,'').trim()||'Page';
 const tplBase=()=>{const T={pages:clone(SEED)};SPEC(T);return T.pages.map(p=>({n:tplName(tok(p.title)),src:'Modèle SE3M',page:p}))};
 const tplPerso=()=>{try{return JSON.parse(localStorage.getItem(TPLK))||[]}catch(e){return[]}};
-const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),{n:'Bilan énergétique : élec, eau, chaud / froid',src:'Modèle SE3M',page:pageBilan3()},{n:'Bilan énergétique : élec, eau, chaud et froid séparés',src:'Modèle SE3M',page:pageBilan3(true)},...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
+const tplAll=()=>[...tplPerso().map((t,k)=>Object.assign({perso:k},t)),...tplBase(),...SE3M_RE.modeles(),{n:'Bilan énergétique : élec, eau, chaud / froid',src:'Modèle SE3M',page:pageBilan3()},{n:'Bilan énergétique : élec, eau, chaud et froid séparés',src:'Modèle SE3M',page:pageBilan3(true)},...LIVE.energies.flatMap(e=>[{n:e[1]+' : bilan N / N-1',src:'Modèle SE3M',page:pageBilan(e)},{n:e[1]+' : conso',src:'Modèle SE3M',page:pageConso(e)}])];
 /* catégories du menu Modèles : [catégorie, sous-catégorie, noms concernés] ; la première ligne qui correspond gagne */
-const TPLCAT=[['Consommations','Bilans N / N-1',/bilan/i],['Consommations','Par mois et par compteur',/ : conso$/i],
+const TPLCAT=[['Rapport énergétique','Début et bilan',/^RE : |^Bilan énergétique/],...[['Électricité','Électricité'],['Eau froide','Eau froide'],['Chaud / froid','Chaud \\/ froid'],['Chaud','Chaud'],['Froid','Froid']].map(([n,r])=>['Rapport énergétique',n,new RegExp('^RE '+r+' : ')]),
+ ['Consommations','Bilans N / N-1',/bilan/i],['Consommations','Par mois et par compteur',/ : conso$/i],
  ['Devis','Validés',/devis validés/i],['Devis','En attente',/devis en attente/i],['Devis','Tous',/devis/i],
  ['Sous-traitance','Interventions',/interventions de sous-traitance/i],['Sous-traitance','Planning',/sous-traitance/i],
  ['Préventif','Suivi mensuel',/préventif/i],
  ['DI (correctif)','Suivi mensuel',/suivi mensuel/i],['DI (correctif)','Suivi annuel',/suivi annuel/i],['DI (correctif)','Non clôturées',/non clôturées/i],
  ['Événements','Faits marquants',/faits marquants/i],['Événements','Astreinte',/astreinte/i],
  ['Présentation','Site et équipe',/préambule|organisation|planning de présence/i],['Présentation','Début du rapport',/./]];
-const TPLORD=['Mes modèles','Présentation','Événements','Devis','DI (correctif)','Préventif','Sous-traitance','Consommations'];
+const TPLORD=['Mes modèles','Rapport énergétique','Présentation','Événements','Devis','DI (correctif)','Préventif','Sous-traitance','Consommations'];
 const tplCat=t=>t.perso!==undefined?['Mes modèles','']:TPLCAT.find(c=>c[2].test(t.n)).slice(0,2);
 const tplOuvert=new Set(['Mes modèles']);
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.tplcat;if(k)tplOuvert[e.target.open?'add':'delete'](k)},true);
@@ -786,6 +790,7 @@ function pageBilan3(sep){const v={agg:'sum',col:'Conso'};
    {type:'chart',kind:'bar',src:CONSO,energy:e,range:'cumul',xcol:'Unité',wide:true,l:l+kw+4,t:t+40,w:cw,h:268,title:nom+' : évolution de la consommation',series:[{name:'Année n-1',cmp:'1',...v,color:teinte(c,.5)},{name:'Année n',...v,color:c}]}]};
  return{title:'Bilan énergétique',blocks:[{...H('Bilan énergétique ({{cumul}})',20,2,1240,44),align:'center',size:26},
   ...zone('ELECTRICITE','Bilan consommation électricité','Électricité',20,50,616,200,412),...zone('EAU FROIDE','Bilan consommation en eau','Eau froide',644,50,616,200,412),
+  {type:'image',re:true,title:'Logo client',l:20,t:3,w:130,h:43},{type:'image',re:true,title:'Logo SE3M',l:1120,t:3,w:140,h:43,img:'re:logo'},
   ...(sep?[...zone('CHAUD','Bilan consommation chaud','Chaud',20,384,616,200,412),...zone('FROID','Bilan consommation froid','Froid',644,384,616,200,412)]
    :[...zone('CHALEUR/FROID','Bilan consommation chaud / froid','Chaud / froid',20,384,1240,200,616),COM(844,424,416,268)])]}}
 function modelesOf(n){if(n===CONSO)return LIVE.consoEnergies(st.per).map(pageConso);
@@ -927,6 +932,7 @@ async function exportHTML(){
   inline('../studio/config.js',await grab('../studio/config.js'));
   inline('../studio/webapi.js',WEBAPI_STUB);
   inline('live.js',await grab('live.js'));
+  inline('re.js',await grab('re.js'));
   const payload=JSON.stringify(json).replace(/<\//g,'<\\/');
   h=h.replace('<head>',()=>'<head><script>window.SE3M_PRESENT=true;window.SE3M_SNAPSHOT_TXT='+payload+';<\/script>');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));a.download=LIVE.cfgName+' – '+PER[st.per][1]+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Présentation HTML téléchargée');
@@ -993,7 +999,7 @@ body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),
 .cpts{max-height:340px;overflow:auto}.cpts [hidden]{display:none!important}
 .quit{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(10,14,18,.55)}.quitb{max-width:440px;background:light-dark(#fff,#1e262e);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:14px}.quitb b{font-size:15px}.quitb p{margin:8px 0 14px}.quitb .row{flex-wrap:wrap;gap:8px}
 .tcat{flex:none;padding-top:0;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;overflow:hidden}.tcat>summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer;list-style:none}.tcat>summary::-webkit-details-marker{display:none}.tcat>summary::before{content:'▸';flex:none;color:var(--mut)}.tcat[open]>summary::before{content:'▾'}.tcat>summary span{flex:1;min-width:0}.tcat>summary small{color:var(--mut);font-weight:400}.tcat>.tplg{padding:0 6px 6px}.tcat.sub{margin:0 6px 6px;background:var(--chip)}.tcat.sub>summary{font-weight:600;font-size:12.5px}
-.tb.re th{white-space:normal;vertical-align:bottom;text-align:right}.tb.re td{text-align:right;font-variant-numeric:tabular-nums}.tb.re th:first-child,.tb.re td:first-child{text-align:left}.tb.re tfoot td{font-weight:700;border-top:2px solid #6b7480;background:#fff}.tb.re.sm{font-size:.72cqw}.tb.re.sm th,.tb.re.sm td{padding:.22cqw .28cqw}.tb.re.xs{font-size:.62cqw}.tb.re.xs th,.tb.re.xs td{padding:.2cqw .18cqw}
+.pic.re{border:0}.tb.re th{white-space:normal;vertical-align:bottom;text-align:right}.tb.re td{text-align:right;font-variant-numeric:tabular-nums}.tb.re th:first-child,.tb.re td:first-child{text-align:left}.tb.re tfoot td{font-weight:700;border-top:2px solid #6b7480;background:#fff}.tb.re.sm{font-size:.72cqw}.tb.re.sm th,.tb.re.sm td{padding:.22cqw .28cqw}.tb.re.xs{font-size:.62cqw}.tb.re.xs th,.tb.re.xs td{padding:.2cqw .18cqw}
 </style>
 
 </body>
