@@ -56,7 +56,7 @@ export function num(v) {
 /* Chaud ou Froid proposé d'après le nom d'un compteur CHALEUR/FROID ; '' si rien ou si les deux y sont */
 export function guessFluide(name) {
   const n = hn(name);
-  const c = /\bchaud|\bchauffage|\bcpcu\b|\bcalories?\b|\bradiateur/.test(n), f = /\bfroid|\bglacee?\b|\bclim\b|\bclimatisation|\bfrigo|\brafraichissement/.test(n);
+  const c = /\bchaud|\bchauffa(ge|nt)|\bcpcu\b|\bcalories?\b|\bradiateur/.test(n), f = /\bfroid|\bglacee?\b|\bclim\b|\bclimatisation|\bfrigo|\brafraichissement/.test(n);
   return c === f ? '' : c ? 'Chaud' : 'Froid';
 }
 /* Énergie et unité devinées (le nom prime sur la colonne Energie, qui prime sur la section) */

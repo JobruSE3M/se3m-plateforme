@@ -2,6 +2,7 @@
 /* Consommations : voir un seul compteur ; Chaud et Froid séparés dès que tout est précisé. */
 import { describe, it, expect } from 'vitest';
 import { conso } from '../src/views/conso.js';
+import { guessFluide } from '../src/core/meter-import.js';
 
 let n = 0;
 const m = (id, energyType, o = {}) => ({ id, name: 'Compteur ' + id, clientId: 'S', energyType, unit: 'MWh', isGeneral: false, linkedMeters: [], fluide: '', ...o });
@@ -43,6 +44,7 @@ describe('un seul compteur', () => {
 
 describe('chaud et froid', () => {
   const CF = 'CHALEUR/FROID', r = () => [...idx('a', 4), ...idx('b', 3)];
+  it('plancher chauffant : proposé en Chaud', () => { expect(guessFluide('Compteur plancher chauffant bât. B (MWh)')).toBe('Chaud'); });
   it('rien de précisé : un seul onglet, avec le bouton à utiliser', async () => {
     const p = await page([m('a', CF), m('b', CF)], r());
     expect(p.tabs()).toEqual(['Chaud / froid']);
