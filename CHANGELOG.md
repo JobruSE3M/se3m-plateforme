@@ -75,6 +75,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-28 : DJU Météo-France automatiques (menu Rapport) : station, base, corrections à la main ; station gardée par site dans GS_Clients.StationMeteo (97d93d1).
 - 2026-12-28 : export « HTML autonome » réparé : le fichier s’ouvrait sans son moteur depuis le 17/12 (a3edfbd).
 - 2026-12-28 : export « HTML autonome » : commentaires, plannings et nom du site présents à la réouverture, mois figé à la date d’export ; plannings des autres sites et réglages internes retirés du fichier ; cases « Commentaire » vides et bouton « Valider » masqués (PDF aussi). Exemples de la maquette retirés de l’éditeur.
+- 2026-12-28 : un général sans aucun relevé vaut la somme de ses sous-compteurs partout (il vidait le total) ; alerte quand les blocs d’une page n’ont pas le même bâtiment ou les mêmes compteurs ; évolution « — » quand les compteurs relevés ne sont pas les mêmes (276983d).
 
 ## Gestion de site : Stock
 - 2026-12-11 : stock par site (GS_Stock), entrée et sortie rapides, 28 catégories + « Autre : précision », alerte sur l'accueil sous le seuil (62b22f4).
