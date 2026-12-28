@@ -637,7 +637,7 @@ function clickChart(b,p){if(st.mode!=='preview'||!b.src||b.kind==='gauge')return
  if(b.kind==='pie'){col=b.cat||LIVE.colsOf(b.src)[0];keys=[p.name];
   if(p.name==='Autres'&&b.topN)keys=b.data.slice().sort((a,c)=>c[1]-a[1]).slice(b.topN).map(x=>x[0])}
  else{const x=b.xcol||LIVE.colsOf(b.src)[0],k=(b.keys||[])[p.dataIndex];if(k==null)return;col=/^\d{4}-\d{2}$/.test(k)&&!/\(mois\)$/.test(x)?x+' (mois)':x;keys=[k]}
- const h=hlOn();st.hl=h&&h.from===b.id&&h.keys.join('|')===keys.join('|')?null:{page:st.page,from:b.id,src:b.src,col,keys,label:p.name};render()}
+ const h=hlOn();st.hl=h&&h.from===b.id&&h.keys.join('|')===keys.join('|')?null:{page:st.page,from:b.id,src:b.src,col,keys,label:p.name,nom:b.kind==='pie'?pieNames(b,b.data).get(p.name):p.name};render()}
 function wireChart(b,c){if(!c||!c.on)return;c.on('click',p=>clickChart(b,p));const z=c.getZr&&c.getZr();if(z)z.on('click',e=>{if(!e.target)clearHl()})}
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&hlOn()){e.stopImmediatePropagation();clearHl()}},true);
 window.addEventListener('beforeprint',()=>{clearHl()});
@@ -645,6 +645,13 @@ $('#page').addEventListener('click',e=>{if(st.mode==='preview'&&e.target.isConne
 
 /* ---------- graphiques ---------- */
 const dim=(v,o=.25)=>({value:v,itemStyle:{opacity:o}});
+/* libellés des parts d'un camembert : celui choisi dans les réglages (b.colNames), sinon le nom lu ; répartition du RE (b.sous) :
+   sans le préfixe commun (« Eau – »). Le nom lu reste la clé des parts : couleurs et sélection au clic ne changent pas */
+function pieNames(b,data){let P=data.filter(([k])=>k!=='Autres').map(([k])=>[k,b.sous?String(k).split(' – '):[k]]);while(P.length>1&&P.every(([,p])=>p.length>1&&p[0]===P[0][1][0]))P=P.map(([k,p])=>[k,p.slice(1)]);
+ const nm=b.colNames||{};return new Map([...P.map(([k,p])=>[k,nm[k]||p.join(' – ')]),['Autres',nm.Autres||'Autres']])}
+function pieLabels(b){const d=(b.data||[]).slice().sort((a,c)=>c[1]-a[1]),L=(b.topN&&d.length>b.topN?[...d.slice(0,b.topN),['Autres']]:d).map(x=>x[0]);if(!L.length)return'';
+ const N=pieNames(b,b.data),D=pieNames({...b,colNames:null},b.data);
+ return`<details${L.length<=12?' open':''}><summary>Libellés des parts</summary>${L.map(k=>`<input type="text" data-name="${esc(k)}" data-def="${esc(D.get(k)||k)}" aria-label="Libellé de ${esc(k)}" title="${esc(k)}" placeholder="${esc(D.get(k)||k)}" value="${esc(N.get(k)||k)}" style="width:100%;margin:3px 0">`).join('')}<div class="hint">Vide = nom d'origine.</div></details>`}
 function chartOpt(b){
  if(b.series&&b.series.some(s=>s.dju)){const S=b.series.filter(s=>!s.dju||(s.data||[]).some(v=>v!=null));b={...b,series:S,...(S.some(s=>s.axis)?{}:{y2title:undefined})}}
 const fs=fsOf(b),h=hlOn(),source=h&&h.from===b.id;
@@ -652,8 +659,9 @@ const fs=fsOf(b),h=hlOn(),source=h&&h.from===b.id;
   return{animation:false,series:[{type:'gauge',min:b.min??0,max:b.max??100,progress:{show:true,width:fs*1.3,itemStyle:{color:col}},axisLine:{lineStyle:{width:fs*1.3}},axisLabel:{fontSize:fs*.7,distance:fs*1.6},axisTick:{show:false},splitLine:{show:false},pointer:{show:false},detail:{fontSize:fs*1.8,offsetCenter:[0,'10%'],color:col,formatter:v=>fmtFr(v)+(b.unit?' '+b.unit:'')},data:[{value:b.gval}]}]}}
  if(b.kind==='pie'){const data=b.hl?b.data.map(([k])=>[k,b.hl[k]]).filter(x=>x[1]):b.data;
   const o=chartOptBase({...b,data});if(source)o.series[0].data=o.series[0].data.map(d=>h.keys.includes(d.name)||d.name==='Autres'&&h.label==='Autres'?d:{...d,itemStyle:{opacity:.3}});
-  /* répartition du RE : préfixe commun (« Eau – ») retiré des étiquettes, les noms des tranches ne changent pas */
-  if(b.sous&&data.length>1){let P=data.filter(([k])=>k!=='Autres').map(([k])=>[k,k.split(' – ')]);while(P.length>1&&P.every(([,p])=>p.length>1&&p[0]===P[0][1][0]))P=P.map(([k,p])=>[k,p.slice(1)]);const N=new Map(P.map(([k,p])=>[k,p.join(' – ')])),L=o.series[0].label,f0=L.formatter;o.series[0].label={...L,formatter:p=>f0.replace(/\{([bcd])\}/g,(_,k)=>k==='b'?N.get(p.name)||p.name:k==='c'?fmtFr(+p.value):p.percent)}}
+  const N=pieNames(b,b.data),vu=n=>N.get(n)||n;
+  if(b.sous||[...N].some(([k,n])=>k!==n)){const L=o.series[0].label,f0=L.formatter;o.series[0].label={...L,formatter:p=>f0.replace(/\{([bcd])\}/g,(_,k)=>k==='b'?vu(p.name):k==='c'?fmtFr(+p.value):p.percent)};
+   o.legend.formatter=vu;o.tooltip.formatter=p=>`${esc(vu(p.name))} : ${fmtFr(+p.value)} (${p.percent} %)`}
   return o}
  const o=chartOptBase(b),out=[];
  b.series.forEach((s,i)=>{const e=o.series[i],type=s.type||b.stype||'bar';e.type=type==='area'?'line':type;e.smooth=!!b.smooth;if(type==='area')e.areaStyle={opacity:.25};
@@ -680,7 +688,7 @@ const fs=fsOf(b),h=hlOn(),source=h&&h.from===b.id;
 function evoColor(b){const m=b.evoCol||(b.src===CONSO?'bad':'none');return b.evo&&m!=='none'?((b.evo>0)===(m==='bad')?'#c0101e':'#15803d'):null}
 function kpiHTML(b){const v=numOf(b.value),c=LIVE.ruleColor(b.rules,v)||evoColor(b)||(b.rule&&v<b.rule?'#c0101e':b.color||'#1c2430');
  const z=b.vs?'font-size:.85cqw;':'',note=b.vs?String(b.note||'').replace(/^(Total partiel|Comparaison partielle) : (.*?)( une des deux années)?$/,'Partiel : $2'):b.note;
- return`<div class="kl" style="${z}">${esc(tok(b.title))}</div><div class="big" style="color:${c}${b.vs?`;font-size:${b.vs/12.8}cqw`:''}">${esc(b.value)}</div>${b.sub?`<div class="kl" style="${z}">${esc(b.sub)}</div>`:''}${note?`<div class="kl" title="${esc(b.note)}" style="${z}color:#b45309">${esc(note)}</div>`:''}${b.selected&&st.hl?`<div class="kl">▸ Sélection : ${esc(st.hl.label)}</div>`:''}`}
+ return`<div class="kl" style="${z}">${esc(tok(b.title))}</div><div class="big" style="color:${c}${b.vs?`;font-size:${b.vs/12.8}cqw`:''}">${esc(b.value)}</div>${b.sub?`<div class="kl" style="${z}">${esc(b.sub)}</div>`:''}${note?`<div class="kl" title="${esc(b.note)}" style="${z}color:#b45309">${esc(note)}</div>`:''}${b.selected&&st.hl?`<div class="kl">▸ Sélection : ${esc(st.hl.nom||st.hl.label)}</div>`:''}`}
 function manualHTML(b){const ed=st.mode==='build',head=b.header!==false;
  return`<div class="tw"><table class="tb man">${b.cells.map((r,i)=>`<tr>${r.map((v,j)=>{const tag=head&&!i?'th':'td';return`<${tag} data-cell="${i},${j}"${ed?' contenteditable="true"':''}>${esc(tok(v))}</${tag}>`}).join('')}</tr>`).join('')}</table></div>`}
 function tableHTML(b){if(b.mode==='manual')return manualHTML(b);
@@ -701,7 +709,7 @@ function seriesCard(b,s,i){const p='series.'+i+'.';return`<div class="card" styl
  ${P('Couleur',p+'color',s.color||(i?'#f59e0b':(b.color||'#2e6fe8')),'color')}${Q('Comparer à',p+'cmp',s.n1?'1':s.cmp||'',[['','Aucune (période affichée)'],['1','Année N-1'],['2','Année N-2']])}${K('Cumuler',p+'cum',s.cum)}
  ${b.series.length>1?`<button class="btn" style="color:var(--dng)" data-act="sdel" data-i="${i}">Retirer la série</button>`:''}</div>`}
 function chartData(b){let h=F('Titre','title',b.title)+Q('Source de ce bloc','src',b.src,SRCS)+Q('Type de graphique','kind',b.kind,[['bar','Courbes / barres / aires / points'],['pie','Camembert / donut'],['gauge','Jauge']]);
- if(b.kind==='pie')h+=Q('Catégorie','cat',b.cat,colOpts(b,b.cat))+Q('Valeur (vide = nombre de lignes)','val',b.val||'',[['','— nombre de lignes —'],...NUMC(b)])+Q('Agrégat','agg',b.agg||'sum',AGGS)+P('Top N (reste = « Autres »)','topN',b.topN,'number','min="1"');
+ if(b.kind==='pie')h+=Q('Catégorie','cat',b.cat,colOpts(b,b.cat))+Q('Valeur (vide = nombre de lignes)','val',b.val||'',[['','— nombre de lignes —'],...NUMC(b)])+Q('Agrégat','agg',b.agg||'sum',AGGS)+P('Top N (reste = « Autres »)','topN',b.topN,'number','min="1"')+pieLabels(b);
  else if(b.kind==='gauge')h+=Q('Valeur (vide = nombre de lignes)','val',b.val||'',[['','— nombre de lignes —'],...NUMC(b)])+Q('Agrégat','agg',b.agg||'sum',AGGS)+`<div class="row">${P('Min','min',b.min??0,'number')}${P('Max','max',b.max??100,'number')}</div>`+P('Unité','unit',b.unit);
  else h+=Q('Axe X','xcol',b.xcol,colOpts(b,b.xcol))+Q('Regroupement dates','gran',b.gran||'',[['','Aucun'],['m','Mois']])+`<div><div class="k">Séries (superposables)</div>${b.series.map((s,i)=>seriesCard(b,s,i)).join('')}<button class="ghost" data-act="serie">+ Série</button></div>`;
  return h+FILT(b)}
@@ -900,6 +908,7 @@ function moveCol(b,c,d){if(!b.cols.includes(c))return toast('Coche la colonne av
 function applyP(b,path,v){
  if(path==='mode'){b.mode=v||undefined;if(v==='manual'&&!b.cells)b.cells=newManual();return}
  if(path==='src'){b.src=v;['cols','hide','colNames','groupBy','groupBy2','sortCol','ruleCol','outCols','rows','cat','val','col','xcol','keys','energy','meters','bat','note','vue','dju','evol','total','heads'].forEach(k=>delete b[k]);if(b.type==='chart')b.series=[{name:'Nombre'}];if(b.type==='kpi'){delete b.agg;delete b.unit;delete b.pct}if(v===CONSO)consoInit(b);return}
+ if(path==='cat'){b.cat=v;delete b.colNames;return}
  if(path==='vue'){b.vue=v||undefined;['hide','colNames','total','heads','note','outCols','sortCol','groupBy','groupBy2'].forEach(k=>delete b[k]);if(v&&!b.range)b.range='cumul';return}
  if(path==='bat'){b.bat=v||undefined;if(b.src===CONSO)b.meters=[];chercheC='';return}
  if(path==='energy'&&(b.type==='conso'||b.src===CONSO)){b.energy=v;b.meters=[];return}
@@ -923,7 +932,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,b=cur();
  if(d.p!==undefined){if(t.type!=='checkbox'&&t.tagName!=='SELECT')return;snap();applyP(b,d.p,valueOf(t));repaint();renderInsp();return}
  if(d.pcol!==undefined){snap();const hide=new Set(b.hide||[]);if(t.checked){if(!b.vue&&!b.cols.includes(d.pcol))b.cols.push(d.pcol);hide.delete(d.pcol)}else hide.add(d.pcol);b.hide=[...hide];repaint();renderInsp();return}
  if(d.meter!==undefined){snap();const on=new Set(b.meters||[]);if(t.checked)on.add(d.meter);else on.delete(d.meter);b.meters=[...on];repaint();renderInsp();return}
- if(d.name!==undefined){snap();const n=b.colNames||(b.colNames={});if(!t.value||t.value===d.name)delete n[d.name];else n[d.name]=t.value;repaint();return}});
+ if(d.name!==undefined){snap();const n=b.colNames||(b.colNames={});if(!t.value.trim()||t.value===(d.def??d.name))delete n[d.name];else n[d.name]=t.value;repaint();return}});
 /* saisie directe dans un tableau libre */
 document.addEventListener('focusout',e=>{const t=e.target,d=t.dataset;if(!d||d.cell===undefined)return;const el=t.closest('.pb');const b=el&&page().blocks.find(x=>x.id===el.dataset.b);if(!b)return;const[i,j]=d.cell.split(',').map(Number),v=t.innerText.replace(/\n+$/,'');if(b.cells[i][j]!==v){snap();b.cells[i][j]=v}});
 
