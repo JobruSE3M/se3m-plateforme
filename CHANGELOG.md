@@ -52,6 +52,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-14 : la barre d'onglets du Suivi sur téléphone garde sa position (21a6651).
 
 ## Éditeur de rapports et export présentation
+- 2026-12-28 : page Consommations (Gestion de site), choix d’un seul compteur par la liste ou par un clic dans le tableau ; onglets Chaud et Froid à la place de « Chaud / froid » dès que tous les compteurs sont précisés (3c61634, acb113b).
 - 2026-12-28 : plan du rapport, le nom des pages s’affiche en entier (484a54f).
 - 2026-12-28 : camemberts, « Libellés des parts » dans les réglages : un nom au choix pour chaque part et pour « Autres », repris dans la légende et l’infobulle (eac2984).
 - 2026-12-28 : tableau « Mois × compteurs », case « Ajouter le total, le N-1 et l’évolution de l’ensemble ». Un sous-compteur dont le général est affiché n’est pas compté deux fois (84503f4).
