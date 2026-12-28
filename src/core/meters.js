@@ -100,13 +100,29 @@ export function isCalculated(m) {
 }
 /* Calculé ici : coché « calculé », ou général avec des sous-compteurs mais sans aucun relevé (même règle que le synoptique) */
 const calcIn = (X, m) => isCalculated(m) || !!(X.own && linkedOf(m).length && !X.own.has(m.id));
+/* Premier mois de conso d'un compteur (pour un général calculé : celui de son plus ancien sous-compteur) ; null si jamais relevé */
+export function firstMonth(X, m, seen = []) {
+  if (!X.starts) {
+    X.starts = new Map();
+    const note = (id, p) => { if (p && (!X.starts.has(id) || p < X.starts.get(id))) X.starts.set(id, p); };
+    X.readings.forEach((r) => { if (!isNaN(r.indexValue)) note(r.meterId, r.period); });
+    X.G.forEach((g) => note(g.meterId, prevPeriod(g.period)));
+  }
+  if (!calcIn(X, m)) return X.starts.get(m.id) || null;
+  if (seen.includes(m.id)) return null;
+  return linkedOf(m).map((id) => X.byId.get(id)).filter(Boolean).map((s) => firstMonth(X, s, [...seen, m.id])).filter(Boolean).sort()[0] || null;
+}
+/* Rapports (X.ajouts) : un sous-compteur posé plus tard ne vide pas le mois, la somme porte sur ceux qui existaient */
+const pasEncorePose = (X, s, period) => { const d = X.ajouts ? firstMonth(X, s) : null; return !!d && period < d; };
+/* vrai si la conso de ce mois est une somme sans certains sous-compteurs, posés depuis */
+export const avantAjout = (X, m, period, seen = []) => calcIn(X, m) && !seen.includes(m.id) && linkedOf(m).map((id) => X.byId.get(id)).filter(Boolean).some((s) => pasEncorePose(X, s, period) || avantAjout(X, s, period, [...seen, m.id]));
 /* Un sous-compteur lui-même « calculé » n'a pas d'index : sa conso est la somme de ses propres sous-compteurs.
    `seen` arrête une boucle (deux généraux qui se contiennent) : le mois reste vide. */
 export function sumLinked(X, m, period, seen = []) {
   // Mois incomplet (un sous-compteur sans conso) = null : une somme partielle serait trompeuse
   const up = [...seen, m.id];
   let t = 0, n = 0, miss = false;
-  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = !calcIn(X, s) ? meterConso(X, s, period) : up.includes(id) ? null : sumLinked(X, s, period, up); if (c == null) miss = true; else { t += c; n++; } });
+  linkedOf(m).forEach((id) => { const s = X.byId.get(id); if (!s) return; const c = !calcIn(X, s) ? meterConso(X, s, period) : up.includes(id) ? null : sumLinked(X, s, period, up); if (c == null) { if (!pasEncorePose(X, s, period)) miss = true; } else { t += c; n++; } });
   return n && !miss ? Math.round(t * 100) / 100 : null;
 }
 /* Conso « affichée » d'un compteur : conso générale stockée > calculée (Σ liés) > index */

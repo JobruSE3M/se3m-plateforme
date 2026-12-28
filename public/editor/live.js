@@ -77,7 +77,7 @@
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
   /* Consommations : pas une liste lue telle quelle, mais calculée par la plateforme (compteurs + relevés), à la demande */
   const CONSO = 'Consommations';
-  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', fluide: f.fluide || '', totalFluide: f.totalFluide || '', totalFluideBat: f.totalFluideBat || '', Conso: num(f.conso), Alerte: f.alerte || '' }) };
+  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', fluide: f.fluide || '', totalFluide: f.totalFluide || '', totalFluideBat: f.totalFluideBat || '', Conso: num(f.conso), Alerte: f.alerte || '', ajout: f.ajout || '' }) };
   const LABEL = { GS_Devis: 'Devis', GS_Entries: 'Événements', GS_Gmao_Corr: 'DI (correctif)', GS_Gmao_Prev: 'Préventif' };
   const srcName = (n) => LABEL[n] || n;
   const DATA = { [CONSO]: [] }, ERR = {};
@@ -154,7 +154,7 @@
   }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
-  const CACHE = /^(id|totalBat|fluide|totalFluide|totalFluideBat)$/; // colonnes de calcul, pas proposées
+  const CACHE = /^(id|ajout|totalBat|fluide|totalFluide|totalFluideBat)$/; // colonnes de calcul, pas proposées
   function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && CACHE.test(c))) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && CACHE.test(c))); }
   function get(r, c) {
     if (c in r) return r[c];
@@ -272,16 +272,13 @@
     if (evo) {
       const old = rowsFor(b, per, pageFilters, -1), n = byMonth(rows), o = byMonth(old);
       const N = keys.map((k) => n.get(k) ?? null), P = keys.map((k) => o.get(yearBack(k)) ?? null);
-      /* périmètres trop différents : plus de 10 % de la conso d'un des deux mois vient de compteurs absents l'autre année */
-      const part = (list, other, k, k2) => { const l = list.filter((r) => get(r, 'Mois (mois)') === k), ids = new Set(other.filter((r) => get(r, 'Mois (mois)') === k2).map((r) => r.id)), t = agg(l, 'sum', 'Conso'); return t > 0 && agg(l.filter((r) => !ids.has(r.id)), 'sum', 'Conso') / t > 0.1; };
-      const apart = keys.map((k, i) => N[i] != null && P[i] != null && (part(rows, old, k, yearBack(k)) || part(old, rows, yearBack(k), k)));
-      const both = keys.map((_, i) => i).filter((i) => N[i] != null && P[i] != null && !apart[i]), add = (l) => both.reduce((t, i) => t + l[i], 0);
+      const both = keys.map((_, i) => i).filter((i) => N[i] != null && P[i] != null), add = (l) => both.reduce((t, i) => t + l[i], 0);
       const miss = rows.length ? consoMissing(b, per) : 0, uneven = rows.length && old.length ? consoUneven(rows, old) : 0;
       if (miss) notes.push(`* Total partiel : ${miss} compteur${miss > 1 ? 's' : ''} sans relevé`);
       if (uneven) notes.push(`Comparaison partielle : ${uneven} compteur${uneven > 1 ? 's' : ''} sans relevé une des deux années`);
-      if (apart.includes(true)) notes.push('évolution non affichée quand les compteurs relevés ne sont pas les mêmes');
+      if (old.some((r) => r.ajout)) notes.push('N-1 : compteurs relevés à cette date, d’autres ont été ajoutés depuis');
       b.outCols = ['Mois', 'N', 'N-1', 'Évolution'];
-      b.rows = keys.map((k, i) => [label(k), val(N[i]), val(P[i]), apart[i] ? '—' : pct(N[i], P[i])]);
+      b.rows = keys.map((k, i) => [label(k), val(N[i]), val(P[i]), pct(N[i], P[i])]);
       b.total = [totalName, sum(N, 1, !!miss), sum(P), both.length ? pct(add(N), add(P)) : '—'];
       if (b.dju && opts.dju && opts.dju.id) {
         const cols = [keys.map(djuOf), keys.map((k) => djuOf(yearBack(k)))];
