@@ -27,7 +27,7 @@
   const src = (x) => ({ src: CONSO, energy: x.e, range: 'cumul' });
   const titreE = (x, t) => `${t} (${x.min})`;
 
-  const parMois = (x, l, t, w, h) => ({ type: 'chart', kind: 'bar', ...src(x), xcol: 'Mois (mois)', l, t, w, h, labelSize: 9, title: titreE(x, 'Consommation par mois'),
+  const parMois = (x, l, t, w, h) => ({ type: 'chart', kind: 'bar', ...src(x), xcol: 'Mois (mois)', l, t, w, h, title: titreE(x, 'Consommation par mois'),
     ...(x.dju ? { y2title: 'DJU' } : {}),
     series: [{ name: 'Année n-1', cmp: '1', ...V, color: x.k, vide: true, labels: false }, { name: 'Année n', ...V, color: x.c, vide: true },
       ...(x.dju ? [{ name: 'DJU n-1', dju: 'n1', type: 'line', axis: 1, color: '#9AA3AD', labels: false, dash: true }, { name: 'DJU n', dju: 'n', type: 'line', axis: 1, color: '#6D4BC3', labels: false, dash: true }] : [])] });
@@ -35,16 +35,19 @@
   const tableau = (x, vue, l, t, w, h) => ({ type: 'table', ...src(x), vue, cols: [], l, t, w, h, title: vue === 'evo' ? 'Année n comparée à n-1' : 'Par compteur', ...(vue === 'evo' && x.dju ? { dju: true } : {}) });
 
   const couverture = () => ({ title: 'Rapport énergétique {{client}} – {{mois}}', blocks: [plat(23, 282, 1234, 140, '#E5E5E5'), ...barresSE3M(), image('Logo SE3M', 440, 60, 400, 130, 're:logo'),
-    texte('Rapport énergétique {{client}}', 100, 298, 1080, 66, { head: true, size: 44, align: 'center' }), texte('{{mois}}', 100, 368, 1080, 40, { size: 24, align: 'center' }),
+    texte('Rapport énergétique {{client}}', 100, 288, 1080, 80, { head: true, size: 44, align: 'center' }), texte('{{mois}}', 100, 370, 1080, 46, { size: 24, align: 'center' }),
     texte('Période : {{cumul}}', 340, 446, 600, 40, { size: 20, align: 'center' }), image('Logo client', 490, 510, 300, 150)] });
-  const sommaire = () => { const rub = (t, l, y) => [texte(t, 90, y, 640, 30, { head: true, size: 19 }), texte(l.map((s) => `${s} ${'.'.repeat(Math.max(4, 62 - s.length))} p.`).join('<br>'), 105, y + 32, 640, 26 * l.length + 6, { size: 16, lh: 1.55 })];
-    return { title: 'Sommaire', blocks: [...barresSE3M(), texte('Sommaire', 90, 28, 500, 60, { head: true, size: 40 }), image('Logo SE3M', 960, 28, 280, 88, 're:logo'),
-      ...rub('Bilan énergétique', ['Bilan général'], 100), ...rub('Électricité', ['Synoptique', 'Consommation totale'], 180), ...rub('Eau', ['Synoptique', 'Consommation totale', 'Consommation par zone', 'Sous-compteurs'], 290), ...rub('Énergie', ['Synoptique', 'Consommation totale', 'Consommation par zone', 'Sous-compteurs'], 454),
-      image('Photo du site', 800, 140, 440, 540)] }; };
+  /* une colonne de titres, une colonne de numéros à compléter : chaque rubrique reste modifiable comme un simple texte */
+  const sommaire = () => {
+    const rub = (t, l, y) => [texte(t, 90, y, 460, 42, { head: true, size: 20 }), texte(l.join('<br>'), 110, y + 38, 440, 27 * l.length + 16, { size: 16, lh: 1.6 }), texte(l.map(() => 'p. …').join('<br>'), 600, y + 38, 100, 27 * l.length + 16, { size: 16, lh: 1.6, align: 'right' })];
+    return { title: 'Sommaire', blocks: [...barresSE3M(), texte('Sommaire', 90, 22, 500, 72, { head: true, size: 40 }), image('Logo SE3M', 960, 28, 280, 88, 're:logo'),
+      ...rub('Bilan énergétique', ['Bilan général'], 100), ...rub('Électricité', ['Synoptique', 'Consommation totale'], 184), ...rub('Eau', ['Synoptique', 'Consommation totale', 'Consommation par zone', 'Sous-compteurs'], 294), ...rub('Énergie', ['Synoptique', 'Consommation totale', 'Consommation par zone', 'Sous-compteurs'], 458),
+      image('Photo du site', 800, 140, 440, 540)] };
+  };
   const synoptique = (x) => { const t = 'Synoptique – ' + x.min; return { title: t, blocks: [...bandeau(t, GRIS, x), image('Photo du site', 20, 94, 340, 596), { type: 'syno', energy: x.e, bat: 'all', root: '', title: '', l: 370, t: 94, w: 890, h: 470 }, texte('Décris ici l’alimentation du site : arrivées générales et zones desservies.', 370, 574, 890, 116, { size: 17, align: 'center' })] }; };
   const comparaison = (x, t, bg) => ({ title: t, blocks: [...bandeau(t, bg, x), parMois(x, 20, 94, 700, 294), cumul(x, 20, 396, 700, 294), tableau(x, 'evo', 730, 94, 530, 400), com(730, 502, 530, 188)] });
   const zoneDetail = (x) => { const t = `${x.l} – zone et sous-compteurs`; return { title: t, blocks: [...bandeau(t, x.bande, x), parMois(x, 20, 94, 560, 294), cumul(x, 20, 396, 560, 294), tableau(x, 'compteurs', 590, 94, 670, 330),
-    { type: 'chart', kind: 'pie', ...src(x), cat: 'Compteur', val: 'Conso', agg: 'sum', donut: false, pieLabel: 'all', topN: 8, title: titreE(x, 'Répartition'), l: 590, t: 432, w: 350, h: 258 }, com(950, 432, 310, 258)] }; };
+    { type: 'chart', kind: 'pie', ...src(x), cat: 'Compteur', val: 'Conso', agg: 'sum', sous: true, donut: false, pieLabel: 'all', topN: 8, title: titreE(x, 'Répartition'), l: 590, t: 432, w: 400, h: 258 }, com(1000, 432, 260, 258)] }; };
   const sousCompteurs = (x) => { const t = `${x.l} – tous les sous-compteurs`; return { title: t, blocks: [...bandeau(t, x.bande, x), tableau(x, 'compteurs', 20, 94, 1240, 480), com(20, 584, 1240, 106)] }; };
 
   function modeles() {

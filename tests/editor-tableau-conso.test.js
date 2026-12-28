@@ -86,3 +86,16 @@ describe('graphique et enregistrement', () => {
     ['rows', 'outCols', 'total', 'heads', 'note'].forEach((k) => expect(k in s).toBe(false));
   });
 });
+
+describe('répartition du RE', () => {
+  const P = (o) => ({ id: 'p', type: 'chart', kind: 'pie', src: 'Consommations', energy: 'EAU FROIDE', range: 'cumul', cat: 'Compteur', val: 'Conso', agg: 'sum', sous: true, ...o });
+  it('rien de coché : les sous-compteurs ; compteurs cochés : ceux-là ; aucun sous-compteur : les compteurs du total', async () => {
+    const d = base(); d.meters[2].name = 'Eau – Bar';
+    const L = await open(d), p = P(), q = P({ meters: ['g'] }); L.fill(p, 'prev', []); L.fill(q, 'prev', []);
+    expect(p.data).toEqual([['Eau – Bar', 42], ['Eau – Cuisine', 60]]);
+    expect(q.data).toEqual([['Général', 150]]);
+    d.meters[0].linkedMeters = [];
+    const M = await open(d), r = P(); M.fill(r, 'prev', []);
+    expect(r.data).toHaveLength(3);
+  });
+});

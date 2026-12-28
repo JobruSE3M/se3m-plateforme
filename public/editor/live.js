@@ -175,6 +175,11 @@
   const consoEnergy = (b) => (FLUIDE[b.energy] ? EN['CHALEUR/FROID'] : b.energy ? EN[b.energy] || b.energy : (DATA[CONSO].find((r) => !b.bat || r['Bâtiment'] === b.bat) || {})['Énergie']);
   function consoPick(b) {
     const e = consoEnergy(b), ids = new Set(b.meters || []), fl = FLUIDE[b.energy];
+    /* répartition du RE (b.sous) : rien de coché = les sous-compteurs, sans les généraux ; aucun sous-compteur = règle habituelle */
+    if (b.sous && !ids.size) {
+      const sub = (r) => r['Énergie'] === e && !r.Alerte && (!fl || r.fluide === fl) && (!b.bat || r['Bâtiment'] === b.bat) && r.Type === 'Sous-compteur';
+      if ((DATA[CONSO] || []).some(sub)) return sub;
+    }
     return (r) => r['Énergie'] === e && !r.Alerte && (!fl || r.fluide === fl) && (ids.size ? ids.has(r.id) : fl ? (b.bat ? r['Bâtiment'] === b.bat && r.totalFluideBat === 'Oui' : r.totalFluide === 'Oui') : b.bat ? r['Bâtiment'] === b.bat && r.totalBat === 'Oui' : r['Dans le total'] === 'Oui');
   }
   /* compteurs suivis les 12 mois d'avant mais sans conso un mois de la période : le total affiché est partiel */

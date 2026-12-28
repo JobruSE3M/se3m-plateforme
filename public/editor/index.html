@@ -392,7 +392,7 @@ function reImg(b){if(b.img)return SE3M_RE.img[b.img]||b.img;if(b.title!=='Logo c
 function blockHTML(b){const ed=st.mode!=='preview';let inner='';if(b.src&&b.mode!=='manual')fillBlock(b);
  const tt=b.title?`<div class="bt">${esc(tok(b.title))}</div>`:'';
  if(b.type==='text')inner=`<div class="tx" style="font-size:${(b.size||14)/12.8}cqw;text-align:${b.align||'left'};line-height:${b.lh||1.35};font-weight:${b.head?700:400};color:${b.color||'inherit'}">${tok(b.html)}</div>`;
- else if(b.type==='image'&&b.re){const u=reImg(b);inner=u?`<div class="pic re"><img src="${esc(u)}" alt=""></div>`:ed?`<div class="pic"><span>${esc(b.title||'Image')}<br><small>Ctrl+V ou glisser une image</small></span></div>`:''}
+ else if(b.type==='image'&&b.re){const u=reImg(b);inner=u?`<div class="pic re"><img src="${esc(u)}" alt=""></div>`:ed&&!window.SE3M_PRESENT?`<div class="pic"><span>${esc(b.title||'Image')}<br><small>Ctrl+V ou glisser une image</small></span></div>`:''}
  else if(b.type==='image')inner=`<div class="pic">${b.img?`<img src="${b.img}" alt="">`:`<span>${esc(b.title||'Image')}<br><small>Ctrl+V ou glisser une image</small></span>`}</div>`;
  else if(b.type==='kpi')inner=kpiHTML(b);
  else if(b.type==='table')inner=tt+tableHTML(b);
@@ -669,13 +669,17 @@ const fs=fsOf(b),h=hlOn(),source=h&&h.from===b.id;
  if(b.kind==='gauge'){const col=LIVE.ruleColor(b.rules,b.gval)||b.color||'#2e6fe8';
   return{animation:false,series:[{type:'gauge',min:b.min??0,max:b.max??100,progress:{show:true,width:fs*1.3,itemStyle:{color:col}},axisLine:{lineStyle:{width:fs*1.3}},axisLabel:{fontSize:fs*.7,distance:fs*1.6},axisTick:{show:false},splitLine:{show:false},pointer:{show:false},detail:{fontSize:fs*1.8,offsetCenter:[0,'10%'],color:col,formatter:v=>fmtFr(v)+(b.unit?' '+b.unit:'')},data:[{value:b.gval}]}]}}
  if(b.kind==='pie'){const data=b.hl?b.data.map(([k])=>[k,b.hl[k]]).filter(x=>x[1]):b.data;
-  const o=chartOptBase({...b,data});if(source)o.series[0].data=o.series[0].data.map(d=>h.keys.includes(d.name)||d.name==='Autres'&&h.label==='Autres'?d:{...d,itemStyle:{opacity:.3}});return o}
+  const o=chartOptBase({...b,data});if(source)o.series[0].data=o.series[0].data.map(d=>h.keys.includes(d.name)||d.name==='Autres'&&h.label==='Autres'?d:{...d,itemStyle:{opacity:.3}});
+  /* répartition du RE : préfixe commun (« Eau – ») retiré des étiquettes, les noms des tranches ne changent pas */
+  if(b.sous&&data.length>1){let P=data.filter(([k])=>k!=='Autres').map(([k])=>[k,k.split(' – ')]);while(P.length>1&&P.every(([,p])=>p.length>1&&p[0]===P[0][1][0]))P=P.map(([k,p])=>[k,p.slice(1)]);const N=new Map(P.map(([k,p])=>[k,p.join(' – ')])),L=o.series[0].label,f0=L.formatter;o.series[0].label={...L,formatter:p=>f0.replace(/\{([bcd])\}/g,(_,k)=>k==='b'?N.get(p.name)||p.name:k==='c'?fmtFr(+p.value):p.percent)}}
+  return o}
  const o=chartOptBase(b),out=[];
  b.series.forEach((s,i)=>{const e=o.series[i],type=s.type||b.stype||'bar';e.type=type==='area'?'line':type;e.smooth=!!b.smooth;if(type==='area')e.areaStyle={opacity:.25};
   if(b.stack&&(type==='bar'||type==='area'))e.stack='pile'+(s.axis||0);
   e.label={...e.label,show:s.labels??b.labels!==false,formatter:p=>fmtFr(+p.value)+(s.axis&&/Durée|Temps|Heure/i.test(s.col||'')?' h':'')};
   const color=e.itemStyle.color;
   const data=(s.data||[]).map((v,k)=>{const rc=LIVE.ruleColor(b.rules,v),off=source&&!h.keys.includes(b.keys[k]);return rc||off?{value:v,itemStyle:{color:rc||color,opacity:off?.3:1}}:v});
+  if(b.series.some(x=>x.dash)&&!s.dash)Object.assign(e.label,{backgroundColor:'rgba(255,255,255,.8)',padding:[0,1]}),e.z=5;
   e.data=data;if(s.dash){e.lineStyle={type:'dotted',width:2};e.symbol='none'}
   if(!s.hl){out.push(e);return}
   /* sélection venue d'un autre graphique : la part concernée en couleur sur le total estompé */
@@ -701,7 +705,7 @@ function tableHTML(b){if(b.mode==='manual')return manualHTML(b);
  const all=b.outCols||b.cols,cols=all.filter(c=>!(b.hide||[]).includes(c)),idx=cols.map(c=>all.indexOf(c)),n=b.max?b.max:b.rows.length,names=b.colNames||{};
  const style=(c,v)=>{if(b.vue==='evo'&&c==='Évolution'){const x=numOf(v);return x?` style="color:${x>0?'#c0101e':'#15803d'};font-weight:600"`:''}if(b.ruleCol&&b.ruleCol!==c)return'';if(!b.ruleCol&&!/^\s*-?[\d\s]+([.,]\d+)?\s*(€|%|h)?$/.test(v))return'';const col=LIVE.ruleColor(b.rules,numOf(v));return col?` style="color:${col};font-weight:600"`:''};
  const rows=b.rows.slice(0,n);
- return`<div class="tw"><table class="tb${b.vue?' re'+(cols.length>16?' xs':cols.length>10?' sm':''):''}"><thead><tr>${cols.map(c=>`<th>${esc(names[c]||(b.heads||{})[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,k)=>`<tr${b.marks&&!b.marks[k]?' style="opacity:.28"':''}>${idx.map((i,j)=>`<td title="${esc(r[i])}"${style(cols[j],r[i])}>${esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody>${b.vue&&b.total?`<tfoot><tr>${idx.map((i,j)=>`<td${style(cols[j],b.total[i])}>${esc(b.total[i])}</td>`).join('')}</tr></tfoot>`:''}</table></div>${b.vue?b.note?`<div class="tcount" style="text-align:left">${esc(b.note)}</div>`:'':`<div class="tcount">${rows.length} ligne(s)</div>`}`}
+ return`<div class="tw"><table class="tb${b.vue?' re'+(cols.length>10?b.w/cols.length<45?' xs':' sm':''):''}"><thead><tr>${cols.map(c=>`<th>${esc(names[c]||(b.heads||{})[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,k)=>`<tr${b.marks&&!b.marks[k]?' style="opacity:.28"':''}>${idx.map((i,j)=>`<td title="${esc(r[i])}"${style(cols[j],r[i])}>${esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody>${b.vue&&b.total?`<tfoot><tr>${idx.map((i,j)=>`<td${style(cols[j],b.total[i])}>${esc(b.total[i])}</td>`).join('')}</tr></tfoot>`:''}</table></div>${b.vue?b.note?`<div class="tcount" style="text-align:left">${esc(b.note)}</div>`:'':`<div class="tcount">${rows.length} ligne(s)</div>`}`}
 
 /* ---------- réglages des blocs ---------- */
 const P=(l,p,v,t='text',x='')=>`<label class="f">${l}<input type="${t}" data-p="${p}"${t==='number'?' data-t="num"':''} value="${esc(v??'')}" ${x}></label>`;
@@ -1037,7 +1041,7 @@ body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),
 .cpts{max-height:340px;overflow:auto}.cpts [hidden]{display:none!important}
 .quit{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(10,14,18,.55)}.quitb{max-width:440px;background:light-dark(#fff,#1e262e);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:14px}.quitb b{font-size:15px}.quitb p{margin:8px 0 14px}.quitb .row{flex-wrap:wrap;gap:8px}
 .tcat{flex:none;padding-top:0;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;overflow:hidden}.tcat>summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer;list-style:none}.tcat>summary::-webkit-details-marker{display:none}.tcat>summary::before{content:'▸';flex:none;color:var(--mut)}.tcat[open]>summary::before{content:'▾'}.tcat>summary span{flex:1;min-width:0}.tcat>summary small{color:var(--mut);font-weight:400}.tcat>.tplg{padding:0 6px 6px}.tcat.sub{margin:0 6px 6px;background:var(--chip)}.tcat.sub>summary{font-weight:600;font-size:12.5px}
-.pic.re{border:0}.tb.re th{white-space:normal;vertical-align:bottom;text-align:right}.tb.re td{text-align:right;font-variant-numeric:tabular-nums}.tb.re th:first-child,.tb.re td:first-child{text-align:left}.tb.re tfoot td{font-weight:700;border-top:2px solid #6b7480;background:#fff}.tb.re.sm{font-size:.72cqw}.tb.re.sm th,.tb.re.sm td{padding:.22cqw .28cqw}.tb.re.xs{font-size:.62cqw}.tb.re.xs th,.tb.re.xs td{padding:.2cqw .18cqw}
+.pic.re{border:0}.tb.re th{white-space:normal;vertical-align:bottom;text-align:right}.tb.re td{text-align:right;font-variant-numeric:tabular-nums}.tb.re th:first-child,.tb.re td:first-child{text-align:left}.tb.re tfoot td{font-weight:700;border-top:2px solid #6b7480;background:#fff}.tb.re.sm,.tb.re.xs{table-layout:fixed}.tb.re.sm th,.tb.re.xs th{overflow-wrap:anywhere;hyphens:auto}.tb.re.sm td,.tb.re.xs td{overflow:visible;text-overflow:clip}.tb.re.sm th:first-child,.tb.re.xs th:first-child{width:5.2cqw}.tb.re.sm{font-size:.72cqw}.tb.re.sm th{font-size:.64cqw}.tb.re.sm th,.tb.re.sm td{padding:.22cqw .28cqw}.tb.re.xs{font-size:.56cqw}.tb.re.xs th:first-child{width:3.6cqw}.tb.re.xs th,.tb.re.xs td{padding:.2cqw .18cqw}
 </style>
 
 </body>
