@@ -174,9 +174,9 @@ body.preview #menuT,body.preview #inspT{display:none}
 .pstrip .pl{display:flex;gap:6px;overflow-x:auto;position:relative;padding-bottom:4px}
 .pstrip .prow{width:150px;flex:none;align-items:flex-start;flex-wrap:nowrap;border-color:var(--line);background:var(--chip);padding:6px 8px}
 .pstrip .prow.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
-.pstrip .pt{font-size:11.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pstrip .pt{font-size:11.5px;line-height:1.3;min-width:0;overflow-wrap:break-word}  /* nom complet de la page, sur autant de lignes qu'il faut */
 body.preview .pstrip .pa{display:none}
-main{align-self:stretch}.pstrip{flex:1 1 auto}.pstrip .pl{align-items:flex-start}
+main{align-self:stretch}.pstrip{flex:1 1 auto}.pstrip .pl{align-items:stretch}
 .pstrip .prow{width:184px;flex-direction:column;align-items:stretch;gap:6px}
 .pstrip .pth{position:relative;display:block;aspect-ratio:16/9;background:#fff;border:1px solid #e3e7ec;border-radius:4px;overflow:hidden}
 .pstrip .pth b{position:absolute;border-radius:1px}
@@ -189,7 +189,7 @@ body.nostrip .pstrip .pth{display:none}body.nostrip .pstrip .prow{width:160px}
 body.nostrip .page,body.nostrip .pbar,body.nostrip .pstrip{width:min(100%,calc((100vh - 290px)*16/9),calc(100vw - var(--side)))!important}
 @media(max-width:900px){body.nostrip .page,body.nostrip .pbar,body.nostrip .pstrip{width:min(100%,calc((100vh - 290px)*16/9))!important}}
 .pbar .pnav{display:none}
-.pstrip .prow{width:150px}.pstrip .pt{-webkit-line-clamp:1}
+.pstrip .prow{width:150px}
 body .page,body .pbar,body .pstrip{width:min(100%,calc((100vh - 360px)*16/9),calc(100vw - var(--side)))!important}
 @media(max-width:900px){body .page,body .pbar,body .pstrip{width:min(100%,calc((100vh - 360px)*16/9))!important}}
 </style>
@@ -1028,7 +1028,6 @@ body.preview main>.note{grid-column:1;grid-row:3}
 body.preview .pstrip{grid-column:2;grid-row:1/4;width:200px!important;max-height:calc(100vh - 110px);position:sticky;top:12px;align-self:start}
 body.preview .pstrip .pl{flex-direction:column;overflow-x:hidden;overflow-y:auto;flex:1;min-height:0;padding:2px 2px 4px}
 body.preview .pstrip .prow{width:auto!important}
-body.preview .pstrip .pt{-webkit-line-clamp:2}
 body.preview .page,body.preview .pbar{width:min(100%,calc((100vh - 150px)*16/9),calc(100vw - 260px))!important}
 }
 #printAll{display:none}
