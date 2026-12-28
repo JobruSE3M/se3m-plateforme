@@ -94,13 +94,14 @@ export function consoRows(data, site, now = new Date()) {
   const linked = new Set(ms.flatMap(linkedOf));
   // filtre bâtiment : tête du bâtiment = aucun général du même bâtiment au-dessus (le général du site, lui, est ailleurs)
   const headOfBat = new Map(ms.map((m) => { const up = ancestorsOf(ms, m.id); return [m.id, !ms.some((g) => up.has(g.id) && batOf(g) === batOf(m))]; }));
+  const above = new Map(ms.map((m) => [m.id, [...ancestorsOf(ms, m.id)].join('|')])); // généraux au-dessus, pour ne pas compter deux fois
   // têtes de Chaud et de Froid, pour le site et par bâtiment
   const flSite = new Set(), flBat = new Set();
   Object.keys(FLUIDES).forEach((e) => { const l = ms.filter((m) => isEnergy(m, e)); fluideHeads(ms, l).forEach((m) => flSite.add(m.id)); new Set(l.map(batOf)).forEach((b) => fluideHeads(ms, l.filter((m) => batOf(m) === b)).forEach((m) => flBat.add(m.id))); });
   const periods = []; for (let q = prevPeriod(seen[0]); q <= seen[seen.length - 1]; q = addMonths(q, 1)) periods.push(q);
   return ENERGY_TYPES.flatMap((e) => ms.filter((m) => m.energyType === e).sort((a, b) => a.name.localeCompare(b.name, 'fr')).flatMap((m) => periods.map((q) => ({
     id: m.id, mois: q, compteur: m.name, energie: ENERGY_LABEL[e] || e, unite: m.unit, type: m.isGeneral ? 'Général' : linked.has(m.id) ? 'Sous-compteur' : 'Compteur',
-    total: linked.has(m.id) ? 'Non' : 'Oui', conso: chartConso(X, m, q), alerte: bad.has(m.id + '|' + q) ? 'Incohérente' : '', ...(avantAjout(X, m, q) ? { ajout: 'Oui' } : {}),
+    total: linked.has(m.id) ? 'Non' : 'Oui', conso: chartConso(X, m, q), alerte: bad.has(m.id + '|' + q) ? 'Incohérente' : '', ...(avantAjout(X, m, q) ? { ajout: 'Oui' } : {}), ...(above.get(m.id) ? { sur: above.get(m.id) } : {}),
     batiment: batOf(m) || 'Sans bâtiment', totalBat: headOfBat.get(m.id) ? 'Oui' : 'Non',
     ...(m.energyType === CF && m.fluide ? { fluide: m.fluide, totalFluide: flSite.has(m.id) ? 'Oui' : 'Non', totalFluideBat: flBat.has(m.id) ? 'Oui' : 'Non' } : {}),
   })).filter((r) => r.conso != null)));

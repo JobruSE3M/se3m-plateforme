@@ -77,7 +77,7 @@
   function gm(v) { const s = String(v || '').trim(); if (!s) return false; if (code) return new RegExp('\\b' + code + '\\s*$').test(s); return hn(s).includes(hn(shortSite)); }
   /* Consommations : pas une liste lue telle quelle, mais calculée par la plateforme (compteurs + relevés), à la demande */
   const CONSO = 'Consommations';
-  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', fluide: f.fluide || '', totalFluide: f.totalFluide || '', totalFluideBat: f.totalFluideBat || '', Conso: num(f.conso), Alerte: f.alerte || '', ajout: f.ajout || '' }) };
+  SRC[CONSO] = { calc: true, date: 'Mois', mine: () => true, row: (f) => ({ id: f.id || '', Mois: pdate(f.mois), Compteur: f.compteur || '', 'Bâtiment': f.batiment || '', totalBat: f.totalBat || '', 'Énergie': f.energie || '', 'Unité': f.unite || '', Type: f.type || '', 'Dans le total': f.total || '', fluide: f.fluide || '', totalFluide: f.totalFluide || '', totalFluideBat: f.totalFluideBat || '', Conso: num(f.conso), Alerte: f.alerte || '', ajout: f.ajout || '', sur: f.sur || '' }) };
   const LABEL = { GS_Devis: 'Devis', GS_Entries: 'Événements', GS_Gmao_Corr: 'DI (correctif)', GS_Gmao_Prev: 'Préventif' };
   const srcName = (n) => LABEL[n] || n;
   const DATA = { [CONSO]: [] }, ERR = {};
@@ -154,7 +154,7 @@
   }
   const isDate = (v) => v instanceof Date;
   const show = (v, b) => v == null ? '' : isDate(v) ? (b && b.df === 'm' ? `${MOISC[v.getMonth()]} ${v.getFullYear()}` : fd(v)) : typeof v === 'number' ? fr(v, 2) + (b && b.nf === 'e' ? ' €' : '') : String(v);
-  const CACHE = /^(id|ajout|totalBat|fluide|totalFluide|totalFluideBat)$/; // colonnes de calcul, pas proposées
+  const CACHE = /^(id|ajout|sur|totalBat|fluide|totalFluide|totalFluideBat)$/; // colonnes de calcul, pas proposées
   function colsOf(n) { const r = DATA[n] && DATA[n][0]; return r ? Object.keys(r).filter((c) => !(n === 'GS_Entries' && c === 'Operations') && !(n === CONSO && CACHE.test(c))) : Object.keys(SRC[n].row({})).filter((c) => !(n === CONSO && CACHE.test(c))); }
   function get(r, c) {
     if (c in r) return r[c];
@@ -249,7 +249,8 @@
     return keys;
   }
   /* Tableaux du RE. vue 'evo' : un mois par ligne, N, N-1, évolution (et DJU). vue 'compteurs' : une colonne par compteur,
-     jamais de total entre compteurs (un général compterait deux fois ses sous-compteurs). Mois sans relevé : tiret, jamais 0. */
+     sans total entre compteurs, sauf avec b.evol (total, N-1, évolution de l'ensemble). Mois sans relevé : tiret, jamais 0. */
+  const TOTAUX = ['Ensemble · N', 'Ensemble · N-1', 'Ensemble · évolution'];
   function tableConso(b, per, pageFilters, mark) {
     const evo = b.vue === 'evo', notes = [];
     let rows, metersIn = [];
@@ -298,6 +299,25 @@
       b.rows = keys.map((k, i) => [label(k), ...data.map((d) => val(d[i]))]);
       b.total = [totalName, ...data.map((d) => sum(d))];
       if (data.some((d) => d.includes(null) && d.some((v) => v != null))) notes.push('* total partiel : au moins un mois sans relevé');
+      /* évolution de l'ensemble : total des compteurs affichés, N-1, évolution ; un sous-compteur dont le général est affiché n'est pas ajouté */
+      if (b.evol && metersIn.length) {
+        const shown = metersIn.filter((_, j) => !(b.hide || []).includes(col[j])).map(([id]) => id), up = new Map(rows.map((r) => [r.id, String(r.sur || '').split('|')]));
+        const heads = new Set(shown.filter((id) => !up.get(id).some((g) => shown.includes(g))));
+        const cur = rows.filter((r) => heads.has(r.id)), old = heads.size ? rowsFor({ ...b, meters: [...heads] }, per, pageFilters, -1) : [];
+        const n = byMonth(cur), o = byMonth(old), N = keys.map((k) => n.get(k) ?? null), P = keys.map((k) => o.get(yearBack(k)) ?? null);
+        const count = (l, k) => new Set(l.filter((r) => get(r, 'Mois (mois)') === k).map((r) => r.id)).size;
+        const holeN = keys.map((k, i) => N[i] != null && count(cur, k) < heads.size), holeP = keys.map((k, i) => P[i] != null && count(old, yearBack(k)) < heads.size);
+        const both = keys.map((_, i) => i).filter((i) => N[i] != null && P[i] != null), add = (l) => both.reduce((t, i) => t + l[i], 0);
+        const star = (v, hole) => val(v) + (hole ? ' *' : '');
+        TOTAUX.forEach((c, j) => { b.heads[c] = ['Total', 'Total N-1', 'Évolution'][j]; });
+        b.outCols.push(...TOTAUX);
+        b.rows.forEach((r, i) => r.push(star(N[i], holeN[i]), star(P[i], holeP[i]), pct(N[i], P[i])));
+        b.total.push(sum(N, 1, holeN.includes(true)), sum(P, 1, holeP.includes(true)), both.length ? pct(add(N), add(P)) : '—');
+        if (holeN.includes(true) || holeP.includes(true)) notes.push('* dans les totaux : au moins un compteur sans relevé ce mois-là');
+        if (both.length && both.length < keys.length) notes.push('Évolution du total sur les mois relevés les deux années');
+        if (heads.size < shown.length) notes.push('Total sans les sous-compteurs déjà comptés dans leur général');
+        if (old.some((r) => r.ajout)) notes.push('N-1 : compteurs relevés à cette date, d’autres ont été ajoutés depuis');
+      }
     }
     b.note = notes.join(' · ');
     if (mark) { const hit = new Set(rows.filter(mark).map((r) => get(r, 'Mois (mois)'))); b.marks = keys.map((k) => hit.has(k)); } else delete b.marks;

@@ -67,6 +67,40 @@ describe('mois × compteurs', () => {
   });
 });
 
+describe('mois × compteurs avec évolution de l’ensemble', () => {
+  const E = (o) => T({ vue: 'compteurs', evol: true, meters: ['a', 'b'], ...o });
+  it('total, N-1 et évolution après les compteurs', async () => {
+    const d = base(); d.readings = [...readings('a', flat(10, 15)), ...readings('b', flat(8, 12))];
+    const L = await open(d), t = E(); L.fill(t, 'prev', []);
+    expect(t.outCols.map((c) => t.heads[c] || c)).toEqual(['Mois', 'Cuisine', 'Cuisine (2)', 'Total', 'Total N-1', 'Évolution']);
+    expect(t.rows[0]).toEqual(['janvier', '15', '12', '27', '18', '+50,00 %']);
+    expect(t.total).toEqual(['Total (m³)', '90', '72', '162', '108', '+50,00 %']);
+    expect(t.note).toBe('');
+    expect(L.strip({ pages: [{ blocks: [t] }] }).pages[0].blocks[0].evol).toBe(true);
+    expect(L.colsOf('Consommations')).not.toContain('sur');
+  });
+  it('général affiché avec ses sous-compteurs : compté une seule fois', async () => {
+    const L = await open(base()), t = E({ meters: ['g', 'a', 'b'] }); L.fill(t, 'prev', []);
+    expect(t.rows[0].slice(-3)).toEqual(['25', '20', '+25,00 %']);
+    expect(t.note).toContain('déjà comptés');
+  });
+  it('colonne masquée : hors du total', async () => {
+    const L = await open(base()), t = E({ hide: ['Eau – Cuisine (2)'] }); L.fill(t, 'prev', []);
+    expect(t.rows[0].slice(-3)).toEqual(['10', '10', '0,00 %']);
+  });
+  it('N-1 absent : tirets ; compteur manquant un mois : étoile et note', async () => {
+    const d = base(); d.readings = d.readings.filter((r) => r.period >= `${Y}-01-01`);
+    const L = await open(d), t = E(); L.fill(t, 'prev', []);
+    expect(t.rows[0].slice(-3)).toEqual(['17', '—', '—']);
+    expect(t.total.slice(-3)).toEqual(['102', '—', '—']);
+    const e = base(); e.readings = e.readings.filter((r) => r.meterId !== 'b' || r.period >= `${Y}-01-01`);
+    const M = await open(e), u = E(); M.fill(u, 'prev', []);
+    expect(u.rows[0].slice(-3)).toEqual(['17', '10 *', '+70,00 %']);
+    expect(u.total.slice(-3)).toEqual(['102', '60 *', '+70,00 %']);
+    expect(u.note).toContain('sans relevé ce mois-là');
+  });
+});
+
 describe('graphique et enregistrement', () => {
   it('le cumul s’arrête au dernier mois relevé', async () => {
     const d = base(); d.readings = d.readings.filter((r) => r.period < `${Y}-06-01`);
