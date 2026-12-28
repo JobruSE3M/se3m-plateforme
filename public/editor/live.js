@@ -30,7 +30,7 @@
   function isoWeek(date) { const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())); const day = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return [d.getUTCFullYear(), Math.ceil(((d - y0) / 864e5 + 1) / 7)]; }
 
   /* ---------- site et périodes ---------- */
-  const site = q.get('site') || (HOST && HOST.site) || '';
+  const site = SNAP ? SNAP.site || '' : q.get('site') || (HOST && HOST.site) || '';
   const shortSite = String(site).replace(/\s*-\s*\d{3,6}\s*$/, '').trim();
   const code = (/(\d{3,6})\s*$/.exec(site) || [])[1] || '';
   const mEnd = (y, m) => new Date(y, m + 1, 0);
@@ -533,7 +533,7 @@
   }
 
   /* ---------- configs ---------- */
-  const cfgName = q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
+  const cfgName = (SNAP && SNAP.cfgName) || q.get('cfg') || q.get('new') || (shortSite ? shortSite + ' – Rapport mensuel' : 'Rapport');
   /* ouverture : le rapport demandé (cfg) ; nouveau rapport : copie du rapport « from » s'il est demandé (modèle du site), sinon null → modèle de base */
   /* un rapport qui n'a pas pu être lu ne doit jamais être remplacé par le modèle de base : l'ouverture échoue et saveCfg refuse d'écrire */
   let cfgRead = false, nameOk = !!q.get('cfg');
@@ -556,7 +556,9 @@
   }
   const deleteCfg = () => API('configs/' + encodeURIComponent(cfgName), { method: 'DELETE' });
   const configs = () => API('configs').catch(() => []);
-  const comments = (per) => API(`comments?rapport=${encodeURIComponent(cfgName)}&periode=${encodeURIComponent(PER[per][1])}`).catch(() => ({}));
+  const comments = (per) => SNAP ? Promise.resolve((SNAP.COMS || {})[per] || {}) : API(`comments?rapport=${encodeURIComponent(cfgName)}&periode=${encodeURIComponent(PER[per][1])}`).catch(() => ({}));
+  /* export : commentaires de chaque période ; une lecture en échec arrête l'export au lieu d'envoyer un rapport sans commentaire */
+  const allComments = async () => { if (SNAP) return SNAP.COMS || {}; const keys = Object.keys(PER), l = await Promise.all(keys.map((per) => API(`comments?rapport=${encodeURIComponent(cfgName)}&periode=${encodeURIComponent(PER[per][1])}`))); return Object.fromEntries(keys.map((k, i) => [k, l[i] || {}])); };
   const saveComment = (per, bloc, texte, valide) => API('comments', { method: 'POST', body: JSON.stringify({ rapport: cfgName, periode: PER[per][1], bloc, texte, valide }) });
   const status = () => API('sp/status').catch(() => ({ connected: false }));
 
@@ -564,7 +566,9 @@
   function snapshot(R) {
     const meta = {};
     Object.keys(SRC).forEach((n) => { meta[n] = JSON.parse(JSON.stringify(SRC[n])); });
-    return { SRC: meta, DATA, PLANS, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
+    /* plannings : ceux du site seulement (la lecture ramène tous les sites) */
+    const mine = (l) => (l && l[site] ? { [site]: l[site] } : {});
+    return { SRC: meta, DATA, PLANS: { plan: mine(PLANS.plan), sst: mine(PLANS.sst) }, site, shortSite, code, cfgName, SYNO: synoSnap(R) };
   }
-  window.LIVE = { snap: !!SNAP, djuKeys, monthLbl, srcName, energies: Object.entries(EN), needConso, consoEnergies, loadConso: loadSyno, conso, consoChoices, syno, synoSmall, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, saveComment, status, strip, q, hn, fd, isNew: !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
+  window.LIVE = { snap: !!SNAP, djuKeys, monthLbl, srcName, energies: Object.entries(EN), needConso, consoEnergies, loadConso: loadSyno, conso, consoChoices, syno, synoSmall, synoFields, synoReady, snapshot, pred, ruleColor, opts, setOptions, parseSheet, addFile, deleteCfg, HOST, site, shortSite, code, PER, cumulTxt, endOf, SRC, DATA, ERR, load, loadSrc, fill, colsOf, plan, sst, cfgName, loadCfg, saveCfg, configs, comments, allComments, saveComment, status, strip, q, hn, fd, isNew: !SNAP && !q.get('cfg'), loc: q.get('loc') || '', from: q.get('from') || '', tpl: q.get('tpl') || '' };
 })();
