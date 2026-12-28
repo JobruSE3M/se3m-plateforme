@@ -70,6 +70,10 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-16 : données gardées en mémoire, affichage immédiat à la réouverture (aac9455) ; lignes du seul site demandées à SharePoint (d788665).
 - 2026-12-16 : SharePoint, Exporter et Enregistrer à droite ; menus au-dessus de la page (3f5a9b1).
 - 2026-12-11 : devis lus depuis GS_Devis créée dans Excel (6128488, 7a8353d).
+- 2026-12-28 : catégorie de modèles « Rapport énergétique » : couverture, sommaire, puis par énergie synoptique, consommation totale, conso d’une zone, zone et sous-compteurs, tous les sous-compteurs (8a79f4a, de27bb1).
+- 2026-12-28 : tableaux de consommation « Mois / N / N-1 / évolution » et « Mois × compteurs », avec total ; un mois sans relevé affiche « — » (3f8a040).
+- 2026-12-28 : DJU Météo-France automatiques (menu Rapport) : station, base, corrections à la main ; station gardée par site dans GS_Clients.StationMeteo (97d93d1).
+- 2026-12-28 : export « HTML autonome » réparé : le fichier s’ouvrait sans son moteur depuis le 17/12 (a3edfbd).
 
 ## Gestion de site : Stock
 - 2026-12-11 : stock par site (GS_Stock), entrée et sortie rapides, 28 catégories + « Autre : précision », alerte sur l'accueil sous le seuil (62b22f4).
