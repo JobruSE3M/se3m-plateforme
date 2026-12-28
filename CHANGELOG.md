@@ -52,6 +52,7 @@ Rangées par fonctionnalité. Chaque push sur main ajoute ici ce qui a été pou
 - 2026-12-14 : la barre d'onglets du Suivi sur téléphone garde sa position (21a6651).
 
 ## Éditeur de rapports et export présentation
+- 2026-12-28 : camemberts, « Libellés des parts » dans les réglages : un nom au choix pour chaque part et pour « Autres », repris dans la légende et l’infobulle (eac2984).
 - 2026-12-28 : tableau « Mois × compteurs », case « Ajouter le total, le N-1 et l’évolution de l’ensemble ». Un sous-compteur dont le général est affiché n’est pas compté deux fois (84503f4).
 - 2026-12-23 : compteurs Chaud / froid : choix Chaud ou Froid par compteur (proposé d'après le nom, colonne « Fluide » à ajouter dans GS_Meters), graphes séparés dans Consommations, énergies Chaud et Froid et page Bilan énergétique à quatre zones dans les rapports. Les totaux « Chaud / froid » ne changent pas.
 - 2026-12-23 : menu Modèles rangé par catégories et sous-catégories repliables, avec le nombre de modèles ; « Mes modèles » en premier.
